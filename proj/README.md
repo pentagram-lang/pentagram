@@ -38,8 +38,8 @@ The method can adapt when evidence changes; the outcome remains the anchor.
 
 - A **project** owns a terminal outcome and remains meaningful across sessions.
 - A **goal** is an optional durable delegation of the project's present desired result and boundary. A project has at most one active goal.
-- A **stage** owns an intermediate outcome that advances or de-risks the project.
-- A **task** owns a bounded result and the work needed to establish it. It must belong to a stage before activation, and a project has at most one active task.
+- A **stage** owns an intermediate outcome that advances or de-risks the project, together with an optional `strategy` describing its current method.
+- A **task** owns a bounded result, a `kind` defining the axis of work, optional task dependencies, and the work needed to establish that result. It must belong to a stage and have a `kind` before activation, and a project has at most one active task.
 - A **session** is a temporary execution window. It may advance tasks but does not own project meaning or completion.
 
 Entity relationships are structured project state. A task need not repeat its stage or goal relationship in prose, although mentioning a relationship can make the task easier to understand. Goals are optional: a project and its tasks can run without one.
@@ -50,7 +50,7 @@ All meaningful project work must be tracked by and performed within the scope of
 
 Keep questions, exploration, decisions, and ordinary problem-solving within the current task when they advance its result and remain within its authorized scope. A new question, discovered defect, change of activity, or session boundary does not by itself require a new task. Answering a question or finishing a step does not complete the task unless its required result has been established.
 
-Create a separate task when distinct scope, authority, or useful decomposition requires a separate execution boundary. If newly needed work falls outside the current task's scope, revise its boundary or create a separate task before proceeding. Neither choice expands the project's authority.
+Create a separate task when distinct scope, authority, or single-axis decomposition requires a separate execution boundary. If newly needed work falls outside the current task's scope, revise its boundary or create a separate task before proceeding. Neither choice expands the project's authority.
 
 Before a task can become active, its record must identify:
 
@@ -61,7 +61,7 @@ Before a task can become active, its record must identify:
 - the result required for completion; and
 - the evidence needed to establish that result.
 
-The task must also have a structured stage relationship and an optional goal relationship, which is omitted when the task is not bound to a goal. Each prose field must contain substantive text. Operations reject activation when any field or the stage relationship is missing. After activation, updates keep every required field substantive and prevent the active task from losing its stage relationship. Changing an active task's boundary must precede work under the changed boundary.
+The task must also have a structured stage relationship, a `kind` from `task_kind`, and an optional goal relationship, which is omitted when the task is not bound to a goal. Each prose field must contain substantive text. Operations reject activation when any required prose field, the stage relationship, or the `kind` is missing, or when a required stage strategy or task dependency is unsatisfied (detailed under [tasks](#tasks) and [stages](#stages)). After activation, updates keep every required field substantive and prevent the active task from losing its stage relationship or violating its stage-strategy requirement. Changing an active task's boundary must precede work under the changed boundary.
 
 Task completeness does not replace the project charter. Activation also requires substantive project objective, scope, non-goals, constraints, and acceptance evidence, together with a substantive name and outcome for the task's stage. Use an explicit value such as `None` when a required charter category has no items; an empty field means that the charter is unfinished. A project can be created and documented incrementally, but no task is ready or active until this gate passes. Once execution has started, the charter cannot return to an unfinished state.
 
@@ -103,6 +103,59 @@ Exceptional boundaries are decisions that:
 - depend on information or capability outside the project's control.
 
 A method change is ordinary project work. An outcome or authority change requires an explicit re-charter rather than silent drift. Project authority ends when the project closes.
+
+## Stage strategies and task coordination
+
+Complex stage outcomes rarely succeed as one monolithic task. Combining discovery, dead-code removal, file moves, structural refactoring, capability implementation, documentation alignment, and cross-cutting verification in one change creates multiplicative interactions and makes failures difficult to isolate.
+
+Decomposing a stage into single-axis tasks holds most axes invariant while varying one, turning multiplicative complexity into an additive, locally verifiable chain. Each task selects a `kind` from `task_kind` and sequences prerequisite work through `task_dependency`.
+
+### Task kinds
+
+The `task_kind` table defines each allowed task kind, its summary, and whether activating a task of that kind requires substantive `stage.strategy` (`requires_strategy`, stored as `0` or `1` in SQLite and exposed as `False` or `True` in text output and `false` or `true` in `--json`). New project databases seed eight default kinds (`DEFAULT_TASK_KINDS` in `proj/db.py`):
+
+| Kind        | Varies                                                                                      | Holds constant                                           | `requires_strategy` | Purpose                                                                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `explore`   | Understanding, decisions, and `stage.strategy`                                              | Code, files, and repository behaviour                    | `0`                 | Inspect existing state, constraints, or options to establish facts, decisions, and stage strategy without speculative implementation.                                                                               |
+| `prototype` | Provisional spikes and feasibility evidence in `.tmp/`                                      | Published repository code, interfaces, and documentation | `0`                 | Run a bounded experiment or throwaway spike in provisional storage to test feasibility or design trade-offs before committing repository interfaces.                                                                |
+| `remove`    | Unused, superseded, or out-of-scope artifacts and their references                          | Active supported behaviour                               | `1`                 | Delete unused, superseded, or out-of-scope code, tests, configuration, or documentation and clean up references before further work under [subtractive design](../rm/README.md).                                    |
+| `move`      | File, directory, module, or document locations, names, paths, and imports                   | Behaviour and meaning                                    | `1`                 | Relocate or rename files, directories, modules, or documents and update paths and imports while preserving behaviour and meaning.                                                                                   |
+| `refactor`  | Internal partitions, data structures, or functions                                          | External behaviour and contracts                         | `1`                 | Reshape internal partitions, data structures, or functions for clarity or seams while preserving external behaviour.                                                                                                |
+| `build`     | Targeted capability, module, or documentation surface and its local unit or companion tests | Prepared boundaries and unrelated systems                | `1`                 | Implement or author a bounded capability, module, or documentation surface together with its local unit or companion tests on prepared boundaries; ordinary testing belongs inside `build`, not in a separate task. |
+| `reconcile` | Documentation, configuration, or dependent surfaces                                         | Underlying implemented behaviour and contracts           | `1`                 | Align existing surfaces, configurations, or documentation so separate parts agree with implemented behaviour and contracts.                                                                                         |
+| `verify`    | Cross-cutting assurance evidence                                                            | Verified code and documentation                          | `1`                 | Establish cross-cutting assurance beyond a single `build` task's local tests, such as independent reviews, live or CI verification, benchmarks, or stage-exit evidence.                                             |
+
+Projects can extend or tailor `task_kind` directly in `.tmp/<project-name>.sqlite3` with `0 proj kind list`, `0 proj kind create`, and `0 proj kind update` without editing repository code. Kind names must satisfy `parse_kind_name` (ASCII `^[a-z][a-z0-9-]*$`, 1 to 64 characters) and carry a substantive `summary`. Updating an existing kind to `requires_strategy = True` is rejected if any `active` task of that kind belongs to a stage without substantive `strategy`. Because `task.kind` references `task_kind(name)` with `ON UPDATE RESTRICT ON DELETE RESTRICT`, kinds referenced by tasks cannot be renamed or deleted.
+
+### Stage strategies and rework
+
+A stage separates its **contract** (`outcome` and `exit_evidence`) from its **method** (`strategy`). Because `strategy` is method rather than contract, revising `stage.strategy` when new evidence arrives never invalidates stage achievements.
+
+When a stage's shape or constraints are still uncertain, `requires_strategy = 0` kinds (`explore`, `prototype`, or custom `requires_strategy = 0` kinds) can activate once `stage.name` and `stage.outcome` are substantive. This lets contributors and agents investigate or prototype inside a properly bound active task, record decisions, and populate `stage.strategy` before committing to downstream changes. Once `stage.strategy` is substantive, `requires_strategy = 1` kinds unlock for readiness and activation.
+
+Match disturbances to the control plane rather than forcing extra work into an active task:
+
+- **Uncertain assumptions:** run an `explore` or `prototype` task before writing `stage.strategy` or `build` code.
+- **Missing external decision or capability:** record a blocker on the task or goal rather than guessing or crossing an authority boundary.
+- **Falsified mid-stage assumption:** revise `stage.strategy` to reflect the updated method, and insert or rewire prerequisite `explore`, `remove`, or `refactor` tasks with `0 proj task add-dependency` instead of folding unrelated axes into the active task.
+
+### Stage-strategy example
+
+Consider replacing a legacy parser branch whose dead callers and internal seams are initially unknown:
+
+```text
+Stage: "Replace legacy parser" (outcome + exit_evidence set; strategy initially empty)
+
+1. [explore]   Inspect callers and constraints to establish stage.strategy
+   -> update stage strategy once findings are recorded
+2. [remove]    Delete dead legacy callers and obsolete fixtures      --depends-on 1
+3. [refactor]  Extract clean parser interface seam                   --depends-on 2
+4. [build]     Implement replacement parser and local unit tests     --depends-on 3
+5. [reconcile] Align parser documentation and CLI help text          --depends-on 4
+6. [verify]    Run independent review and full CI stage-exit checks  --depends-on 5
+```
+
+Task 1 can activate before `stage.strategy` is populated; tasks 2 through 6 require substantive `stage.strategy`, and each downstream task becomes ready only when all of its transitive dependencies are `completed`.
 
 ## Goals
 
@@ -158,11 +211,15 @@ Task statuses are:
 - `completed`: its required result has been established; and
 - `cancelled`: intentionally ended without claiming completion.
 
-Only a `pending`, fully documented task can be activated. It must have no open blocker, it must belong to a stage with substantive `name` and `outcome`, and all transitive dependencies of its stage must be achieved. A task linked to a goal requires that goal to be active. A goal-less task may run whether or not the project has an active goal.
+`task.kind` may be `None` during drafting on `task create`, and can be bound via `task create --kind`, `task update --kind`, or atomically at activation via `task activate NAME TASK [--kind KIND]`. `task list --kind` and `task ready --kind` filter by exact kind name (stripping whitespace and returning no rows on blank whitespace).
+
+Only a `pending`, fully documented task with a non-null `kind` can be activated. It must have no open blocker, it must belong to a stage with substantive `name` and `outcome` (plus substantive `strategy` when the task kind's `requires_strategy` is `1`), all transitive dependencies of its stage must be `achieved`, and all transitive task dependencies must be `completed` (`cancelled` does not satisfy a dependency). A task linked to a goal requires that goal to be active. A goal-less task may run whether or not the project has an active goal.
+
+Task dependencies mirror stage dependencies as an acyclic DAG configured with `task create --depends-on`, `task add-dependency`, and `task remove-dependency` (rejecting self-dependencies, duplicates, and cycles). Adding an incomplete dependency (direct or transitive) to an active or completed task, or removing a dependency from an active task, is rejected. While `active`, updates preserve a non-null `kind` and reject switching to a `kind` or `stage` whose `requires_strategy` gate fails.
 
 Completing a task records the contributor's claim that its required result has been established against its `completion_evidence` criterion. That evidence can be an external observation or a project evidence record; the project plane does not evaluate it or require a linked evidence row. Record project evidence when later work must inspect the basis. Stage achievement has the separate named-evidence gate described under [stages](#stages).
 
-Activating another eligible task while one is active returns the old task to `pending` and activates the requested task in one transaction. The handoff appends a `'handoff'` task-log entry and preserves the old task's first `started_at` timestamp, so it can be resumed later. An unsuccessful activation leaves the current task unchanged. `task ready` lists eligible pending tasks even while another task is active. Completing a task requires it to be `active` and `completed_at >= started_at`. Resolving the final task blocker returns a blocked task to `pending` with an `'unblocked'` log. Reopening a `completed` or `cancelled` task returns it to `pending`, clears `completed_at`, and invalidates its stage achievement when needed. Cancelling a `pending`, `active`, or `blocked` task withdraws its remaining open blockers and appends a `'cancelled'` log.
+Activating another eligible task while one is active returns the old task to `pending` and activates the requested task in one transaction. The handoff appends a `'handoff'` task-log entry and preserves the old task's first `started_at` timestamp, so it can be resumed later. An unsuccessful activation leaves the current task unchanged. `task ready` lists eligible pending tasks even while another task is active. Completing a task requires it to be `active` and `completed_at >= started_at`. Resolving the final task blocker returns a blocked task to `pending` with an `'unblocked'` log. Reopening a `completed` task is rejected while any transitively dependent task is `active`; otherwise reopening a `completed` or `cancelled` task returns it to `pending`, clears `completed_at`, and invalidates its stage achievement when needed. Cancelling a `pending`, `active`, or `blocked` task withdraws its remaining open blockers and appends a `'cancelled'` log.
 
 ### Stages
 
@@ -179,7 +236,7 @@ Because only one task can be active, at most one stage can be active.
 
 Achieving a stage records `achievement_evidence_id` and `achieved_at` on the `stage` row. It requires a complete 5-field project charter; a substantive stage `name`, `outcome`, and `exit_evidence`; all transitive stage dependencies `achieved`; at least one `completed` task; zero `pending`, `active`, or `blocked` tasks in the stage; every `completed` task's `completed_at <= achieved_at`; and a stage-linked `evidence` row (`stage_id == stage.id`) with a substantive `claim` and `captured_at <= achieved_at`.
 
-A stage's `outcome` and `exit_evidence` form its achievement contract. Changing either field, adding an unachieved dependency, creating or reopening a task in an achieved stage, moving a `pending`, `active`, or `blocked` task into an achieved stage, moving a `completed` task with `completed_at > achieved_at` (or missing `completed_at`) into an achieved stage, or moving the last `completed` task out of an achieved stage clears `achievement_evidence_id` and `achieved_at` on that stage and every stage transitively depending on it in the same transaction. Moving a `cancelled` task or a `completed` task with `completed_at <= achieved_at` into an achieved stage preserves its achievement. Invalidation is rejected while any stage transitively depending on the stage has an `active` task (excluding the moving task itself during `update_task`).
+A stage's `outcome` and `exit_evidence` form its achievement contract, while `strategy` records its method. `stage update` rejects clearing `strategy` to non-substantive while the stage has an `active` task whose kind has `requires_strategy = 1`, and changing `strategy` never invalidates stage achievement. Changing `outcome` or `exit_evidence`, adding an unachieved dependency, creating or reopening a task in an achieved stage, moving a `pending`, `active`, or `blocked` task into an achieved stage, moving a `completed` task with `completed_at > achieved_at` (or missing `completed_at`) into an achieved stage, or moving the last `completed` task out of an achieved stage clears `achievement_evidence_id` and `achieved_at` on that stage and every stage transitively depending on it in the same transaction. Moving a `cancelled` task or a `completed` task with `completed_at <= achieved_at` into an achieved stage preserves its achievement. Invalidation is rejected while any stage transitively depending on the stage has an `active` task (excluding the moving task itself during `update_task`).
 
 A stage dependency is satisfied only when the dependency stage is `achieved`. Dependency cycles are rejected, a task cannot activate while any transitive dependency of its stage is unachieved, adding an unachieved dependency to a stage with an active task is rejected, and removing a dependency while the dependent stage has an active task is rejected.
 
@@ -252,14 +309,16 @@ The database uses SQLite schema version `1` (`PRAGMA user_version = 1`), `PRAGMA
 
 ## Database tables
 
-The schema has 11 `STRICT` tables:
+The schema has 13 `STRICT` tables:
 
 - `project` (`id = 1`) stores `name`, charter fields (`objective`, `scope`, `non_goals`, `constraints_text`, `acceptance`), `summary`, `next_action`, `created_at`, and `updated_at`.
-- `stage` stores intermediate outcome contracts (`name`, `outcome`, `purpose`, `entry_conditions`, `exit_evidence`, `position`), current achievement pointers (`achievement_evidence_id`, `achieved_at`), `created_at`, and `updated_at`.
+- `stage` stores stage contracts, strategy, and metadata (`name`, `outcome`, `strategy`, `purpose`, `entry_conditions`, `exit_evidence`, `position`), current achievement pointers (`achievement_evidence_id`, `achieved_at`), `created_at`, and `updated_at`.
 - `stage_dependency` stores the acyclic stage graph (`stage_id`, `dependency_id`).
 - `goal` stores exact goal `text` (`<= 4000` chars, no NUL), `status`, `status_reason`, and timestamps.
 - `goal_stage` records the stages associated with each goal.
-- `task` stores bounded work fields (`title`, `purpose`, `scope`, `exclusions`, `result`, `completion_evidence`), `goal_id`, `stage_id`, `status`, `priority`, and timestamps.
+- `task_kind` stores allowed task kinds (`name`, `summary`, `requires_strategy`).
+- `task` stores bounded work fields (`title`, `purpose`, `scope`, `exclusions`, `result`, `completion_evidence`), `goal_id`, `stage_id`, `kind` (`REFERENCES task_kind(name) ON UPDATE RESTRICT ON DELETE RESTRICT`), `status`, `priority`, and timestamps.
+- `task_dependency` stores the acyclic task graph (`task_id`, `dependency_id`).
 - `task_tag` and `task_log` store task tags and task history.
 - `blocker`, `decision`, and `evidence` store blockers, decisions, and observations with optional `goal_id`, `stage_id`, and `task_id` links.
 
@@ -286,27 +345,33 @@ Project-specific commands name their project. The `proj` group also accepts `--r
 0 proj goal reopen NAME GOAL
 0 proj goal cancel NAME [GOAL]
 
+0 proj kind list NAME
+0 proj kind create NAME KIND --summary TEXT [--requires-strategy/--no-requires-strategy]
+0 proj kind update NAME KIND [--summary TEXT] [--requires-strategy/--no-requires-strategy]
+
 0 proj stage list NAME
-0 proj stage create NAME STAGE_NAME --outcome TEXT
-0 proj stage update NAME STAGE
+0 proj stage create NAME STAGE_NAME --outcome TEXT [OPTIONS]
+0 proj stage update NAME STAGE [OPTIONS]
 0 proj stage achieve NAME STAGE --evidence EVIDENCE
 0 proj stage add-dependency NAME STAGE DEPENDENCY
 0 proj stage remove-dependency NAME STAGE DEPENDENCY
 
-0 proj task list NAME
-0 proj task ready NAME
-0 proj task create NAME --title TEXT
+0 proj task list NAME [--stage STAGE] [--status STATUS] [--goal GOAL] [--kind KIND] [--tag TAG]
+0 proj task ready NAME [--stage STAGE] [--goal GOAL] [--kind KIND] [--tag TAG]
+0 proj task create NAME --title TEXT [OPTIONS]
 0 proj task show NAME TASK
 0 proj task list-logs NAME TASK [--limit LIMIT] [--since UNIX_TIMESTAMP]
-0 proj task activate NAME TASK
+0 proj task activate NAME TASK [--kind KIND]
 0 proj task add-log NAME TASK MESSAGE [--kind TEXT]
-0 proj task update NAME TASK
+0 proj task update NAME TASK [OPTIONS]
 0 proj task complete NAME TASK
 0 proj task block NAME TASK --description TEXT --required TEXT
 0 proj task reopen NAME TASK
 0 proj task cancel NAME TASK
 0 proj task add-tag NAME TASK TAGS...
 0 proj task remove-tag NAME TASK TAGS...
+0 proj task add-dependency NAME TASK DEPENDENCY
+0 proj task remove-dependency NAME TASK DEPENDENCY
 
 0 proj decision create NAME --summary TEXT
 0 proj decision list NAME [--limit LIMIT] [--stage STAGE] [--task TASK] [--goal GOAL] [--no-task]
@@ -318,27 +383,29 @@ Project-specific commands name their project. The `proj` group also accepts `--r
 0 proj evidence list NAME [--limit LIMIT] [--stage STAGE] [--task TASK] [--goal GOAL] [--no-task]
 ```
 
+Stage writes accept optional `--strategy`, `--purpose`, `--entry-conditions`, `--exit-evidence`, and `--position` (plus `--depends-on` on `stage create`, and `--stage-name` and `--outcome` on `stage update`). Task writes accept optional `--stage`, `--goal`, `--kind`, `--purpose`, `--scope`, `--exclusions`, `--result`, `--completion-evidence`, and `--priority` (plus `--depends-on` and `--tag` on `task create`, and `--title` and `--no-goal` on `task update`).
+
 ### Read output and `--json`
 
-Read commands and write commands accept `--json` (except `goal text` and `goal copy`). In text mode, collection commands (`list`, `goal list`, `stage list`, `task list`, `task ready`, `task list-logs`, `decision list`, `blocker list`, `evidence list`) render tables aligned by terminal display width (`wcwidth.wcswidth`) without trailing padding on the final column, always emitting a header row and `-` separator row. `escape_cell` renders `None` and `''` as `-`, `'-'` as `"-"`, sequences as comma-joined values, and strings with JSON escaping without outer quotes. `show` renders labelled `key: value` fields, while `goal show` and `task show` render labelled `key: value` fields alongside related tables.
+Read commands and write commands accept `--json` (except `goal text` and `goal copy`). In text mode, collection commands (`list`, `goal list`, `kind list`, `stage list`, `task list`, `task ready`, `task list-logs`, `decision list`, `blocker list`, `evidence list`) render tables aligned by terminal display width (`wcwidth.wcswidth`) without trailing padding on the final column, always emitting a header row and `-` separator row. `stage list` includes `Deps` and `Strategy`; `task list` and `task ready` include `Kind` and `Deps`. `escape_cell` renders `None` and `''` as `-`, `'-'` as `"-"`, sequences as comma-joined values, and strings with JSON escaping without outer quotes. `show` renders labelled `key: value` fields, while `goal show` and `task show` render labelled `key: value` fields (including `Kind` and `Deps` on `task show`) alongside related tables.
 
 `goal text` writes exact goal text via `click.echo`; `goal copy` writes `\x1b]52;c;<base64>\x07` directly to `sys.stdout` without a trailing newline.
 
 `task list-logs`, `decision list`, and `evidence list` default to `--limit 20` (`LIMIT >= 1`). When more rows exist, text mode prints a `--limit` notice and `--json` emits `{"items": [...], "has_more": true}`. `blocker list` defaults to `open` and prints `Blockers (status=<filter>):`.
 
-`handoff` derives the active goal, active task, and active stage; lists open blockers, blocked tasks, and blocked goals; selects focus in precedence order (`active` task -> newest `blocked` task `(updated_at DESC, id DESC)` -> `active` goal -> newest `blocked` goal `(updated_at DESC, id DESC)` -> none, filtering decisions and evidence to `task_id IS NULL` and omitting task logs when focus is a goal); caps focus-scoped decisions, evidence, and task logs at `5` (`HANDOFF_LIMIT`) with `(shown of total)` counts; omits empty related sections; reverses `task_logs` to chronological order in text mode; and shortens prose strings exceeding `1,000` characters (`HANDOFF_TEXT_LIMIT`) with `…`.
+`handoff` derives the active goal, active task, and active stage (including `Kind`, `Stage strategy` when `active_stage` is present, and `Deps` on the active task, plus `Kind` in `Blocked tasks`); lists open blockers, blocked tasks, and blocked goals; selects focus in precedence order (`active` task -> newest `blocked` task `(updated_at DESC, id DESC)` -> `active` goal -> newest `blocked` goal `(updated_at DESC, id DESC)` -> none, filtering decisions and evidence to `task_id IS NULL` and omitting task logs when focus is a goal); caps focus-scoped decisions, evidence, and task logs at `5` (`HANDOFF_LIMIT`) with `(shown of total)` counts; omits empty related sections; reverses `task_logs` to chronological order in text mode; and shortens prose strings exceeding `1,000` characters (`HANDOFF_TEXT_LIMIT`) with `…`.
 
 ### Argument parsing
 
-`parse_stage_ref` parses non-empty all-ASCII-digit tokens into positive integer stage IDs (rejecting `0`) and any other non-empty text into stage names; `create_stage` and `update_stage` reject stage names consisting solely of ASCII digits. `parse_goal_ref` accepts `active` or positive integer IDs. `task update --no-goal` clears a task's goal and rejects combination with `--goal`; `decision list` and `evidence list` reject combining `--no-task` with `--task`; `task list --tag` and `task ready --tag` return no rows when given blank filter text.
+`parse_kind_name` validates non-empty task-kind slugs matching ASCII `^[a-z][a-z0-9-]*$` up to 64 characters. `parse_stage_ref` parses non-empty all-ASCII-digit tokens into positive integer stage IDs (rejecting `0`) and any other non-empty text into stage names; `create_stage` and `update_stage` reject stage names consisting solely of ASCII digits. `parse_goal_ref` accepts `active` or positive integer IDs. `task update --no-goal` clears a task's goal and rejects combination with `--goal`; `decision list` and `evidence list` reject combining `--no-task` with `--task`; `task list --kind`, `task ready --kind`, `task list --tag`, and `task ready --tag` return no rows when given blank filter text.
 
 ## Implementation boundaries
 
 `proj/` is organized into four modules with an acyclic dependency graph:
 
-- `proj/db.py` depends only on the Python standard library and owns `SCHEMA_VERSION`, `ProjectError`, text/name validation (`is_substantive`, `require_substantive`, `parse_project_name`), schema creation (`init_schema`, `connect_memory`, `init_project`), and `.tmp/` filesystem helpers (`open_project`, `create_project_db`, `archive_project_db`, `iter_project_dbs`).
-- `proj/ops.py` depends on `proj.db` and the standard library and owns immutable `@dataclass(frozen=True, slots=True)` view/record types, `dataclass_to_dict`, pure status derivations (`derive_stage_status`, `derive_project_status`), reference parsers (`parse_stage_ref`, `parse_goal_ref`), and atomic connection-level operations (`read_handoff` and all project, stage, goal, task, blocker, decision, and evidence operations).
-- `proj/fmt.py` depends on `proj.ops`, `wcwidth`, and the standard library (no SQLite or Click imports) and owns `HANDOFF_TEXT_LIMIT`, `escape_cell`, `shorten_cell`, `render_table`, `render_kv`, `limit_notice`, collection/detail formatters, and `render_handoff`.
+- `proj/db.py` depends only on the Python standard library and owns `SCHEMA_VERSION`, `DEFAULT_TASK_KINDS`, `ProjectError`, text/name validation (`is_substantive`, `require_substantive`, `parse_project_name`), schema creation (`init_schema`, `connect_memory`, `init_project`), and `.tmp/` filesystem helpers (`open_project`, `create_project_db`, `archive_project_db`, `iter_project_dbs`).
+- `proj/ops.py` depends on `proj.db` and the standard library and owns immutable `@dataclass(frozen=True, slots=True)` view/record types (including `KindRecord`), `dataclass_to_dict`, pure status derivations (`derive_stage_status`, `derive_project_status`), reference/name parsers (`parse_kind_name`, `parse_stage_ref`, `parse_goal_ref`), and atomic connection-level operations (`read_handoff` and all project, kind, stage, goal, task, blocker, decision, and evidence operations).
+- `proj/fmt.py` depends on `proj.ops`, `wcwidth`, and the standard library (no SQLite or Click imports) and owns `HANDOFF_TEXT_LIMIT`, `escape_cell`, `shorten_cell`, `render_table`, `render_kv`, `limit_notice`, collection/detail formatters (`format_kind_list` and peers), and `render_handoff`.
 - `proj/cli.py` depends on `click`, `proj.db`, `proj.ops`, `proj.fmt`, and the standard library (zero imports from `zero/`) and exports `project_group`, converting `ProjectError` into `click.ClickException`.
 
 ## Invariants
@@ -349,7 +416,7 @@ The project workflow preserves these invariants:
 - a project may operate without a goal, but never with competing active goals;
 - active identity is derived rather than selected by a second pointer;
 - stage and project statuses are deterministic aggregates;
-- task activation requires both its local boundary and the complete project and stage contracts;
+- task activation requires its kind, local boundary, satisfied task dependencies, and the complete project and stage contracts (including substantive stage strategy when its kind requires one);
 - project re-chartering requires active work to end and open goals to be cancelled, and retires every current stage achievement;
 - stage achievement depends on substantive, timely named evidence and is invalidated when a task or achievement-contract change removes its validity;
 - open blocker context cannot drift from its target, and newly recorded decision and evidence context matches its linked task;
