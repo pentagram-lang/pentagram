@@ -12,6 +12,7 @@ from proj.ops import (
   GoalDetails,
   GoalView,
   HandoffData,
+  KindRecord,
   ProjectSummary,
   ProjectView,
   StageView,
@@ -113,11 +114,34 @@ def format_project_show(p: ProjectView) -> str:
   )
 
 
+def format_kind_list(kinds: Sequence[KindRecord]) -> str:
+  return render_table(
+    ('Kind', 'Requires strategy', 'Summary'),
+    [(k.name, k.requires_strategy, k.summary) for k in kinds],
+  )
+
+
 def format_stage_list(stages: Sequence[StageView]) -> str:
   return render_table(
-    ('ID', 'Name', 'Status', 'Deps', 'Outcome', 'Exit evidence'),
+    (
+      'ID',
+      'Name',
+      'Status',
+      'Deps',
+      'Outcome',
+      'Strategy',
+      'Exit evidence',
+    ),
     [
-      (s.id, s.name, s.status, s.dependencies, s.outcome, s.exit_evidence)
+      (
+        s.id,
+        s.name,
+        s.status,
+        s.dependencies,
+        s.outcome,
+        s.strategy,
+        s.exit_evidence,
+      )
       for s in stages
     ],
   )
@@ -132,9 +156,29 @@ def format_goal_list(goals: Sequence[GoalView]) -> str:
 
 def format_task_list(tasks: Sequence[TaskView]) -> str:
   return render_table(
-    ('ID', 'Status', 'Priority', 'Stage', 'Goal', 'Tags', 'Title'),
+    (
+      'ID',
+      'Status',
+      'Kind',
+      'Priority',
+      'Stage',
+      'Goal',
+      'Deps',
+      'Tags',
+      'Title',
+    ),
     [
-      (t.id, t.status, t.priority, t.stage_id, t.goal_id, t.tags, t.title)
+      (
+        t.id,
+        t.status,
+        t.kind,
+        t.priority,
+        t.stage_id,
+        t.goal_id,
+        t.dependencies,
+        t.tags,
+        t.title,
+      )
       for t in tasks
     ],
   )
@@ -257,9 +301,11 @@ def format_task_show(d: TaskDetails) -> str:
       (
         ('ID', t.id),
         ('Status', t.status),
+        ('Kind', t.kind),
         ('Priority', t.priority),
         ('Stage', t.stage_id),
         ('Goal', t.goal_id),
+        ('Deps', t.dependencies),
         ('Tags', t.tags),
         ('Title', t.title),
         ('Purpose', t.purpose),
@@ -320,19 +366,25 @@ def render_handoff(data: HandoffData) -> str:
       if data.active_stage is not None
       else t.stage_id
     )
-    parts.append(
-      'Active task:\n'
-      + render_kv(
-        (
-          ('ID', t.id),
-          ('Stage', st_label),
-          ('Goal', t.goal_id),
-          ('Title', shorten_cell(t.title)),
-          ('Result', shorten_cell(t.result)),
-          ('Completion evidence', shorten_cell(t.completion_evidence)),
-        )
+    active_pairs: list[tuple[str, object]] = [
+      ('ID', t.id),
+      ('Kind', t.kind),
+      ('Stage', st_label),
+    ]
+    if data.active_stage is not None:
+      active_pairs.append(
+        ('Stage strategy', shorten_cell(data.active_stage.strategy))
+      )
+    active_pairs.extend(
+      (
+        ('Goal', t.goal_id),
+        ('Deps', t.dependencies),
+        ('Title', shorten_cell(t.title)),
+        ('Result', shorten_cell(t.result)),
+        ('Completion evidence', shorten_cell(t.completion_evidence)),
       )
     )
+    parts.append('Active task:\n' + render_kv(active_pairs))
   if data.open_blockers:
     tbl = render_table(
       ('ID', 'Goal', 'Task', 'Description', 'Required'),
@@ -350,9 +402,9 @@ def render_handoff(data: HandoffData) -> str:
     parts.append(f'Open blockers ({len(data.open_blockers)}):\n{tbl}')
   if data.blocked_tasks:
     tbl = render_table(
-      ('ID', 'Stage', 'Goal', 'Title'),
+      ('ID', 'Kind', 'Stage', 'Goal', 'Title'),
       [
-        (t.id, t.stage_id, t.goal_id, shorten_cell(t.title))
+        (t.id, t.kind, t.stage_id, t.goal_id, shorten_cell(t.title))
         for t in data.blocked_tasks
       ],
     )

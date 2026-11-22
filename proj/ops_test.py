@@ -13,6 +13,7 @@ from proj.ops import (
   GoalDetails,
   GoalView,
   HandoffData,
+  KindRecord,
   ProjectSummary,
   ProjectView,
   StageView,
@@ -24,6 +25,7 @@ from proj.ops import (
   activate_goal,
   activate_task,
   add_stage_dependency,
+  add_task_dependency,
   add_task_tags,
   append_task_log,
   block_goal,
@@ -35,6 +37,7 @@ from proj.ops import (
   create_decision,
   create_evidence,
   create_goal,
+  create_kind,
   create_stage,
   create_task,
   dataclass_to_dict,
@@ -45,22 +48,26 @@ from proj.ops import (
   list_decisions,
   list_evidence,
   list_goals,
+  list_kinds,
   list_ready_tasks,
   list_stages,
   list_task_logs,
   list_tasks,
   parse_goal_ref,
+  parse_kind_name,
   parse_stage_ref,
   read_handoff,
   read_project,
   read_project_summary,
   remove_stage_dependency,
+  remove_task_dependency,
   remove_task_tags,
   reopen_goal,
   reopen_task,
   resolve_blocker,
   show_goal,
   show_task,
+  update_kind,
   update_project,
   update_stage,
   update_task,
@@ -91,7 +98,9 @@ def _make_ready_task(
   *,
   stage: str | int = 's1',
   goal: int | None = None,
+  kind: str | None = 'explore',
   title: str = 'Task 1',
+  dependencies: tuple[int, ...] = (),
   now: int = 110,
 ) -> TaskView:
   return create_task(
@@ -99,11 +108,13 @@ def _make_ready_task(
     title=title,
     stage=stage,
     goal=goal,
+    kind=kind,
     purpose='Purpose',
     scope='Scope',
     exclusions='None',
     result='Done',
     completion_evidence='Verified',
+    dependencies=dependencies,
     now=now,
   )
 
@@ -256,6 +267,7 @@ def test_stages_dependencies_and_invalidation(
     s1.id,
     's1',
     'Out 1',
+    '',
     '',
     '',
     'Ex 1',
@@ -418,6 +430,7 @@ def test_tasks_tags_logs_and_blockers(mem: sqlite3.Connection) -> None:
     mem,
     title='T2',
     stage=s1.id,
+    kind='explore',
     purpose='P',
     scope='S',
     exclusions='E',
@@ -523,3 +536,217 @@ def test_decisions_evidence_and_handoff(mem: sqlite3.Connection) -> None:
   d_task_details = show_task(mem, t1.id)
   assert isinstance(d_task_details, TaskDetails)
   assert len(d_task_details.decisions) == 6
+
+
+def test_task_kinds_and_stage_strategy(mem: sqlite3.Connection) -> None:
+  assert parse_kind_name('audit-1') == 'audit-1'
+  for bad in ('', 'A', '1a', '-a', 'a_b', 'a\n', 'x' * 65):
+    with pytest.raises(ProjectError):
+      parse_kind_name(bad)
+
+  kinds = list_kinds(mem)
+  assert [k.name for k in kinds] == [
+    'build',
+    'explore',
+    'move',
+    'prototype',
+    'reconcile',
+    'refactor',
+    'remove',
+    'verify',
+  ]
+  assert {k.name: k.requires_strategy for k in kinds} == {
+    'explore': False,
+    'prototype': False,
+    'remove': True,
+    'move': True,
+    'refactor': True,
+    'build': True,
+    'reconcile': True,
+    'verify': True,
+  }
+
+  custom = create_kind(
+    mem, name='audit', summary='Audit surface.', requires_strategy=False
+  )
+  assert custom == KindRecord('audit', 'Audit surface.', False)
+  with pytest.raises(ProjectError):
+    create_kind(mem, name='audit', summary='Dup')
+  with pytest.raises(ProjectError):
+    create_kind(mem, name='doc', summary='   ')
+  with pytest.raises(ProjectError):
+    update_kind(mem, 'missing', summary='Nope')
+
+  s1 = create_stage(
+    mem, name='s1', outcome='Out 1', exit_evidence='Ex 1', now=105
+  )
+  s_strat = create_stage(
+    mem,
+    name='s2',
+    outcome='Out 2',
+    strategy='Use SQLite schema',
+    exit_evidence='Ex 2',
+    now=106,
+  )
+
+  t_no_kind = _make_ready_task(mem, stage=s1.id, kind=None, title='NK')
+  with pytest.raises(ProjectError, match='Task kind is required'):
+    activate_task(mem, t_no_kind.id, now=110)
+
+  t_build_no_strat = _make_ready_task(
+    mem, stage=s1.id, kind='build', title='Build no strat'
+  )
+  with pytest.raises(
+    ProjectError, match='requires substantive stage strategy'
+  ):
+    activate_task(mem, t_build_no_strat.id, now=110)
+
+  with pytest.raises(
+    ProjectError, match='requires substantive stage strategy'
+  ):
+    activate_task(mem, t_no_kind.id, kind='build', now=110)
+  assert show_task(mem, t_no_kind.id).task.kind is None
+
+  t_proto = _make_ready_task(
+    mem, stage=s1.id, kind='prototype', title='Proto'
+  )
+  t_audit = _make_ready_task(mem, stage=s1.id, kind='audit', title='Audit')
+  assert [t.id for t in list_ready_tasks(mem)] == [t_proto.id, t_audit.id]
+  assert [t.id for t in list_ready_tasks(mem, kind='prototype')] == [
+    t_proto.id
+  ]
+  assert list_tasks(mem, kind='  ') == []
+
+  t_audit_active = activate_task(mem, t_audit.id, now=112)
+  assert t_audit_active.status == 'active'
+  with pytest.raises(ProjectError, match='must be substantive'):
+    update_kind(mem, 'audit', requires_strategy=True)
+
+  update_stage(mem, s1.id, strategy='Strategy added', now=113)
+  updated_audit = update_kind(
+    mem, 'audit', summary='Strict audit.', requires_strategy=True
+  )
+  assert updated_audit == KindRecord('audit', 'Strict audit.', True)
+
+  with pytest.raises(ProjectError, match='must remain substantive'):
+    update_stage(mem, s1.id, strategy='   ', now=114)
+  with pytest.raises(ProjectError, match='substantive strategy'):
+    s_empty = create_stage(mem, name='s3', outcome='Out 3', now=114)
+    update_task(mem, t_audit.id, stage=s_empty.id, now=114)
+
+  t_exp = activate_task(mem, t_no_kind.id, kind='explore', now=115)
+  assert t_exp.kind == 'explore' and t_exp.status == 'active'
+  s1_cleared = update_stage(mem, s1.id, strategy='', now=116)
+  assert s1_cleared.strategy == ''
+  complete_task(mem, t_exp.id, now=117)
+  for tid in (t_build_no_strat.id, t_proto.id, t_audit.id):
+    cancel_task(mem, tid, now=117)
+
+  ev = create_evidence(mem, claim='Done', stage=s1.id, now=118)
+  s1_ach = achieve_stage(mem, s1.id, ev.id, now=119)
+  assert s1_ach.achievement_evidence_id == ev.id
+  s1_strat_only = update_stage(
+    mem, s1.id, strategy='Documented strategy', now=120
+  )
+  assert s1_strat_only.achievement_evidence_id == ev.id
+  assert s1_strat_only.achieved_at == 119
+
+  t_ready_b = _make_ready_task(
+    mem, stage=s_strat.id, kind='remove', title='Remove old'
+  )
+  assert [t.id for t in list_ready_tasks(mem, kind='remove')] == [
+    t_ready_b.id
+  ]
+
+
+def test_task_dependencies_and_reopen_guard(
+  mem: sqlite3.Connection,
+) -> None:
+  s1 = create_stage(
+    mem,
+    name='s1',
+    outcome='Out',
+    strategy='Real strategy',
+    exit_evidence='Ex',
+    now=105,
+  )
+  t1 = _make_ready_task(mem, stage=s1.id, kind='build', title='T1')
+  t2 = _make_ready_task(
+    mem,
+    stage=s1.id,
+    kind='build',
+    title='T2',
+    dependencies=(t1.id, t1.id),
+  )
+  t3 = _make_ready_task(
+    mem, stage=s1.id, kind='build', title='T3', dependencies=(t2.id,)
+  )
+  assert t2.dependencies == (t1.id,)
+
+  with pytest.raises(ProjectError):
+    add_task_dependency(mem, t1.id, t1.id)
+  with pytest.raises(ProjectError):
+    add_task_dependency(mem, t2.id, t1.id)
+  with pytest.raises(ProjectError, match='cycle'):
+    add_task_dependency(mem, t1.id, t3.id)
+
+  assert [t.id for t in list_ready_tasks(mem)] == [t1.id]
+  with pytest.raises(ProjectError, match='Task dependency'):
+    activate_task(mem, t3.id, now=110)
+
+  activate_task(mem, t1.id, now=111)
+  cancel_task(mem, t1.id, now=112)
+  assert list_ready_tasks(mem) == []
+  with pytest.raises(ProjectError, match='Task dependency'):
+    activate_task(mem, t2.id, now=113)
+
+  reopen_task(mem, t1.id, now=114)
+  activate_task(mem, t1.id, now=115)
+  complete_task(mem, t1.id, now=116)
+
+  t_pending = _make_ready_task(mem, stage=s1.id, kind='build', title='TP')
+  assert [t.id for t in list_ready_tasks(mem)] == [t2.id, t_pending.id]
+  activate_task(mem, t2.id, now=117)
+  with pytest.raises(
+    ProjectError, match='required by active dependent task'
+  ):
+    reopen_task(mem, t1.id, now=118)
+  with pytest.raises(
+    ProjectError,
+    match='Cannot add incomplete dependency to active or completed task',
+  ):
+    add_task_dependency(mem, t2.id, t_pending.id)
+  with pytest.raises(ProjectError, match='active task'):
+    remove_task_dependency(mem, t2.id, t1.id)
+
+  complete_task(mem, t2.id, now=119)
+  activate_task(mem, t3.id, now=120)
+  with pytest.raises(
+    ProjectError, match='required by active dependent task'
+  ):
+    reopen_task(mem, t1.id, now=121)
+
+  complete_task(mem, t3.id, now=122)
+  t1_re = reopen_task(mem, t1.id, now=123)
+  assert t1_re.status == 'pending'
+
+  t_extra = _make_ready_task(mem, stage=s1.id, kind='build', title='T4')
+  activate_task(mem, t_extra.id, now=124)
+  complete_task(mem, t_extra.id, now=125)
+  t5 = _make_ready_task(mem, stage=s1.id, kind='build', title='T5')
+  activate_task(mem, t5.id, now=126)
+  t5_dep = add_task_dependency(mem, t5.id, t_extra.id)
+  assert t5_dep.dependencies == (t_extra.id,)
+
+  t2_rem = remove_task_dependency(mem, t2.id, t1.id)
+  assert t2_rem.dependencies == ()
+  with pytest.raises(ProjectError):
+    remove_task_dependency(mem, t2.id, t1.id)
+  with pytest.raises(
+    ProjectError,
+    match='Cannot add incomplete dependency to active or completed task',
+  ):
+    add_task_dependency(mem, t_extra.id, t_pending.id)
+  assert add_task_dependency(mem, t_extra.id, t2.id).dependencies == (
+    t2.id,
+  )

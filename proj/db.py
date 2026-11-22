@@ -10,6 +10,59 @@ from urllib.parse import quote
 
 SCHEMA_VERSION = 1
 
+DEFAULT_TASK_KINDS: tuple[tuple[str, str, int], ...] = (
+  (
+    'explore',
+    'Inspect existing state, constraints, or options to establish facts, '
+    'decisions, and stage strategy without speculative implementation.',
+    0,
+  ),
+  (
+    'prototype',
+    'Run a bounded experiment or throwaway spike in provisional storage '
+    'to test feasibility or design trade-offs before committing '
+    'interfaces.',
+    0,
+  ),
+  (
+    'remove',
+    'Delete unused, superseded, or out-of-scope code, tests, '
+    'configuration, or documentation and clean up references before '
+    'further work.',
+    1,
+  ),
+  (
+    'move',
+    'Relocate or rename files, directories, modules, or documents and '
+    'update paths and imports while preserving behaviour and meaning.',
+    1,
+  ),
+  (
+    'refactor',
+    'Reshape internal partitions, data structures, or functions for '
+    'clarity or seams while preserving external behaviour.',
+    1,
+  ),
+  (
+    'build',
+    'Implement or author a bounded capability, module, or documentation '
+    'surface together with its local tests on prepared boundaries.',
+    1,
+  ),
+  (
+    'reconcile',
+    'Align existing surfaces, configurations, or documentation so '
+    'separate parts agree with implemented behaviour and contracts.',
+    1,
+  ),
+  (
+    'verify',
+    'Establish cross-cutting assurance such as independent reviews, live '
+    'or CI verification, benchmarks, or stage-exit evidence.',
+    1,
+  ),
+)
+
 SCHEMA_SQL = f"""
 PRAGMA foreign_keys = ON;
 PRAGMA user_version = {SCHEMA_VERSION};
@@ -24,6 +77,7 @@ CREATE TABLE project (
 ) STRICT;
 CREATE TABLE stage (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, outcome TEXT NOT NULL,
+  strategy TEXT NOT NULL DEFAULT '',
   purpose TEXT NOT NULL DEFAULT '',
   entry_conditions TEXT NOT NULL DEFAULT '',
   exit_evidence TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL,
@@ -55,9 +109,17 @@ CREATE TABLE goal_stage (
   stage_id INTEGER NOT NULL REFERENCES stage(id),
   PRIMARY KEY (goal_id, stage_id)
 ) STRICT;
+CREATE TABLE task_kind (
+  name TEXT PRIMARY KEY,
+  summary TEXT NOT NULL,
+  requires_strategy INTEGER NOT NULL CHECK (requires_strategy IN (0, 1))
+) STRICT;
 CREATE TABLE task (
   id INTEGER PRIMARY KEY, goal_id INTEGER REFERENCES goal(id),
-  stage_id INTEGER REFERENCES stage(id), title TEXT NOT NULL,
+  stage_id INTEGER REFERENCES stage(id),
+  kind TEXT REFERENCES task_kind(name)
+    ON UPDATE RESTRICT ON DELETE RESTRICT,
+  title TEXT NOT NULL,
   purpose TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '',
   exclusions TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
   completion_evidence TEXT NOT NULL DEFAULT '',
@@ -69,6 +131,12 @@ CREATE TABLE task (
 ) STRICT;
 CREATE UNIQUE INDEX idx_task_active
   ON task(status) WHERE status = 'active';
+CREATE TABLE task_dependency (
+  task_id INTEGER NOT NULL REFERENCES task(id),
+  dependency_id INTEGER NOT NULL REFERENCES task(id),
+  PRIMARY KEY (task_id, dependency_id),
+  CHECK (task_id != dependency_id)
+) STRICT;
 CREATE TABLE task_tag (
   task_id INTEGER NOT NULL REFERENCES task(id), tag TEXT NOT NULL,
   PRIMARY KEY (task_id, tag)
@@ -142,6 +210,12 @@ def _configure(conn: sqlite3.Connection) -> sqlite3.Connection:
 
 def init_schema(conn: sqlite3.Connection) -> None:
   conn.executescript(SCHEMA_SQL)
+  with conn:
+    conn.executemany(
+      'INSERT INTO task_kind (name, summary, requires_strategy) '
+      'VALUES (?, ?, ?)',
+      DEFAULT_TASK_KINDS,
+    )
 
 
 def connect_memory() -> sqlite3.Connection:

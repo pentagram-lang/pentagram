@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from collections.abc import Mapping, Sequence
@@ -72,10 +73,18 @@ class ProjectView:
 
 
 @dataclass(frozen=True, slots=True)
+class KindRecord:
+  name: str
+  summary: str
+  requires_strategy: bool
+
+
+@dataclass(frozen=True, slots=True)
 class StageView:
   id: int
   name: str
   outcome: str
+  strategy: str
   purpose: str
   entry_conditions: str
   exit_evidence: str
@@ -106,6 +115,7 @@ class TaskView:
   id: int
   goal_id: int | None
   stage_id: int | None
+  kind: str | None
   title: str
   purpose: str
   scope: str
@@ -114,6 +124,7 @@ class TaskView:
   completion_evidence: str
   status: TaskStatus
   priority: int
+  dependencies: tuple[int, ...]
   tags: tuple[str, ...]
   created_at: int
   started_at: int | None
@@ -260,6 +271,15 @@ def derive_project_status(
   return 'active'
 
 
+_KIND_NAME_RE = re.compile(r'[a-z][a-z0-9-]*', re.ASCII)
+
+
+def parse_kind_name(raw: str) -> str:
+  if not (1 <= len(raw) <= 64) or _KIND_NAME_RE.fullmatch(raw) is None:
+    raise ProjectError(f'Invalid task kind name: {raw!r}')
+  return raw
+
+
 def parse_stage_ref(raw: StageRef) -> int | str:
   if isinstance(raw, bool):
     raise ProjectError('Stage reference must not be a boolean')
@@ -355,19 +375,35 @@ def _transitive_reach(
   return seen
 
 
-def _stage_maps(
-  conn: sqlite3.Connection,
+def _dependency_maps(
+  conn: sqlite3.Connection, table: str, id_col: str
 ) -> tuple[dict[int, tuple[int, ...]], dict[int, list[int]]]:
   deps: dict[int, list[int]] = {}
   rev: dict[int, list[int]] = {}
   for r in conn.execute(
-    'SELECT stage_id, dependency_id FROM stage_dependency '
+    f'SELECT {id_col}, dependency_id FROM {table} '
     'ORDER BY dependency_id ASC'
   ):
-    sid, did = int(r['stage_id']), int(r['dependency_id'])
-    deps.setdefault(sid, []).append(did)
-    rev.setdefault(did, []).append(sid)
+    nid, did = int(r[id_col]), int(r['dependency_id'])
+    deps.setdefault(nid, []).append(did)
+    rev.setdefault(did, []).append(nid)
   return {k: tuple(v) for k, v in deps.items()}, rev
+
+
+def _stage_maps(
+  conn: sqlite3.Connection,
+) -> tuple[dict[int, tuple[int, ...]], dict[int, list[int]]]:
+  return _dependency_maps(conn, 'stage_dependency', 'stage_id')
+
+
+def _task_maps(
+  conn: sqlite3.Connection,
+) -> tuple[dict[int, tuple[int, ...]], dict[int, list[int]]]:
+  return _dependency_maps(conn, 'task_dependency', 'task_id')
+
+
+def _kind_record(r: sqlite3.Row) -> KindRecord:
+  return KindRecord(r['name'], r['summary'], bool(r['requires_strategy']))
 
 
 def _stage_view(
@@ -377,6 +413,7 @@ def _stage_view(
     r['id'],
     r['name'],
     r['outcome'],
+    r['strategy'],
     r['purpose'],
     r['entry_conditions'],
     r['exit_evidence'],
@@ -406,11 +443,14 @@ def _goal_view(r: sqlite3.Row, stages: tuple[int, ...]) -> GoalView:
   )
 
 
-def _task_view(r: sqlite3.Row, tags: tuple[str, ...]) -> TaskView:
+def _task_view(
+  r: sqlite3.Row, deps: tuple[int, ...], tags: tuple[str, ...]
+) -> TaskView:
   return TaskView(
     r['id'],
     r['goal_id'],
     r['stage_id'],
+    r['kind'],
     r['title'],
     r['purpose'],
     r['scope'],
@@ -419,6 +459,7 @@ def _task_view(r: sqlite3.Row, tags: tuple[str, ...]) -> TaskView:
     r['completion_evidence'],
     r['status'],
     r['priority'],
+    deps,
     tags,
     r['created_at'],
     r['started_at'],
@@ -429,6 +470,15 @@ def _task_view(r: sqlite3.Row, tags: tuple[str, ...]) -> TaskView:
 
 def _row_as[T](cls: type[T], r: sqlite3.Row) -> T:
   return cls(*r)
+
+
+def _resolve_kind(conn: sqlite3.Connection, name: str) -> sqlite3.Row:
+  return _require_row(
+    conn,
+    'SELECT * FROM task_kind WHERE name = ?',
+    (name,),
+    f'Unknown task kind: {name!r}',
+  )
 
 
 def _resolve_stage(conn: sqlite3.Connection, ref: StageRef) -> sqlite3.Row:
@@ -699,11 +749,86 @@ def _validate_stage_name(name: str) -> None:
     )
 
 
+def list_kinds(conn: sqlite3.Connection) -> list[KindRecord]:
+  return [
+    _kind_record(r)
+    for r in conn.execute('SELECT * FROM task_kind ORDER BY name ASC')
+  ]
+
+
+def create_kind(
+  conn: sqlite3.Connection,
+  *,
+  name: str,
+  summary: str,
+  requires_strategy: bool = True,
+) -> KindRecord:
+  parse_kind_name(name)
+  require_substantive(summary, 'kind summary')
+  with conn:
+    try:
+      conn.execute(
+        'INSERT INTO task_kind (name, summary, requires_strategy) '
+        'VALUES (?, ?, ?)',
+        (name, summary, int(requires_strategy)),
+      )
+    except sqlite3.IntegrityError as exc:
+      raise ProjectError(f'Task kind already exists: {name!r}') from exc
+    row = _resolve_kind(conn, name)
+  return _kind_record(row)
+
+
+def update_kind(
+  conn: sqlite3.Connection,
+  name: str,
+  *,
+  summary: str | None = None,
+  requires_strategy: bool | None = None,
+) -> KindRecord:
+  if summary is not None:
+    require_substantive(summary, 'kind summary')
+  with conn:
+    row = _require_row(
+      conn,
+      'SELECT * FROM task_kind WHERE name = ?',
+      (name,),
+      f'Task kind not found: {name!r}',
+    )
+    if summary is None and requires_strategy is None:
+      return _kind_record(row)
+    if requires_strategy is True:
+      active_stage = conn.execute(
+        'SELECT s.strategy FROM task t '
+        'JOIN stage s ON s.id = t.stage_id '
+        "WHERE t.status = 'active' AND t.kind = ? LIMIT 1",
+        (name,),
+      ).fetchone()
+      if active_stage is not None and not is_substantive(
+        active_stage['strategy']
+      ):
+        raise ProjectError(
+          'Active task stage strategy must be substantive'
+        )
+    updates: list[tuple[str, object]] = []
+    if summary is not None:
+      updates.append(('summary', summary))
+    if requires_strategy is not None:
+      updates.append(('requires_strategy', int(requires_strategy)))
+    cols = ', '.join(f'{k} = ?' for k, _ in updates)
+    conn.execute(
+      f'UPDATE task_kind SET {cols} WHERE name = ?',
+      (*(v for _, v in updates), name),
+    )
+    row = _resolve_kind(conn, name)
+  return _kind_record(row)
+
+
 def create_stage(
   conn: sqlite3.Connection,
   *,
   name: str,
   outcome: str,
+  strategy: str = '',
   purpose: str = '',
   entry_conditions: str = '',
   exit_evidence: str = '',
@@ -731,12 +856,13 @@ def create_stage(
     )
     try:
       cur = conn.execute(
-        'INSERT INTO stage (name, outcome, purpose, entry_conditions, '
-        'exit_evidence, position, created_at, updated_at) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO stage (name, outcome, strategy, purpose, '
+        'entry_conditions, exit_evidence, position, created_at, '
+        'updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         (
           name,
           outcome,
+          strategy,
           purpose,
           entry_conditions,
           exit_evidence,
@@ -763,6 +889,7 @@ def update_stage(
   *,
   name: str | None = None,
   outcome: str | None = None,
+  strategy: str | None = None,
   purpose: str | None = None,
   entry_conditions: str | None = None,
   exit_evidence: str | None = None,
@@ -779,6 +906,7 @@ def update_stage(
     for k, v in (
       ('name', name),
       ('outcome', outcome),
+      ('strategy', strategy),
       ('purpose', purpose),
       ('entry_conditions', entry_conditions),
       ('exit_evidence', exit_evidence),
@@ -791,6 +919,18 @@ def update_stage(
     sid = int(row['id'])
     if not updates:
       return _get_stage_view(conn, sid)
+    if strategy is not None and not is_substantive(strategy):
+      if _exists(
+        conn,
+        'SELECT 1 FROM task t '
+        'JOIN task_kind k ON k.name = t.kind '
+        "WHERE t.stage_id = ? AND t.status = 'active' "
+        'AND k.requires_strategy = 1 LIMIT 1',
+        (sid,),
+      ):
+        raise ProjectError(
+          'Active task stage strategy must remain substantive'
+        )
     if any(
       k in updates and updates[k] != row[k]
       for k in ('outcome', 'exit_evidence')
@@ -1194,6 +1334,14 @@ def _task_tags_map(conn: sqlite3.Connection) -> dict[int, tuple[str, ...]]:
 
 def _get_task_view(conn: sqlite3.Connection, task_id: int) -> TaskView:
   row = _resolve_task(conn, task_id)
+  deps = tuple(
+    int(r['dependency_id'])
+    for r in conn.execute(
+      'SELECT dependency_id FROM task_dependency '
+      'WHERE task_id = ? ORDER BY dependency_id ASC',
+      (task_id,),
+    )
+  )
   tags = tuple(
     str(r['tag'])
     for r in conn.execute(
@@ -1201,7 +1349,7 @@ def _get_task_view(conn: sqlite3.Connection, task_id: int) -> TaskView:
       (task_id,),
     )
   )
-  return _task_view(row, tags)
+  return _task_view(row, deps, tags)
 
 
 def list_tasks(
@@ -1210,6 +1358,7 @@ def list_tasks(
   stage: StageRef | None = None,
   status: TaskStatus | None = None,
   goal: GoalRef | None = None,
+  kind: str | None = None,
   tag: str | None = None,
 ) -> list[TaskView]:
   clauses: list[str] = []
@@ -1223,6 +1372,12 @@ def list_tasks(
   if goal is not None:
     clauses.append('t.goal_id = ?')
     params.append(int(_resolve_goal(conn, goal)['id']))
+  if kind is not None:
+    stripped_kind = kind.strip()
+    if not stripped_kind:
+      return []
+    clauses.append('t.kind = ?')
+    params.append(stripped_kind)
   join = ''
   if tag is not None:
     stripped = tag.strip()
@@ -1237,8 +1392,14 @@ def list_tasks(
     'ORDER BY t.priority DESC, t.id ASC',
     tuple(params),
   ).fetchall()
+  tdeps, _ = _task_maps(conn)
   tags_map = _task_tags_map(conn)
-  return [_task_view(r, tags_map.get(int(r['id']), ())) for r in rows]
+  return [
+    _task_view(
+      r, tdeps.get(int(r['id']), ()), tags_map.get(int(r['id']), ())
+    )
+    for r in rows
+  ]
 
 
 def _task_ready_reason(
@@ -1264,6 +1425,11 @@ def _task_ready_reason(
   for dep_id in _transitive_reach(deps_map, sid):
     if stages[dep_id].status != 'achieved':
       return f'Stage dependency {dep_id} is not achieved'
+  if row['kind'] is None:
+    return 'Task kind is required before activation'
+  krow = _resolve_kind(conn, str(row['kind']))
+  if krow['requires_strategy'] == 1 and not is_substantive(stage.strategy):
+    return f'Task kind {row["kind"]} requires substantive stage strategy'
   for col in TASK_PROSE_FIELDS:
     if not is_substantive(row[col]):
       return f'Task {col} must be substantive'
@@ -1273,6 +1439,16 @@ def _task_ready_reason(
     (int(row['id']),),
   ):
     return 'Task has open blockers'
+  tdeps, _ = _task_maps(conn)
+  reach = _transitive_reach(tdeps, int(row['id']))
+  if reach:
+    statuses = {
+      int(r['id']): str(r['status'])
+      for r in conn.execute('SELECT id, status FROM task')
+    }
+    for dep_id in sorted(reach):
+      if statuses.get(dep_id) != 'completed':
+        return f'Task dependency {dep_id} is not completed'
   if row['goal_id'] is not None:
     g = conn.execute(
       'SELECT status FROM goal WHERE id = ?', (int(row['goal_id']),)
@@ -1287,10 +1463,11 @@ def list_ready_tasks(
   *,
   stage: StageRef | None = None,
   goal: GoalRef | None = None,
+  kind: str | None = None,
   tag: str | None = None,
 ) -> list[TaskView]:
   candidates = list_tasks(
-    conn, stage=stage, status='pending', goal=goal, tag=tag
+    conn, stage=stage, status='pending', goal=goal, kind=kind, tag=tag
   )
   if not candidates:
     return []
@@ -1310,6 +1487,15 @@ def list_ready_tasks(
     )
     for sid, st in stages.items()
   }
+  kind_req = {
+    str(r['name']): bool(r['requires_strategy'])
+    for r in conn.execute('SELECT name, requires_strategy FROM task_kind')
+  }
+  tdeps, _ = _task_maps(conn)
+  task_statuses = {
+    int(r['id']): str(r['status'])
+    for r in conn.execute('SELECT id, status FROM task')
+  }
   blocked_ids = {
     int(r[0])
     for r in conn.execute(
@@ -1326,6 +1512,15 @@ def list_ready_tasks(
     for t in candidates
     if t.stage_id is not None
     and stage_ok.get(t.stage_id, False)
+    and t.kind is not None
+    and (
+      not kind_req.get(t.kind, True)
+      or is_substantive(stages[t.stage_id].strategy)
+    )
+    and all(
+      task_statuses.get(d) == 'completed'
+      for d in _transitive_reach(tdeps, t.id)
+    )
     and t.id not in blocked_ids
     and (t.goal_id is None or t.goal_id == active_gid)
     and all(
@@ -1368,12 +1563,14 @@ def create_task(
   title: str,
   stage: StageRef | None = None,
   goal: GoalRef | None = None,
+  kind: str | None = None,
   purpose: str = '',
   scope: str = '',
   exclusions: str = '',
   result: str = '',
   completion_evidence: str = '',
   priority: int = 0,
+  dependencies: Sequence[int] = (),
   tags: Sequence[str] = (),
   now: int | None = None,
 ) -> TaskView:
@@ -1387,16 +1584,24 @@ def create_task(
     gid = (
       int(_resolve_goal(conn, goal)['id']) if goal is not None else None
     )
+    if kind is not None:
+      _resolve_kind(conn, kind)
+    dep_ids = list(
+      dict.fromkeys(
+        int(_resolve_task(conn, d)['id']) for d in dependencies
+      )
+    )
     if sid is not None:
       _invalidate_stage_achievement(conn, sid, ts)
     cur = conn.execute(
-      'INSERT INTO task (goal_id, stage_id, title, purpose, scope, '
+      'INSERT INTO task (goal_id, stage_id, kind, title, purpose, scope, '
       'exclusions, result, completion_evidence, status, priority, '
-      "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', "
-      '?, ?, ?)',
+      'created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '
+      "'pending', ?, ?, ?)",
       (
         gid,
         sid,
+        kind,
         title,
         purpose,
         scope,
@@ -1409,6 +1614,14 @@ def create_task(
       ),
     )
     tid = int(cur.lastrowid or 0)
+    for did in dep_ids:
+      if did == tid:
+        raise ProjectError('Task cannot depend on itself')
+      conn.execute(
+        'INSERT INTO task_dependency (task_id, dependency_id) '
+        'VALUES (?, ?)',
+        (tid, did),
+      )
     for tag in cleaned:
       conn.execute(
         'INSERT INTO task_tag (task_id, tag) VALUES (?, ?)', (tid, tag)
@@ -1424,6 +1637,7 @@ def update_task(
   stage: StageRef | None = None,
   goal: GoalRef | None = None,
   clear_goal: bool = False,
+  kind: str | None = None,
   purpose: str | None = None,
   scope: str | None = None,
   exclusions: str | None = None,
@@ -1460,6 +1674,9 @@ def update_task(
       updates['stage_id'] = new_sid
     if goal is not None or clear_goal:
       updates['goal_id'] = new_gid
+    if kind is not None:
+      _resolve_kind(conn, kind)
+      updates['kind'] = kind
     for col, val in (
       ('title', title),
       ('purpose', purpose),
@@ -1500,6 +1717,16 @@ def update_task(
       ):
         if stages[dep_id].status != 'achieved':
           raise ProjectError(f'Stage dependency {dep_id} is not achieved')
+      eff_kind = updates.get('kind', row['kind'])
+      if eff_kind is None:
+        raise ProjectError('Active task must have a kind')
+      krow = _resolve_kind(conn, str(eff_kind))
+      if krow['requires_strategy'] == 1 and not is_substantive(
+        st.strategy
+      ):
+        raise ProjectError(
+          'Active task stage must have substantive strategy'
+        )
       if new_gid is not None:
         g = _require_row(
           conn, 'SELECT status FROM goal WHERE id = ?', (new_gid,), 'Goal'
@@ -1536,12 +1763,79 @@ def update_task(
   return _get_task_view(conn, task_id)
 
 
+def add_task_dependency(
+  conn: sqlite3.Connection,
+  task_id: int,
+  dependency_id: int,
+) -> TaskView:
+  with conn:
+    trow = _resolve_task(conn, task_id)
+    _resolve_task(conn, dependency_id)
+    if task_id == dependency_id:
+      raise ProjectError('Task cannot depend on itself')
+    deps, _ = _task_maps(conn)
+    if dependency_id in deps.get(task_id, ()):
+      raise ProjectError('Task dependency already exists')
+    if task_id in _transitive_reach(deps, dependency_id):
+      raise ProjectError('Task dependency cycle detected')
+    if trow['status'] in ('active', 'completed'):
+      prereqs = {dependency_id, *_transitive_reach(deps, dependency_id)}
+      marks = ','.join('?' for _ in prereqs)
+      if _exists(
+        conn,
+        f'SELECT 1 FROM task WHERE id IN ({marks}) '
+        "AND status != 'completed' LIMIT 1",
+        tuple(prereqs),
+      ):
+        raise ProjectError(
+          'Cannot add incomplete dependency to active or completed task'
+        )
+    conn.execute(
+      'INSERT INTO task_dependency (task_id, dependency_id) VALUES (?, ?)',
+      (task_id, dependency_id),
+    )
+  return _get_task_view(conn, task_id)
+
+
+def remove_task_dependency(
+  conn: sqlite3.Connection,
+  task_id: int,
+  dependency_id: int,
+) -> TaskView:
+  with conn:
+    trow = _resolve_task(conn, task_id)
+    _resolve_task(conn, dependency_id)
+    if trow['status'] == 'active':
+      raise ProjectError('Cannot remove dependency from active task')
+    cur = conn.execute(
+      'DELETE FROM task_dependency '
+      'WHERE task_id = ? AND dependency_id = ?',
+      (task_id, dependency_id),
+    )
+    if cur.rowcount == 0:
+      raise ProjectError('Task dependency does not exist')
+  return _get_task_view(conn, task_id)
+
+
 def activate_task(
-  conn: sqlite3.Connection, task_id: int, *, now: int | None = None
+  conn: sqlite3.Connection,
+  task_id: int,
+  *,
+  kind: str | None = None,
+  now: int | None = None,
 ) -> TaskView:
   ts = _now(now)
   with conn:
     row = _resolve_task(conn, task_id)
+    if kind is not None:
+      _resolve_kind(conn, kind)
+      if row['status'] != 'pending':
+        raise ProjectError('Only pending tasks can be activated')
+      conn.execute(
+        'UPDATE task SET kind = ?, updated_at = ? WHERE id = ?',
+        (kind, ts, task_id),
+      )
+      row = _resolve_task(conn, task_id)
     err = _task_ready_reason(conn, row)
     if err is not None:
       raise ProjectError(err)
@@ -1617,6 +1911,20 @@ def reopen_task(
       raise ProjectError(
         'Only completed or cancelled tasks can be reopened'
       )
+    if row['status'] == 'completed':
+      _, rev = _task_maps(conn)
+      dependents = _transitive_reach(rev, task_id)
+      if dependents:
+        marks = ','.join('?' for _ in dependents)
+        if _exists(
+          conn,
+          f"SELECT 1 FROM task WHERE status = 'active' "
+          f'AND id IN ({marks}) LIMIT 1',
+          tuple(dependents),
+        ):
+          raise ProjectError(
+            'Cannot reopen task required by active dependent task'
+          )
     if row['stage_id'] is not None:
       _invalidate_stage_achievement(conn, int(row['stage_id']), ts)
     conn.execute(
@@ -2063,6 +2371,7 @@ def _handoff_slice(
 def read_handoff(conn: sqlite3.Connection) -> HandoffData:
   project = read_project(conn)
   gstages = _goal_stages_map(conn)
+  tdeps, _ = _task_maps(conn)
   ttags = _task_tags_map(conn)
   ag_row = conn.execute(
     "SELECT * FROM goal WHERE status = 'active'"
@@ -2076,7 +2385,11 @@ def read_handoff(conn: sqlite3.Connection) -> HandoffData:
     "SELECT * FROM task WHERE status = 'active'"
   ).fetchone()
   active_task = (
-    _task_view(at_row, ttags.get(int(at_row['id']), ()))
+    _task_view(
+      at_row,
+      tdeps.get(int(at_row['id']), ()),
+      ttags.get(int(at_row['id']), ()),
+    )
     if at_row is not None
     else None
   )
@@ -2087,7 +2400,11 @@ def read_handoff(conn: sqlite3.Connection) -> HandoffData:
   )
   open_blockers = tuple(list_blockers(conn, status='open'))
   blocked_tasks = tuple(
-    _task_view(r, ttags.get(int(r['id']), ()))
+    _task_view(
+      r,
+      tdeps.get(int(r['id']), ()),
+      ttags.get(int(r['id']), ()),
+    )
     for r in conn.execute(
       "SELECT * FROM task WHERE status = 'blocked' "
       'ORDER BY updated_at DESC, id DESC'

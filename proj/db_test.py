@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from proj.db import (
+  DEFAULT_TASK_KINDS,
   SCHEMA_VERSION,
   ProjectError,
   archive_project_db,
@@ -83,6 +84,31 @@ def test_memory_db_schema_and_init() -> None:
     }
     with pytest.raises(ProjectError):
       init_project(conn, name='bad', objective='   ', now=100)
+
+    kinds = [
+      (r['name'], r['summary'], r['requires_strategy'])
+      for r in conn.execute(
+        'SELECT name, summary, requires_strategy FROM task_kind '
+        'ORDER BY name ASC'
+      )
+    ]
+    assert kinds == sorted(DEFAULT_TASK_KINDS, key=lambda item: item[0])
+
+    conn.execute(
+      'INSERT INTO task (kind, title, status, created_at, updated_at) '
+      "VALUES ('build', 'T1', 'pending', 100, 100)"
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+      conn.execute("DELETE FROM task_kind WHERE name = 'build'")
+    with pytest.raises(sqlite3.IntegrityError):
+      conn.execute(
+        "UPDATE task_kind SET name = 'build2' WHERE name = 'build'"
+      )
+    with pytest.raises(sqlite3.IntegrityError):
+      conn.execute(
+        'INSERT INTO task_dependency (task_id, dependency_id) '
+        'VALUES (1, 1)'
+      )
   finally:
     conn.close()
 

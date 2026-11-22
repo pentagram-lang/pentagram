@@ -72,12 +72,14 @@ def test_cli_end_to_end_workflow(shm_root: Path) -> None:
       's1',
       '--outcome',
       'Stage 1 done',
+      '--strategy',
+      'Initial strategy',
       '--exit-evidence',
       'Ev 1',
       '--json',
     ],
   )
-  assert code == 0 and json.loads(out)['name'] == 's1'
+  assert code == 0 and json.loads(out)['strategy'] == 'Initial strategy'
 
   code, out = _invoke(
     runner,
@@ -147,6 +149,8 @@ def test_cli_end_to_end_workflow(shm_root: Path) -> None:
       'stage-one',
       '--goal',
       'active',
+      '--kind',
+      'build',
       '--purpose',
       'P',
       '--scope',
@@ -163,13 +167,18 @@ def test_cli_end_to_end_workflow(shm_root: Path) -> None:
     ],
   )
   assert code == 0 and json.loads(out)['tags'] == ['core']
+  assert json.loads(out)['kind'] == 'build'
 
   code, out = _invoke(
-    runner, shm_root, ['task', 'ready', 'alpha', '--json']
+    runner,
+    shm_root,
+    ['task', 'ready', 'alpha', '--kind', 'build', '--json'],
   )
   assert code == 0 and [t['id'] for t in json.loads(out)] == [1]
 
-  code, out = _invoke(runner, shm_root, ['task', 'activate', 'alpha', '1'])
+  code, out = _invoke(
+    runner, shm_root, ['task', 'activate', 'alpha', '1', '--kind', 'build']
+  )
   assert code == 0 and out.strip() == 'Task 1: active'
 
   code, out = _invoke(
@@ -283,6 +292,206 @@ def test_cli_error_cases(shm_root: Path) -> None:
     ['blocker', 'create', 'beta', '--description', 'D', '--required', 'R'],
     ['task', 'update', 'beta', '1', '--goal', '1', '--no-goal'],
     ['task', 'activate', 'beta', '1'],
+    ['kind', 'create', 'beta', 'BAD', '--summary', 'Invalid'],
+    ['kind', 'update', 'beta', 'missing', '--summary', 'Missing'],
   ):
     code, out = _invoke(runner, shm_root, bad_args)
     assert code != 0 and 'Error:' in out
+
+
+def test_cli_kinds_strategy_and_task_dependencies(shm_root: Path) -> None:
+  runner = CliRunner()
+  _invoke(
+    runner,
+    shm_root,
+    [
+      'create',
+      'gamma',
+      '--objective',
+      'Test kinds',
+      '--scope',
+      'S',
+      '--non-goals',
+      'N',
+      '--constraints',
+      'C',
+      '--acceptance',
+      'A',
+    ],
+  )
+  code, out = _invoke(
+    runner, shm_root, ['kind', 'list', 'gamma', '--json']
+  )
+  assert code == 0 and len(json.loads(out)) == 8
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'kind',
+      'create',
+      'gamma',
+      'audit',
+      '--summary',
+      'Audit checks.',
+      '--no-requires-strategy',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out) == {
+    'name': 'audit',
+    'summary': 'Audit checks.',
+    'requires_strategy': False,
+  }
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'kind',
+      'update',
+      'gamma',
+      'audit',
+      '--requires-strategy',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out)['requires_strategy'] is True
+
+  _invoke(
+    runner,
+    shm_root,
+    ['stage', 'create', 'gamma', 's1', '--outcome', 'Out'],
+  )
+  _invoke(
+    runner,
+    shm_root,
+    [
+      'stage',
+      'update',
+      'gamma',
+      's1',
+      '--strategy',
+      'Step-by-step plan',
+    ],
+  )
+  _invoke(
+    runner,
+    shm_root,
+    [
+      'task',
+      'create',
+      'gamma',
+      '--title',
+      'T1',
+      '--stage',
+      's1',
+      '--purpose',
+      'P',
+      '--scope',
+      'S',
+      '--exclusions',
+      'E',
+      '--result',
+      'R',
+      '--completion-evidence',
+      'CE',
+    ],
+  )
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'task',
+      'create',
+      'gamma',
+      '--title',
+      'T2',
+      '--stage',
+      's1',
+      '--kind',
+      'build',
+      '--depends-on',
+      '1',
+      '--purpose',
+      'P',
+      '--scope',
+      'S',
+      '--exclusions',
+      'E',
+      '--result',
+      'R',
+      '--completion-evidence',
+      'CE',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out)['dependencies'] == [1]
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['task', 'list', 'gamma', '--kind', 'build', '--json'],
+  )
+  assert code == 0 and [t['id'] for t in json.loads(out)] == [2]
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['task', 'remove-dependency', 'gamma', '2', '1', '--json'],
+  )
+  assert code == 0 and json.loads(out)['dependencies'] == []
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['task', 'add-dependency', 'gamma', '2', '1', '--json'],
+  )
+  assert code == 0 and json.loads(out)['dependencies'] == [1]
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['task', 'update', 'gamma', '1', '--kind', 'explore', '--json'],
+  )
+  assert code == 0 and json.loads(out)['kind'] == 'explore'
+
+  code, out = _invoke(
+    runner, shm_root, ['task', 'activate', 'gamma', '1', '--json']
+  )
+  assert code == 0 and json.loads(out)['status'] == 'active'
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'task',
+      'create',
+      'gamma',
+      '--title',
+      'T3',
+      '--stage',
+      's1',
+      '--purpose',
+      'P',
+      '--scope',
+      'S',
+      '--exclusions',
+      'E',
+      '--result',
+      'R',
+      '--completion-evidence',
+      'CE',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out)['kind'] is None
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['task', 'activate', 'gamma', '3', '--kind', 'build', '--json'],
+  )
+  activated = json.loads(out)
+  assert code == 0
+  assert activated['status'] == 'active' and activated['kind'] == 'build'

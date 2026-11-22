@@ -5,7 +5,10 @@ from proj.fmt import (
   escape_cell,
   format_blocker_list,
   format_goal_show,
+  format_kind_list,
   format_project_show,
+  format_stage_list,
+  format_task_list,
   format_task_show,
   limit_notice,
   render_handoff,
@@ -20,6 +23,7 @@ from proj.ops import (
   GoalDetails,
   GoalView,
   HandoffData,
+  KindRecord,
   ProjectView,
   StageView,
   TaskDetails,
@@ -107,14 +111,42 @@ def test_format_show_blocker_and_handoff() -> None:
     'Next action: Next\nCreated: 10\nUpdated: 20'
   )
 
-  stage = StageView(
-    1, 's1', 'Out', '', '', 'Ex', 1, 'active', (), None, None, 10, 10
+  assert format_kind_list(
+    [KindRecord('build', 'Implement capability.', True)]
+  ) == (
+    'Kind   Requires strategy  Summary\n'
+    '-----  -----------------  ---------------------\n'
+    'build  True               Implement capability.'
   )
+
+  stage = StageView(
+    1,
+    's1',
+    'Out',
+    'Strat',
+    '',
+    '',
+    'Ex',
+    1,
+    'active',
+    (),
+    None,
+    None,
+    10,
+    10,
+  )
+  assert format_stage_list([stage]) == (
+    'ID  Name  Status  Deps  Outcome  Strategy  Exit evidence\n'
+    '--  ----  ------  ----  -------  --------  -------------\n'
+    '1   s1    active  -     Out      Strat     Ex'
+  )
+
   goal = GoalView(1, 'Goal', 'active', '', (1,), 10, 10, None, 10)
   task = TaskView(
     2,
     1,
     1,
+    'build',
     'T2',
     'P',
     'S',
@@ -123,11 +155,17 @@ def test_format_show_blocker_and_handoff() -> None:
     'CE',
     'active',
     0,
+    (1,),
     (),
     11,
     12,
     None,
     12,
+  )
+  assert format_task_list([task]) == (
+    'ID  Status  Kind   Priority  Stage  Goal  Deps  Tags  Title\n'
+    '--  ------  -----  --------  -----  ----  ----  ----  -----\n'
+    '2   active  build  0         1      1     1     -     T2'
   )
   logs = (
     TaskLog(2, 2, 30, 'note', 'second'),
@@ -141,12 +179,48 @@ def test_format_show_blocker_and_handoff() -> None:
   assert 'Blockers (status=' not in goal_out
 
   task_out = format_task_show(TaskDetails(task, logs, (b,), decs, evs))
+  assert 'Kind: build\n' in task_out
+  assert 'Deps: 1\n' in task_out
   assert 'Completion evidence: CE' in task_out
   assert 'Blockers (1):\nID  Status' in task_out
   assert 'Blockers (status=' not in task_out
 
+  blocked_t = TaskView(
+    3,
+    1,
+    1,
+    'explore',
+    'T3',
+    'P',
+    'S',
+    'E',
+    'R',
+    'CE',
+    'blocked',
+    0,
+    (),
+    (),
+    11,
+    None,
+    None,
+    12,
+  )
   data = HandoffData(
-    pv, goal, task, stage, (), (), (), 'task', 2, decs, 3, evs, 1, logs, 2
+    pv,
+    goal,
+    task,
+    stage,
+    (),
+    (blocked_t,),
+    (),
+    'task',
+    2,
+    decs,
+    3,
+    evs,
+    1,
+    logs,
+    2,
   )
   assert render_handoff(data) == (
     f'Project: demo\n'
@@ -164,11 +238,19 @@ def test_format_show_blocker_and_handoff() -> None:
     f'\n'
     f'Active task:\n'
     f'ID: 2\n'
+    f'Kind: build\n'
     f'Stage: 1 (s1)\n'
+    f'Stage strategy: Strat\n'
     f'Goal: 1\n'
+    f'Deps: 1\n'
     f'Title: T2\n'
     f'Result: Res\n'
     f'Completion evidence: CE\n'
+    f'\n'
+    f'Blocked tasks (1):\n'
+    f'ID  Kind     Stage  Goal  Title\n'
+    f'--  -------  -----  ----  -----\n'
+    f'3   explore  1      1     T3\n'
     f'\n'
     f'Decisions (1 of 3):\n'
     f'ID  Decided  Summary\n'

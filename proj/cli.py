@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sqlite3
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -23,6 +24,7 @@ from proj.fmt import (
   format_evidence_list,
   format_goal_list,
   format_goal_show,
+  format_kind_list,
   format_project_list,
   format_project_show,
   format_stage_list,
@@ -41,6 +43,7 @@ from proj.ops import (
   activate_goal,
   activate_task,
   add_stage_dependency,
+  add_task_dependency,
   add_task_tags,
   append_task_log,
   block_goal,
@@ -52,6 +55,7 @@ from proj.ops import (
   create_decision,
   create_evidence,
   create_goal,
+  create_kind,
   create_stage,
   create_task,
   dataclass_to_dict,
@@ -60,6 +64,7 @@ from proj.ops import (
   list_decisions,
   list_evidence,
   list_goals,
+  list_kinds,
   list_ready_tasks,
   list_stages,
   list_task_logs,
@@ -69,12 +74,14 @@ from proj.ops import (
   read_project,
   read_project_summary,
   remove_stage_dependency,
+  remove_task_dependency,
   remove_task_tags,
   reopen_goal,
   reopen_task,
   resolve_blocker,
   show_goal,
   show_task,
+  update_kind,
   update_project,
   update_stage,
   update_task,
@@ -91,7 +98,7 @@ def _root(ctx: click.Context) -> Path:
 def _guard() -> Iterator[None]:
   try:
     yield
-  except ProjectError as err:
+  except (ProjectError, OSError, sqlite3.Error) as err:
     raise click.ClickException(str(err)) from err
 
 
@@ -404,6 +411,83 @@ def goal_cancel(
   _emit(dataclass_to_dict(g), f'Goal {g.id}: {g.status}', as_json)
 
 
+@project_group.group('kind')
+def kind_group() -> None:
+  """Manage task kinds."""
+
+
+@kind_group.command('list')
+@click.argument('name')
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def kind_list(ctx: click.Context, name: str, as_json: bool) -> None:
+  with _guard(), open_project(_root(ctx), name, readonly=True) as conn:
+    kinds = list_kinds(conn)
+  _emit(
+    [dataclass_to_dict(k) for k in kinds],
+    format_kind_list(kinds),
+    as_json,
+  )
+
+
+@kind_group.command('create')
+@click.argument('name')
+@click.argument('kind')
+@click.option('--summary', required=True)
+@click.option('--requires-strategy/--no-requires-strategy', default=True)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def kind_create(
+  ctx: click.Context,
+  name: str,
+  kind: str,
+  summary: str,
+  requires_strategy: bool,
+  as_json: bool,
+) -> None:
+  with _guard(), open_project(_root(ctx), name) as conn:
+    k = create_kind(
+      conn,
+      name=kind,
+      summary=summary,
+      requires_strategy=requires_strategy,
+    )
+  _emit(
+    dataclass_to_dict(k),
+    f'Kind {k.name}: requires_strategy={k.requires_strategy}',
+    as_json,
+  )
+
+
+@kind_group.command('update')
+@click.argument('name')
+@click.argument('kind')
+@click.option('--summary', default=None)
+@click.option('--requires-strategy/--no-requires-strategy', default=None)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def kind_update(
+  ctx: click.Context,
+  name: str,
+  kind: str,
+  summary: str | None,
+  requires_strategy: bool | None,
+  as_json: bool,
+) -> None:
+  with _guard(), open_project(_root(ctx), name) as conn:
+    k = update_kind(
+      conn,
+      kind,
+      summary=summary,
+      requires_strategy=requires_strategy,
+    )
+  _emit(
+    dataclass_to_dict(k),
+    f'Kind {k.name}: requires_strategy={k.requires_strategy}',
+    as_json,
+  )
+
+
 @project_group.group('stage')
 def stage_group() -> None:
   """Manage project stages."""
@@ -427,6 +511,7 @@ def stage_list(ctx: click.Context, name: str, as_json: bool) -> None:
 @click.argument('name')
 @click.argument('stage_name')
 @click.option('--outcome', required=True)
+@click.option('--strategy', default='')
 @click.option('--purpose', default='')
 @click.option('--entry-conditions', default='')
 @click.option('--exit-evidence', default='')
@@ -439,6 +524,7 @@ def stage_create(
   name: str,
   stage_name: str,
   outcome: str,
+  strategy: str,
   purpose: str,
   entry_conditions: str,
   exit_evidence: str,
@@ -451,6 +537,7 @@ def stage_create(
       conn,
       name=stage_name,
       outcome=outcome,
+      strategy=strategy,
       purpose=purpose,
       entry_conditions=entry_conditions,
       exit_evidence=exit_evidence,
@@ -467,6 +554,7 @@ def stage_create(
 @click.argument('stage')
 @click.option('--stage-name', default=None)
 @click.option('--outcome', default=None)
+@click.option('--strategy', default=None)
 @click.option('--purpose', default=None)
 @click.option('--entry-conditions', default=None)
 @click.option('--exit-evidence', default=None)
@@ -479,6 +567,7 @@ def stage_update(
   stage: str,
   stage_name: str | None,
   outcome: str | None,
+  strategy: str | None,
   purpose: str | None,
   entry_conditions: str | None,
   exit_evidence: str | None,
@@ -491,6 +580,7 @@ def stage_update(
       stage,
       name=stage_name,
       outcome=outcome,
+      strategy=strategy,
       purpose=purpose,
       entry_conditions=entry_conditions,
       exit_evidence=exit_evidence,
@@ -573,6 +663,7 @@ def task_group() -> None:
   default=None,
 )
 @click.option('--goal', default=None)
+@click.option('--kind', default=None)
 @click.option('--tag', default=None)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
@@ -582,6 +673,7 @@ def task_list(
   stage: str | None,
   status: str | None,
   goal: str | None,
+  kind: str | None,
   tag: str | None,
   as_json: bool,
 ) -> None:
@@ -592,6 +684,7 @@ def task_list(
       stage=stage,
       status=typed_status,
       goal=_opt_goal(goal),
+      kind=kind,
       tag=tag,
     )
   _emit(
@@ -603,6 +696,7 @@ def task_list(
 @click.argument('name')
 @click.option('--stage', default=None)
 @click.option('--goal', default=None)
+@click.option('--kind', default=None)
 @click.option('--tag', default=None)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
@@ -611,12 +705,13 @@ def task_ready(
   name: str,
   stage: str | None,
   goal: str | None,
+  kind: str | None,
   tag: str | None,
   as_json: bool,
 ) -> None:
   with _guard(), open_project(_root(ctx), name, readonly=True) as conn:
     tasks = list_ready_tasks(
-      conn, stage=stage, goal=_opt_goal(goal), tag=tag
+      conn, stage=stage, goal=_opt_goal(goal), kind=kind, tag=tag
     )
   _emit(
     [dataclass_to_dict(t) for t in tasks], format_task_list(tasks), as_json
@@ -628,12 +723,14 @@ def task_ready(
 @click.option('--title', required=True)
 @click.option('--stage', default=None)
 @click.option('--goal', default=None)
+@click.option('--kind', default=None)
 @click.option('--purpose', default='')
 @click.option('--scope', default='')
 @click.option('--exclusions', default='')
 @click.option('--result', default='')
 @click.option('--completion-evidence', default='')
 @click.option('--priority', type=int, default=0)
+@click.option('--depends-on', multiple=True, type=int)
 @click.option('--tag', 'tags', multiple=True)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
@@ -643,12 +740,14 @@ def task_create(
   title: str,
   stage: str | None,
   goal: str | None,
+  kind: str | None,
   purpose: str,
   scope: str,
   exclusions: str,
   result: str,
   completion_evidence: str,
   priority: int,
+  depends_on: tuple[int, ...],
   tags: tuple[str, ...],
   as_json: bool,
 ) -> None:
@@ -658,12 +757,14 @@ def task_create(
       title=title,
       stage=stage,
       goal=_opt_goal(goal),
+      kind=kind,
       purpose=purpose,
       scope=scope,
       exclusions=exclusions,
       result=result,
       completion_evidence=completion_evidence,
       priority=priority,
+      dependencies=depends_on,
       tags=tags,
     )
   _emit(dataclass_to_dict(t), f'Task {t.id}: {t.status}', as_json)
@@ -709,13 +810,18 @@ def task_list_logs(
 @task_group.command('activate')
 @click.argument('name')
 @click.argument('task_id', metavar='TASK', type=int)
+@click.option('--kind', default=None)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
 def task_activate(
-  ctx: click.Context, name: str, task_id: int, as_json: bool
+  ctx: click.Context,
+  name: str,
+  task_id: int,
+  kind: str | None,
+  as_json: bool,
 ) -> None:
   with _guard(), open_project(_root(ctx), name) as conn:
-    t = activate_task(conn, task_id)
+    t = activate_task(conn, task_id, kind=kind)
   _emit(dataclass_to_dict(t), f'Task {t.id}: {t.status}', as_json)
 
 
@@ -746,6 +852,7 @@ def task_add_log(
 @click.option('--stage', default=None)
 @click.option('--goal', default=None)
 @click.option('--no-goal', is_flag=True)
+@click.option('--kind', default=None)
 @click.option('--purpose', default=None)
 @click.option('--scope', default=None)
 @click.option('--exclusions', default=None)
@@ -762,6 +869,7 @@ def task_update(
   stage: str | None,
   goal: str | None,
   no_goal: bool,
+  kind: str | None,
   purpose: str | None,
   scope: str | None,
   exclusions: str | None,
@@ -778,6 +886,7 @@ def task_update(
       stage=stage,
       goal=_opt_goal(goal),
       clear_goal=no_goal,
+      kind=kind,
       purpose=purpose,
       scope=scope,
       exclusions=exclusions,
@@ -892,6 +1001,42 @@ def task_remove_tag(
   with _guard(), open_project(_root(ctx), name) as conn:
     t = remove_task_tags(conn, task_id, tags)
   _emit(dataclass_to_dict(t), f'Task {t.id}: {t.tags}', as_json)
+
+
+@task_group.command('add-dependency')
+@click.argument('name')
+@click.argument('task_id', metavar='TASK', type=int)
+@click.argument('dependency_id', metavar='DEPENDENCY', type=int)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def task_add_dependency(
+  ctx: click.Context,
+  name: str,
+  task_id: int,
+  dependency_id: int,
+  as_json: bool,
+) -> None:
+  with _guard(), open_project(_root(ctx), name) as conn:
+    t = add_task_dependency(conn, task_id, dependency_id)
+  _emit(dataclass_to_dict(t), f'Task {t.id}: {t.dependencies}', as_json)
+
+
+@task_group.command('remove-dependency')
+@click.argument('name')
+@click.argument('task_id', metavar='TASK', type=int)
+@click.argument('dependency_id', metavar='DEPENDENCY', type=int)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def task_remove_dependency(
+  ctx: click.Context,
+  name: str,
+  task_id: int,
+  dependency_id: int,
+  as_json: bool,
+) -> None:
+  with _guard(), open_project(_root(ctx), name) as conn:
+    t = remove_task_dependency(conn, task_id, dependency_id)
+  _emit(dataclass_to_dict(t), f'Task {t.id}: {t.dependencies}', as_json)
 
 
 @project_group.group('decision')
