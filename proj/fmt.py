@@ -15,6 +15,7 @@ from proj.ops import (
   KindRecord,
   ProjectSummary,
   ProjectView,
+  ReadingView,
   StageView,
   TaskDetails,
   TaskLog,
@@ -95,8 +96,28 @@ def format_project_list(items: Sequence[ProjectSummary]) -> str:
   )
 
 
+def format_reading_list(
+  items: Sequence[ReadingView], *, limit: int | None = None
+) -> str:
+  return render_table(
+    ('Path', 'Scope', 'Status'),
+    [
+      (
+        r.path,
+        (
+          f'{r.scope[:limit]}…'
+          if limit is not None and len(r.scope) > limit
+          else r.scope
+        ),
+        'missing' if r.missing else 'ok',
+      )
+      for r in items
+    ],
+  )
+
+
 def format_project_show(p: ProjectView) -> str:
-  return render_kv(
+  kv = render_kv(
     (
       ('Name', p.name),
       ('Status', p.status),
@@ -111,6 +132,12 @@ def format_project_show(p: ProjectView) -> str:
       ('Created', p.created_at),
       ('Updated', p.updated_at),
     )
+  )
+  if not p.reading:
+    return kv
+  return (
+    f'{kv}\n\nReading ({len(p.reading)}):\n'
+    f'{format_reading_list(p.reading)}'
   )
 
 
@@ -317,6 +344,7 @@ def format_task_show(d: TaskDetails) -> str:
         ('Completed', t.completed_at),
       )
     ),
+    f'Reading ({len(d.reading)}):\n{format_reading_list(d.reading)}',
     f'Logs ({len(d.logs)}):\n{format_task_logs(d.logs, False)}',
     f'Blockers ({len(d.blockers)}):\n{_blocker_table(d.blockers)}',
     f'Decisions ({len(d.decisions)}):\n'
@@ -385,6 +413,9 @@ def render_handoff(data: HandoffData) -> str:
       )
     )
     parts.append('Active task:\n' + render_kv(active_pairs))
+  if data.reading:
+    tbl = format_reading_list(data.reading, limit=HANDOFF_TEXT_LIMIT)
+    parts.append(f'Required reading ({len(data.reading)}):\n{tbl}')
   if data.open_blockers:
     tbl = render_table(
       ('ID', 'Goal', 'Task', 'Description', 'Required'),

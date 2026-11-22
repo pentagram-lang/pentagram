@@ -109,6 +109,25 @@ def test_memory_db_schema_and_init() -> None:
         'INSERT INTO task_dependency (task_id, dependency_id) '
         'VALUES (1, 1)'
       )
+    conn.execute(
+      'INSERT INTO stage '
+      '(name, outcome, position, created_at, updated_at) '
+      "VALUES ('s1', 'Done', 1, 100, 100)"
+    )
+    conn.execute(
+      'INSERT INTO reading (path, scope, position) '
+      "VALUES ('sys.md', '', 1)"
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+      conn.execute(
+        'INSERT INTO reading (path, scope, position) '
+        "VALUES ('sys.md', 'L1-5', 2)"
+      )
+    with pytest.raises(sqlite3.IntegrityError):
+      conn.execute(
+        'INSERT INTO reading (stage_id, task_id, path, scope, position) '
+        "VALUES (1, 1, 'a.md', '', 1)"
+      )
   finally:
     conn.close()
 

@@ -7,6 +7,7 @@ from proj.fmt import (
   format_goal_show,
   format_kind_list,
   format_project_show,
+  format_reading_list,
   format_stage_list,
   format_task_list,
   format_task_show,
@@ -25,6 +26,7 @@ from proj.ops import (
   HandoffData,
   KindRecord,
   ProjectView,
+  ReadingView,
   StageView,
   TaskDetails,
   TaskLog,
@@ -89,6 +91,7 @@ def test_format_show_blocker_and_handoff() -> None:
     True,
     10,
     20,
+    (),
   )
   assert format_project_show(
     ProjectView(
@@ -104,6 +107,7 @@ def test_format_show_blocker_and_handoff() -> None:
       True,
       10,
       20,
+      (),
     )
   ) == (
     'Name: demo\nStatus: active\nCharter complete: True\nObjective: Obj\n'
@@ -178,10 +182,13 @@ def test_format_show_blocker_and_handoff() -> None:
   assert 'Blockers (1):\nID  Status' in goal_out
   assert 'Blockers (status=' not in goal_out
 
-  task_out = format_task_show(TaskDetails(task, logs, (b,), decs, evs))
+  task_out = format_task_show(TaskDetails(task, logs, (b,), decs, evs, ()))
   assert 'Kind: build\n' in task_out
   assert 'Deps: 1\n' in task_out
   assert 'Completion evidence: CE' in task_out
+  assert (
+    'Reading (0):\nPath  Scope  Status\n----  -----  ------' in task_out
+  )
   assert 'Blockers (1):\nID  Status' in task_out
   assert 'Blockers (status=' not in task_out
 
@@ -221,6 +228,7 @@ def test_format_show_blocker_and_handoff() -> None:
     1,
     logs,
     2,
+    (),
   )
   assert render_handoff(data) == (
     f'Project: demo\n'
@@ -267,4 +275,146 @@ def test_format_show_blocker_and_handoff() -> None:
     f'--  --------  -------  -------\n'
     f'1   20        started  first\n'
     f'2   30        note     second'
+  )
+
+  reads = (
+    ReadingView('sys.md', '', False),
+    ReadingView('.tmp/notes.md', 'L1-20', True),
+  )
+  assert format_reading_list(reads) == (
+    'Path           Scope  Status\n'
+    '-------------  -----  -------\n'
+    'sys.md         -      ok\n'
+    '.tmp/notes.md  L1-20  missing'
+  )
+  pv_read = ProjectView(
+    'demo',
+    'active',
+    'Obj',
+    'S',
+    'N',
+    'C',
+    'A',
+    'Sum',
+    'Next',
+    True,
+    10,
+    20,
+    reads,
+  )
+  assert format_project_show(pv_read).endswith(
+    '\n\nReading (2):\n'
+    'Path           Scope  Status\n'
+    '-------------  -----  -------\n'
+    'sys.md         -      ok\n'
+    '.tmp/notes.md  L1-20  missing'
+  )
+  task_read_out = format_task_show(
+    TaskDetails(task, logs, (b,), decs, evs, reads)
+  )
+  assert task_read_out == (
+    'ID: 2\n'
+    'Status: active\n'
+    'Kind: build\n'
+    'Priority: 0\n'
+    'Stage: 1\n'
+    'Goal: 1\n'
+    'Deps: 1\n'
+    'Tags: -\n'
+    'Title: T2\n'
+    'Purpose: P\n'
+    'Scope: S\n'
+    'Exclusions: E\n'
+    'Result: Res\n'
+    'Completion evidence: CE\n'
+    'Started: 12\n'
+    'Completed: -\n\n'
+    'Reading (2):\n'
+    'Path           Scope  Status\n'
+    '-------------  -----  -------\n'
+    'sys.md         -      ok\n'
+    '.tmp/notes.md  L1-20  missing\n\n'
+    'Logs (2):\n'
+    'ID  Occurred  Kind     Message\n'
+    '--  --------  -------  -------\n'
+    '2   30        note     second\n'
+    '1   20        started  first\n\n'
+    'Blockers (1):\n'
+    'ID  Status  Goal  Stage  Task  Description  Required  Resolution\n'
+    '--  ------  ----  -----  ----  -----------  --------  ----------\n'
+    '1   open    -     1      2     Stuck        Need key  -\n\n'
+    'Decisions (1):\n'
+    'ID  Decided  Goal  Stage  Task  Summary\n'
+    '--  -------  ----  -----  ----  ----------\n'
+    '1   25       1     1      2     Use SQLite\n\n'
+    'Evidence (1):\n'
+    'ID  Captured  Goal  Stage  Task  Claim   Source  Result\n'
+    '--  --------  ----  -----  ----  ------  ------  ------\n'
+    '1   26        1     1      2     Passed  -       ok'
+  )
+  handoff_read = render_handoff(
+    HandoffData(
+      pv_read,
+      goal,
+      task,
+      stage,
+      (),
+      (),
+      (),
+      'task',
+      2,
+      decs,
+      1,
+      evs,
+      1,
+      logs,
+      2,
+      reads,
+    )
+  )
+  assert (
+    'Completion evidence: CE\n\n'
+    'Required reading (2):\n'
+    'Path           Scope  Status\n'
+    '-------------  -----  -------\n'
+    'sys.md         -      ok\n'
+    '.tmp/notes.md  L1-20  missing\n\n'
+    'Decisions (1 of 1):'
+  ) in handoff_read
+
+  long_reads = (
+    ReadingView('long.md', 's' * (HANDOFF_TEXT_LIMIT + 5), False),
+  )
+  long_handoff = render_handoff(
+    HandoffData(
+      pv_read,
+      None,
+      None,
+      None,
+      (),
+      (),
+      (),
+      None,
+      None,
+      (),
+      0,
+      (),
+      0,
+      (),
+      0,
+      long_reads,
+    )
+  )
+  assert long_handoff == (
+    'Project: demo\n'
+    'Status: active\n'
+    'Charter complete: True\n'
+    'Objective: Obj\n'
+    'Summary: Sum\n'
+    'Next action: Next\n'
+    'Focus: none\n\n'
+    'Required reading (1):\n'
+    f'Path     Scope{" " * (HANDOFF_TEXT_LIMIT - 4)}  Status\n'
+    f'-------  {"-" * (HANDOFF_TEXT_LIMIT + 1)}  ------\n'
+    f'long.md  {"s" * HANDOFF_TEXT_LIMIT}…  ok'
   )

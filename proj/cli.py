@@ -27,6 +27,7 @@ from proj.fmt import (
   format_kind_list,
   format_project_list,
   format_project_show,
+  format_reading_list,
   format_stage_list,
   format_task_list,
   format_task_logs,
@@ -42,6 +43,7 @@ from proj.ops import (
   achieve_stage,
   activate_goal,
   activate_task,
+  add_reading,
   add_stage_dependency,
   add_task_dependency,
   add_task_tags,
@@ -65,6 +67,7 @@ from proj.ops import (
   list_evidence,
   list_goals,
   list_kinds,
+  list_reading,
   list_ready_tasks,
   list_stages,
   list_task_logs,
@@ -73,6 +76,7 @@ from proj.ops import (
   read_handoff,
   read_project,
   read_project_summary,
+  remove_reading,
   remove_stage_dependency,
   remove_task_dependency,
   remove_task_tags,
@@ -191,8 +195,9 @@ def project_list(ctx: click.Context, as_json: bool) -> None:
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
 def project_show(ctx: click.Context, name: str, as_json: bool) -> None:
-  with _guard(), open_project(_root(ctx), name, readonly=True) as conn:
-    pv = read_project(conn)
+  r = _root(ctx)
+  with _guard(), open_project(r, name, readonly=True) as conn:
+    pv = read_project(conn, root=r)
   _emit(dataclass_to_dict(pv), format_project_show(pv), as_json)
 
 
@@ -201,8 +206,9 @@ def project_show(ctx: click.Context, name: str, as_json: bool) -> None:
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
 def project_handoff(ctx: click.Context, name: str, as_json: bool) -> None:
-  with _guard(), open_project(_root(ctx), name, readonly=True) as conn:
-    data = read_handoff(conn)
+  r = _root(ctx)
+  with _guard(), open_project(r, name, readonly=True) as conn:
+    data = read_handoff(conn, root=r)
   _emit(dataclass_to_dict(data), render_handoff(data), as_json)
 
 
@@ -229,7 +235,8 @@ def project_update(
   next_action: str | None,
   as_json: bool,
 ) -> None:
-  with _guard(), open_project(_root(ctx), name) as conn:
+  r = _root(ctx)
+  with _guard(), open_project(r, name) as conn:
     pv = update_project(
       conn,
       objective=objective,
@@ -239,6 +246,7 @@ def project_update(
       acceptance=acceptance,
       summary=summary,
       next_action=next_action,
+      root=r,
     )
   _emit(dataclass_to_dict(pv), format_project_show(pv), as_json)
 
@@ -778,8 +786,9 @@ def task_create(
 def task_show(
   ctx: click.Context, name: str, task_id: int, as_json: bool
 ) -> None:
-  with _guard(), open_project(_root(ctx), name, readonly=True) as conn:
-    d = show_task(conn, task_id)
+  r = _root(ctx)
+  with _guard(), open_project(r, name, readonly=True) as conn:
+    d = show_task(conn, task_id, root=r)
   _emit(dataclass_to_dict(d), format_task_show(d), as_json)
 
 
@@ -1270,3 +1279,84 @@ def evidence_list(
     format_evidence_list(rows, more),
     as_json,
   )
+
+
+@project_group.group('reading')
+def reading_group() -> None:
+  """Manage required reading entries."""
+
+
+@reading_group.command('list')
+@click.argument('name')
+@click.option('--stage', default=None)
+@click.option('--task', 'task_id', type=int, default=None)
+@click.option('--direct', is_flag=True)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def reading_list(
+  ctx: click.Context,
+  name: str,
+  stage: str | None,
+  task_id: int | None,
+  direct: bool,
+  as_json: bool,
+) -> None:
+  r = _root(ctx)
+  with _guard(), open_project(r, name, readonly=True) as conn:
+    items = list_reading(
+      conn, stage=stage, task=task_id, direct=direct, root=r
+    )
+  _emit(
+    [dataclass_to_dict(item) for item in items],
+    format_reading_list(items),
+    as_json,
+  )
+
+
+@reading_group.command('add')
+@click.argument('name')
+@click.argument('path')
+@click.option('--scope', default='')
+@click.option('--stage', default=None)
+@click.option('--task', 'task_id', type=int, default=None)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def reading_add(
+  ctx: click.Context,
+  name: str,
+  path: str,
+  scope: str,
+  stage: str | None,
+  task_id: int | None,
+  as_json: bool,
+) -> None:
+  r = _root(ctx)
+  with _guard(), open_project(r, name) as conn:
+    item = add_reading(
+      conn, path, scope=scope, stage=stage, task=task_id, root=r
+    )
+  _emit(
+    dataclass_to_dict(item),
+    f'Reading {item.path}: {"missing" if item.missing else "ok"}',
+    as_json,
+  )
+
+
+@reading_group.command('remove')
+@click.argument('name')
+@click.argument('path')
+@click.option('--stage', default=None)
+@click.option('--task', 'task_id', type=int, default=None)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def reading_remove(
+  ctx: click.Context,
+  name: str,
+  path: str,
+  stage: str | None,
+  task_id: int | None,
+  as_json: bool,
+) -> None:
+  with _guard(), open_project(_root(ctx), name) as conn:
+    removed = remove_reading(conn, path, stage=stage, task=task_id)
+  _emit({'removed': removed}, f'Removed reading: {removed}', as_json)

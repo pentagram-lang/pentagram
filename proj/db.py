@@ -171,6 +171,21 @@ CREATE TABLE evidence (
   claim TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
   result TEXT NOT NULL DEFAULT '', captured_at INTEGER NOT NULL
 ) STRICT;
+CREATE TABLE reading (
+  id INTEGER PRIMARY KEY,
+  stage_id INTEGER REFERENCES stage(id),
+  task_id INTEGER REFERENCES task(id),
+  path TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL,
+  CHECK (stage_id IS NULL OR task_id IS NULL)
+) STRICT;
+CREATE UNIQUE INDEX idx_reading_project
+  ON reading(path) WHERE stage_id IS NULL AND task_id IS NULL;
+CREATE UNIQUE INDEX idx_reading_stage
+  ON reading(stage_id, path) WHERE stage_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_reading_task
+  ON reading(task_id, path) WHERE task_id IS NOT NULL;
 """
 
 

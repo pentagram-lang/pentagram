@@ -495,3 +495,357 @@ def test_cli_kinds_strategy_and_task_dependencies(shm_root: Path) -> None:
   activated = json.loads(out)
   assert code == 0
   assert activated['status'] == 'active' and activated['kind'] == 'build'
+
+
+def test_cli_reading_commands_and_views(shm_root: Path) -> None:
+  runner = CliRunner()
+  (shm_root / 'sys.md').write_text('sys\n', encoding='utf-8')
+  (shm_root / '.tmp').mkdir(exist_ok=True)
+  (shm_root / '.tmp' / 'notes.md').write_text('notes\n', encoding='utf-8')
+
+  code, _ = _invoke(
+    runner,
+    shm_root,
+    [
+      'create',
+      'readproj',
+      '--objective',
+      'Test reading',
+      '--scope',
+      'S',
+      '--non-goals',
+      'N',
+      '--constraints',
+      'C',
+      '--acceptance',
+      'A',
+    ],
+  )
+  assert code == 0
+  code, _ = _invoke(
+    runner,
+    shm_root,
+    [
+      'stage',
+      'create',
+      'readproj',
+      's1',
+      '--outcome',
+      'O',
+      '--strategy',
+      'S',
+    ],
+  )
+  assert code == 0
+  code, _ = _invoke(
+    runner,
+    shm_root,
+    [
+      'task',
+      'create',
+      'readproj',
+      '--title',
+      'T1',
+      '--stage',
+      's1',
+      '--kind',
+      'build',
+      '--purpose',
+      'P',
+      '--scope',
+      'S',
+      '--exclusions',
+      'E',
+      '--result',
+      'R',
+      '--completion-evidence',
+      'CE',
+    ],
+  )
+  assert code == 0
+  code, _ = _invoke(
+    runner, shm_root, ['task', 'activate', 'readproj', '1']
+  )
+  assert code == 0
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'add', 'readproj', 'sys.md', '--scope', 'L1'],
+  )
+  assert code == 0 and out.strip() == 'Reading sys.md: ok'
+
+  code, out = _invoke(
+    runner, shm_root, ['reading', 'add', 'readproj', 'proj-missing.md']
+  )
+  assert code == 0 and out.strip() == 'Reading proj-missing.md: missing'
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'add', 'readproj', 'sys.md', '--scope', '', '--json'],
+  )
+  assert code == 0 and json.loads(out) == {
+    'path': 'sys.md',
+    'scope': '',
+    'missing': False,
+  }
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'reading',
+      'add',
+      'readproj',
+      'absent.md',
+      '--stage',
+      's1',
+      '--scope',
+      'L1-9',
+    ],
+  )
+  assert code == 0 and out.strip() == 'Reading absent.md: missing'
+
+  code, out = _invoke(
+    runner, shm_root, ['reading', 'list', 'readproj', '--stage', 's1']
+  )
+  assert code == 0 and out.rstrip('\n') == (
+    'Path             Scope  Status\n'
+    '---------------  -----  -------\n'
+    'sys.md           -      ok\n'
+    'proj-missing.md  -      missing\n'
+    'absent.md        L1-9   missing'
+  )
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'reading',
+      'add',
+      'readproj',
+      '.tmp/notes.md',
+      '--task',
+      '1',
+      '--scope',
+      'sec 2',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out) == {
+    'path': '.tmp/notes.md',
+    'scope': 'sec 2',
+    'missing': False,
+  }
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'list', 'readproj', '--task', '1', '--json'],
+  )
+  assert code == 0 and json.loads(out) == [
+    {'path': 'sys.md', 'scope': '', 'missing': False},
+    {'path': 'proj-missing.md', 'scope': '', 'missing': True},
+    {'path': 'absent.md', 'scope': 'L1-9', 'missing': True},
+    {'path': '.tmp/notes.md', 'scope': 'sec 2', 'missing': False},
+  ]
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'list', 'readproj', '--task', '1', '--direct', '--json'],
+  )
+  assert code == 0 and json.loads(out) == [
+    {'path': '.tmp/notes.md', 'scope': 'sec 2', 'missing': False}
+  ]
+
+  code, out = _invoke(runner, shm_root, ['show', 'readproj', '--json'])
+  assert code == 0
+  show_j = json.loads(out)
+  assert show_j['reading'] == [
+    {'path': 'sys.md', 'scope': '', 'missing': False},
+    {'path': 'proj-missing.md', 'scope': '', 'missing': True},
+  ]
+
+  code, out = _invoke(runner, shm_root, ['show', 'readproj'])
+  assert code == 0 and out.rstrip('\n') == (
+    'Name: readproj\n'
+    'Status: active\n'
+    'Charter complete: True\n'
+    'Objective: Test reading\n'
+    'Scope: S\n'
+    'Non-goals: N\n'
+    'Constraints: C\n'
+    'Acceptance: A\n'
+    'Summary: -\n'
+    'Next action: -\n'
+    f'Created: {show_j["created_at"]}\n'
+    f'Updated: {show_j["updated_at"]}\n\n'
+    'Reading (2):\n'
+    'Path             Scope  Status\n'
+    '---------------  -----  -------\n'
+    'sys.md           -      ok\n'
+    'proj-missing.md  -      missing'
+  )
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['update', 'readproj', '--summary', 'Updated', '--json'],
+  )
+  assert code == 0
+  upd_j = json.loads(out)
+  assert upd_j['summary'] == 'Updated'
+  assert upd_j['reading'] == [
+    {'path': 'sys.md', 'scope': '', 'missing': False},
+    {'path': 'proj-missing.md', 'scope': '', 'missing': True},
+  ]
+
+  code, upd_out = _invoke(
+    runner,
+    shm_root,
+    ['update', 'readproj', '--next-action', 'Next step'],
+  )
+  assert code == 0
+  code, out = _invoke(runner, shm_root, ['show', 'readproj', '--json'])
+  assert code == 0
+  after_upd_j = json.loads(out)
+  assert upd_out.rstrip('\n') == (
+    'Name: readproj\n'
+    'Status: active\n'
+    'Charter complete: True\n'
+    'Objective: Test reading\n'
+    'Scope: S\n'
+    'Non-goals: N\n'
+    'Constraints: C\n'
+    'Acceptance: A\n'
+    'Summary: Updated\n'
+    'Next action: Next step\n'
+    f'Created: {after_upd_j["created_at"]}\n'
+    f'Updated: {after_upd_j["updated_at"]}\n\n'
+    'Reading (2):\n'
+    'Path             Scope  Status\n'
+    '---------------  -----  -------\n'
+    'sys.md           -      ok\n'
+    'proj-missing.md  -      missing'
+  )
+
+  code, out = _invoke(
+    runner, shm_root, ['task', 'show', 'readproj', '1', '--json']
+  )
+  assert code == 0
+  task_j = json.loads(out)
+  assert task_j['reading'] == [
+    {'path': 'sys.md', 'scope': '', 'missing': False},
+    {'path': 'proj-missing.md', 'scope': '', 'missing': True},
+    {'path': 'absent.md', 'scope': 'L1-9', 'missing': True},
+    {'path': '.tmp/notes.md', 'scope': 'sec 2', 'missing': False},
+  ]
+
+  code, out = _invoke(runner, shm_root, ['task', 'show', 'readproj', '1'])
+  started_at = task_j['task']['started_at']
+  assert code == 0 and out.rstrip('\n') == (
+    'ID: 1\n'
+    'Status: active\n'
+    'Kind: build\n'
+    'Priority: 0\n'
+    'Stage: 1\n'
+    'Goal: -\n'
+    'Deps: -\n'
+    'Tags: -\n'
+    'Title: T1\n'
+    'Purpose: P\n'
+    'Scope: S\n'
+    'Exclusions: E\n'
+    'Result: R\n'
+    'Completion evidence: CE\n'
+    f'Started: {started_at}\n'
+    'Completed: -\n\n'
+    'Reading (4):\n'
+    'Path             Scope  Status\n'
+    '---------------  -----  -------\n'
+    'sys.md           -      ok\n'
+    'proj-missing.md  -      missing\n'
+    'absent.md        L1-9   missing\n'
+    '.tmp/notes.md    sec 2  ok\n\n'
+    'Logs (1):\n'
+    'ID  Occurred    Kind     Message\n'
+    '--  ----------  -------  --------------\n'
+    f'1   {started_at}  started  Task activated\n\n'
+    'Blockers (0):\n'
+    'ID  Status  Goal  Stage  Task  Description  Required  Resolution\n'
+    '--  ------  ----  -----  ----  -----------  --------  ----------\n\n'
+    'Decisions (0):\n'
+    'ID  Decided  Goal  Stage  Task  Summary\n'
+    '--  -------  ----  -----  ----  -------\n\n'
+    'Evidence (0):\n'
+    'ID  Captured  Goal  Stage  Task  Claim  Source  Result\n'
+    '--  --------  ----  -----  ----  -----  ------  ------'
+  )
+
+  code, out = _invoke(runner, shm_root, ['handoff', 'readproj', '--json'])
+  assert code == 0
+  handoff_j = json.loads(out)
+  assert handoff_j['reading'] == task_j['reading']
+
+  code, out = _invoke(runner, shm_root, ['handoff', 'readproj'])
+  assert code == 0 and out.rstrip('\n') == (
+    'Project: readproj\n'
+    'Status: active\n'
+    'Charter complete: True\n'
+    'Objective: Test reading\n'
+    'Summary: Updated\n'
+    'Next action: Next step\n'
+    'Focus: task 1\n\n'
+    'Active task:\n'
+    'ID: 1\n'
+    'Kind: build\n'
+    'Stage: 1 (s1)\n'
+    'Stage strategy: S\n'
+    'Goal: -\n'
+    'Deps: -\n'
+    'Title: T1\n'
+    'Result: R\n'
+    'Completion evidence: CE\n\n'
+    'Required reading (4):\n'
+    'Path             Scope  Status\n'
+    '---------------  -----  -------\n'
+    'sys.md           -      ok\n'
+    'proj-missing.md  -      missing\n'
+    'absent.md        L1-9   missing\n'
+    '.tmp/notes.md    sec 2  ok\n\n'
+    'Task logs (1 of 1):\n'
+    'ID  Occurred    Kind     Message\n'
+    '--  ----------  -------  --------------\n'
+    f'1   {started_at}  started  Task activated'
+  )
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    [
+      'reading',
+      'remove',
+      'readproj',
+      'absent.md',
+      '--stage',
+      's1',
+      '--json',
+    ],
+  )
+  assert code == 0 and json.loads(out) == {'removed': 'absent.md'}
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'remove', 'readproj', '.tmp/notes.md', '--task', '1'],
+  )
+  assert code == 0 and out.strip() == 'Removed reading: .tmp/notes.md'
+
+  code, out = _invoke(
+    runner,
+    shm_root,
+    ['reading', 'add', 'readproj', 'x.md', '--stage', 's1', '--task', '1'],
+  )
+  assert code != 0 and 'Error:' in out
