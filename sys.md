@@ -101,7 +101,7 @@ Preparing publication includes squashing the complete branch contribution into o
 
 Use `jj undo` and `jj redo` to recover mistaken operations. Inspect the operation log before restoring an older state. Never rewrite immutable or unrelated changes, and remember that operation recovery cannot restore ignored files or external effects.
 
-The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for provisional state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch.
+The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for provisional state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch. Projects store per-project working documents, scripts, and data under `.tmp/<project-name>/` and register file references and required reading with `0 proj ref` under the [project workflow](proj/README.md).
 
 Published text must describe repository-portable behaviour and workflow, not the current state of provisional project work, planning, or temporary artifacts. Keep that state in the appropriate project storage.
 

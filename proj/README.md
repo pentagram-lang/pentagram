@@ -1,6 +1,6 @@
 # Project workflow
 
-The project workflow provides Pentagram's control plane for durable outcomes, charters, stages, tasks, goals, decisions, blockers, and evidence across sessions and interruptions. By binding meaningful work to an explicit charter and a single active task, it lets contributors and agents advance, inspect, hand off, and verify work without relying on private conversation history. Its domain semantics govern provisional SQLite databases stored at `.tmp/<project-name>.sqlite3`, exposed through the `0 proj` CLI (mounted by the [command plane](../zero/README.md) as `0 proj` and `0 p`) and implemented in Python across `proj/`.
+The project workflow provides Pentagram's control plane for durable outcomes, charters, stages, tasks, goals, decisions, blockers, and evidence across sessions and interruptions. By binding meaningful work to an explicit charter and a single active task, it lets contributors and agents advance, inspect, hand off, and verify work without relying on private conversation history. Its domain semantics govern provisional SQLite databases stored at `.tmp/<project-name>.sqlite3` and paired working directories at `.tmp/<project-name>/`, exposed through the `0 proj` CLI (mounted by the [command plane](../zero/README.md) as `0 proj` and `0 p`) and implemented in Python across `proj/`.
 
 ## Purpose
 
@@ -40,7 +40,7 @@ The method can adapt when evidence changes; the outcome remains the anchor.
 - A **goal** is an optional durable delegation of the project's present desired result and boundary. A project has at most one active goal.
 - A **stage** owns an intermediate outcome that advances or de-risks the project, together with an optional `strategy` describing its current method.
 - A **task** owns a bounded result, a `kind` defining the axis of work, optional task dependencies, and the work needed to establish that result. It must belong to a stage and have a `kind` before activation, and a project has at most one active task.
-- **Required reading** attaches minimal repo-relative paths and optional scopes to a project, stage, or task to reconstruct working context across sessions.
+- A **reference** (`ref`) attaches a repo-relative file path, optional scope, relational description, and `required_reading` flag to a project, stage, or task for low-token progressive disclosure or upfront **required reading**.
 - A **session** is a temporary execution window. It may advance tasks but does not own project meaning or completion.
 
 Entity relationships are structured project state. A task need not repeat its stage or goal relationship in prose, although mentioning a relationship can make the task easier to understand. Goals are optional: a project and its tasks can run without one.
@@ -158,51 +158,75 @@ Stage: "Replace legacy parser" (outcome + exit_evidence set; strategy initially 
 
 Task 1 can activate before `stage.strategy` is populated; tasks 2 through 6 require substantive `stage.strategy`, and each downstream task becomes ready only when all of its transitive dependencies are `completed`.
 
-## Required reading
+## Project references and working files
 
-Required reading acts directly on the `environment-channel` ([environment theory: environmental encounter](../env/theory.md#environmental-encounter)), shaping the `observed-environment` across sessions, context-compaction recovery, and delegated subagent briefs. By placing exact files and slices in front of participants at handoff or task inspection, it conditions LLM token probabilities ([environment theory: LLM probability conditioning](../env/theory.md#llm-probability-conditioning)) and loads human working memory with the governing context.
+Project work often needs working documents, spikes, scans, and datasets that outgrow task prose fields without belonging in tracked repository files, while repository files and working artifacts need explicit links with clear standing. Each project pairs `.tmp/<project-name>.sqlite3` with a managed `.tmp/<project-name>/` working directory and registers file links in the `ref` table through `0 proj ref`.
 
-Because `project` entries propagate to every stage and task and `stage` entries propagate to every task in that stage, required reading carries two-sided leverage. Every entry must clear a high value bar: high-signal entries help participants reconstruct the needed frame, whereas low-signal, speculative, or overly broad entries inject context noise ([agent design: treat context as an interface, not a dump](../env/design/agent.md#treat-context-as-an-interface-not-a-dump)) across downstream encounters, diluting salient cues, accelerating context compaction, and reducing reasoning and execution ability.
+### Per-project working files
 
-### Curating minimal reading
+Keep project-specific working artifacts inside `.tmp/<name>/` and `.tmp/<name>/stage-<id>/` (keyed by numeric `stage.id`; see [operational project plane](#operational-project-plane) for directory lifecycle and archiving). Shared non-project items, such as external `jj git clone` checkouts or `.tmp/commit-message.md`, stay outside `.tmp/<name>/`:
 
-Keep reading lists minimal and task-focused:
+- `.tmp/<name>/<topic>.md` holds a single-file project working document;
+- `.tmp/<name>/<topic>/README.md` indexes a multi-file project audit, spike, or dataset bundle;
+- `.tmp/<name>/stage-<id>/<topic>.md` holds a single-file stage design, `explore` handoff, or `prototype` writeup; and
+- `.tmp/<name>/stage-<id>/<topic>/README.md` indexes a multi-file stage audit, benchmark, or spike bundle (use a sibling `<topic>.md` index when a data directory must contain only raw inputs).
 
-- Omit baseline repository entry documents that contributors and agents already load globally (such as `CONTRIBUTING.md`, `README.md`, `manifesto.md`, `proj/README.md`, and, for agents, `sys.md`) unless a narrow slice specifically governs the work.
-- Attach each path at the narrowest level (`task` before `stage`, `stage` before `project`) that genuinely needs it, and remove obsolete entries with `0 proj reading remove` when work moves on.
-- Pass `--scope` (for example line ranges, code symbols or functions, or documentation headings) to narrow large files to their load-bearing slice rather than loading an entire file unnecessarily.
-- Store shared `explore` or `prototype` findings, spike notes, or stage working context in concise ad hoc documents under `.tmp/` (for example `.tmp/<project>-<topic>.md`) and attach them as reading entries instead of leaking provisional project state into published repository documentation or bloating task prose fields.
+Working Markdown files serve two roles: longer-lived working-authority specs (edited and sliced by `--scope` with normal file tools) and transient task handoffs (such as `explore` notes written for a downstream task). Working code and data artifacts serve `prototype` spikes and benchmarks, reproducible scans and removal-residue scripts (see [subtractive design: verify removals](../rm/README.md#verify-removals)), and run-once tests (see [test: engineering judgement](../code/quality/tst.md#engineering-judgement)). Published repository code must never import from `.tmp/`, and `reconcile` tasks promote durable system truths into tracked repository documentation before publication.
 
-### Validation, union resolution, and missing paths
+### Standing, progressive disclosure, and required reading
 
-Each reading entry attaches to the project (`stage_id IS NULL AND task_id IS NULL`), a stage (`--stage`), or a task (`--task`), using a normalized repo-relative POSIX `path` (`parse_reading_path`: printable, `1` to `500` characters, no `\`, no NUL, no leading or trailing `/`, and no empty, `.`, or `..` segments, permitting `.tmp/...` and dotfiles inside `<repo>`) and an optional single-line printable `scope` (`parse_reading_scope`: outer whitespace stripped, at most `500` characters, empty string for whole-file scope).
+Unreferenced files in `.tmp/` carry no implicit project authority. Binding choices belong in `decision` records, the project charter, or stage contracts, while `0 proj ref add` anchors a file's standing and role through `--description` (`--desc`). The description states the **reference relationship**—why the owning project, stage, or task points to `(path, scope)` and how it applies there—never a generic summary of what the target file is in the abstract.
 
-Within a single level (`project`, `stage`, or `task`), `path` is unique. `0 proj reading add` appends new paths in insertion order (`position`); adding an existing `path` at the same level updates `scope` in place while preserving `position`.
+By default, `0 proj ref add` records `required_reading = False`, placing the entry in `References` for low-token progressive disclosure across `show`, `task show`, and `handoff`. Setting `--required-reading` (`required_reading = True`) promotes the entry to `Required reading`, which acts directly on the `environment-channel` ([environment theory: environmental encounter](../env/theory.md#environmental-encounter)) to shape the `observed-environment` across sessions, compaction recovery, and delegated subagent briefs. Upfront required reading conditions LLM token probabilities ([environment theory: LLM probability conditioning](../env/theory.md#llm-probability-conditioning)) and loads human working memory, but because `project` and `stage` entries propagate downstream, superfluous or broad entries inject context noise ([agent design: treat context as an interface, not a dump](../env/design/agent.md#treat-context-as-an-interface-not-a-dump)), dilute salient cues, and accelerate compaction.
 
-Across levels, reading resolves as an ordered, deduplicated union (`project -> stage -> task`, ordered by `(position ASC, id ASC)` within each level and first-seen `path` order across levels), with no override or exclusion algebra and no timestamp or hash read-receipt state. When the same `path` appears at multiple levels, whole-file scope (`''`) absorbs partial scopes (`''` wins), while distinct non-empty scopes join in first-seen order with `'; '`. Pass `--direct` to `0 proj reading list` to inspect a single level's own entries without inheritance.
+Curate required reading strictly:
 
-At presentation time (`reading list`, `reading add`, `show`, `update`, `task show`, and `handoff`), `proj/` checks `(root / path)` against the live filesystem, verifying that the target exists and resolves inside `<repo>`. Missing or escaping paths are marked explicitly (`Status` shows `missing` in text tables, `Reading <path>: missing` on `reading add`, and `"missing": true` in `--json`) without failing commands or auto-removing entries, so paths broken by `move` or `remove` tasks remain visible for explicit cleanup.
+- omit universal baseline repository documents (`CONTRIBUTING.md`, `README.md`, `manifesto.md`, `proj/README.md`, and, for agents, `sys.md`) unless a narrow slice specifically governs the work;
+- attach `--required-reading` only when upfront reading is genuinely required, and at the narrowest scope (`--task` before `--stage`, `--stage` before project);
+- attach transient consumer handoffs directly to the consumer `--task` so task completion naturally retires them from active context; and
+- narrow large files with `--scope` and maintain `project`- and `stage`-level required reading closely, removing stale rows with `0 proj ref remove`.
 
-### Required-reading example
+### Validation, two-pass union, and missing files
 
-Suppose project `parser` registers a project-level design constraint, stage `parse-v2` adds an ad hoc `.tmp/` exploration note plus a second section of the same design document, and task `4` adds a scoped source slice:
+Each `ref` entry attaches to the project (`stage_id IS NULL AND task_id IS NULL`), a stage (`--stage`), or a task (`--task`), using a normalized repo-relative POSIX `path` (`parse_ref_path`: printable, `1` to `500` characters, no `\`, no NUL, no leading or trailing `/`, and no empty, `.`, or `..` segments, permitting `.tmp/...` and dotfiles inside `<repo>`), an optional single-line printable `scope` (`parse_ref_scope`: outer whitespace stripped, at most `500` characters, `''` for whole-file scope), and an optional single-line printable `description` (`parse_ref_description`: outer whitespace stripped, at most `500` characters, `''` by default).
+
+Within a single level (`project`, `stage`, or `task`), `(path, scope)` is unique. `0 proj ref add` appends new rows in insertion order (`position`), defaulting `description` to `''` and `required_reading` to `False`; updating an existing `(path, scope)` at the same level preserves `position` and any unset (`None`) `--description` or `--required-reading` field. `0 proj ref remove NAME PATH [--scope TEXT]` deletes by exact `(path, scope)` (`--scope` defaults to `''`).
+
+Across levels, `resolve_ref_union` resolves `project -> stage -> task` (ordered by `(position ASC, id ASC)` within each level) in two passes with no override or exclusion algebra and no read-receipt state:
+
+- **Pass 1** merges identical `(path, scope)` entries in first-seen order, ORing `required_reading` and joining distinct non-empty descriptions with `'; '`.
+- **Pass 2** collapses all scoped entries for `path` into the whole-file entry `(path, '')` at `path`'s first-seen Pass 1 slot **if and only if** `(path, '')` has `required_reading == True`, folding distinct non-empty slice descriptions as `[<scope>] <description>` (joined with `'; '`). When whole-file `required_reading` is `False` (or absent), scoped bookmarks and narrow `--required-reading` slices remain separate rows.
+
+Pass `--direct` to `0 proj ref list` to inspect a single level without inheritance, or `--required-reading` / `--no-required-reading` to filter resolved entries.
+
+At presentation time (`ref list`, `ref add`, `show`, `update`, `task show`, and `handoff`), `_is_ref_missing` checks that `(root / path)` exists as a regular file (`target.is_file()`) and resolves inside `<repo>`. Missing files, escaping symlinks, and bare directories (such as a directory path instead of its `README.md` index) are marked `missing` (`Status` shows `missing` in tables, `: missing` on `ref add`, and `"missing": true` in `--json`) without failing commands or auto-removing rows, keeping paths broken by `move` or `remove` tasks visible for explicit repair.
+
+### Reference example
+
+Suppose project `parser` keeps a progressive-disclosure bookmark to the architecture index, stage `parse-v2` registers a multi-file audit index as a reference plus a required section of `arch/README.md`, and Task `4` adds a second relationship on `arch/README.md#errors`, a transient `explore` handoff note, and a scoped source slice:
 
 ```text
-0 proj reading add parser arch/README.md --scope "#boundaries"
-0 proj reading add parser .tmp/parser-explore.md --stage parse-v2
-0 proj reading add parser arch/README.md --stage parse-v2 --scope "#errors"
-0 proj reading add parser src/parser.rs --task 4 --scope "parse_expr (L120-L185)"
+0 proj ref add parser arch/README.md --desc "Governing parser boundaries"
+0 proj ref add parser .tmp/parser/stage-2/token-audit/README.md --stage parse-v2 --desc "Stage 2 token-audit outputs"
+0 proj ref add parser arch/README.md --stage parse-v2 --scope "#errors" --required-reading --desc "Stage 2 error invariants"
+0 proj ref add parser arch/README.md --task 4 --scope "#errors" --desc "Task 4 applies them to expr parsing"
+0 proj ref add parser .tmp/parser/stage-2/expr-explore.md --task 4 --required-reading --desc "Explore handoff consumed by Task 4"
+0 proj ref add parser src/parser.rs --task 4 --scope "parse_expr (L120-L185)" --required-reading --desc "Target expression-parser implementation"
 ```
 
-Resolving `0 proj reading list parser --task 4` produces one ordered union:
+Resolving `0 proj ref list parser --task 4` keeps whole-file `arch/README.md` (`required_reading = False`) separate from the `#errors` slice (whose stage and task entries merged in Pass 1):
 
 ```text
-Path                    Scope                   Status
-----------------------  ----------------------  ------
-arch/README.md          #boundaries; #errors    ok
-.tmp/parser-explore.md  -                       ok
-src/parser.rs           parse_expr (L120-L185)  ok
+Path                                       Scope                   Required reading  Description                                                    Status
+-----------------------------------------  ----------------------  ----------------  -------------------------------------------------------------  ------
+arch/README.md                             -                       False             Governing parser boundaries                                    ok
+.tmp/parser/stage-2/token-audit/README.md  -                       False             Stage 2 token-audit outputs                                    ok
+arch/README.md                             #errors                 True              Stage 2 error invariants; Task 4 applies them to expr parsing  ok
+.tmp/parser/stage-2/expr-explore.md        -                       True              Explore handoff consumed by Task 4                             ok
+src/parser.rs                              parse_expr (L120-L185)  True              Target expression-parser implementation                        ok
 ```
+
+`0 proj task show parser 4` and `0 proj handoff parser` present those resolved rows split into `Required reading (3):` and `References (2):`.
 
 ## Goals
 
@@ -331,7 +355,7 @@ Project state preserves information that changes future decisions:
 - the active goal and task, when present;
 - the stage derived from the active task;
 - the situation summary and next bounded action;
-- required reading attached to the project, its stages, and its tasks;
+- file references and required reading attached to the project, its stages, and its tasks;
 - achieved outcomes and their evidence;
 - decisions and rationale;
 - blockers, attempted resolutions, and escalation needs; and
@@ -341,19 +365,22 @@ The state is not a diary. Task logs and evidence preserve useful detail, while `
 
 ## Operational project plane
 
-Each project is stored in a provisional SQLite database:
+Each project owns a provisional SQLite database and a paired working directory:
 
 ```text
 .tmp/<project-name>.sqlite3
+.tmp/<project-name>/
 ```
 
-Project databases persist across sessions but remain outside published history. A project name is one printable path component of at most 200 characters, forbidding `/`, `\`, NUL, exact `.` or `..`, and a trailing `.sqlite3` suffix. Creating a project with an existing name moves the old project database to `.tmp/archive/<name>-<ts>.sqlite3` before atomically installing the new one via a temporary file.
+Project databases and working directories persist across sessions while remaining outside published history. A project name is one printable path component of at most 200 characters, forbidding `/`, `\`, NUL, exact `.`, `..`, or `archive`, and a trailing `.sqlite3` suffix. `ensure_project_dirs` ensures `.tmp/<name>/` and `.tmp/<name>/stage-<id>/` (keyed by numeric `stage.id`) exist as real directories during `create_project_db` and write-mode `open_project` (before and after `yield`), failing closed if any target path is a symlink or non-directory file; `readonly=True` opens perform no directory writes.
 
-The `.tmp/` directory also holds non-project provisional artifacts. `list`, `create`, and `archive` probe `.tmp/*.sqlite3` regular files read-only (`?mode=ro`) for a `project` table in `sqlite_master`: `list` skips readable SQLite files without a `project` table and fails naming the path on unreadable or non-SQLite files, while `create` and `archive` refuse to overwrite or archive readable non-project SQLite files and fail on non-SQLite files.
+`0 proj archive <name>` (and `0 proj create <name>` when re-archiving an existing project) picks one collision-free `<name>-<ts>` stem in `.tmp/archive/` (checking both `.sqlite3` and directory targets), moves `.tmp/<name>.sqlite3` to `.tmp/archive/<name>-<ts>.sqlite3`, and—when `.tmp/<name>/` exists—validates it is a real directory and moves it to `.tmp/archive/<name>-<ts>/` before installing any new project database atomically via a temporary file.
+
+The `.tmp/` directory also holds shared non-project provisional artifacts (such as external `jj git clone` checkouts or `.tmp/commit-message.md`) outside `.tmp/<name>/`. `list`, `create`, and `archive` probe `.tmp/*.sqlite3` regular files read-only (`?mode=ro`) for a `project` table in `sqlite_master`: `list` skips readable SQLite files without a `project` table and fails naming the path on unreadable or non-SQLite files, while `create` and `archive` refuse to overwrite or archive readable non-project SQLite files and fail on non-SQLite files.
 
 Substantive text is defined once by `is_substantive(text)`: `bool(text.strip())`.
 
-The database uses SQLite schema version `1` (`PRAGMA user_version = 1`), `PRAGMA foreign_keys = ON`, `STRICT` tables, and partial unique indexes `idx_goal_active`, `idx_task_active`, `idx_reading_project`, `idx_reading_stage`, and `idx_reading_task`, with zero migrations, zero triggers, and zero open-time DDL or integrity scans. Opening a named project verifies that `.tmp/<name>.sqlite3` exists, contains a `project` table, has `user_version == 1`, and has `project.name == name`.
+The database uses SQLite schema version `1` (`PRAGMA user_version = 1`), `PRAGMA foreign_keys = ON`, `STRICT` tables, and partial unique indexes `idx_goal_active`, `idx_task_active`, `idx_ref_project`, `idx_ref_stage`, and `idx_ref_task`, with zero migrations, zero triggers, and zero open-time DDL or integrity scans. Opening a named project verifies that `.tmp/<name>.sqlite3` exists, contains a `project` table, has `user_version == 1`, and has `project.name == name`.
 
 ## Database tables
 
@@ -369,7 +396,7 @@ The schema has 14 `STRICT` tables:
 - `task_dependency` stores the acyclic task graph (`task_id`, `dependency_id`).
 - `task_tag` and `task_log` store task tags and task history.
 - `blocker`, `decision`, and `evidence` store blockers, decisions, and observations with optional `goal_id`, `stage_id`, and `task_id` links.
-- `reading` stores repo-relative `path`, optional `scope`, and insertion `position` scoped to the project (`stage_id IS NULL AND task_id IS NULL`), a stage (`stage_id`), or a task (`task_id`), enforcing `CHECK (stage_id IS NULL OR task_id IS NULL)` and per-level `path` uniqueness through `idx_reading_project`, `idx_reading_stage`, and `idx_reading_task`.
+- `ref` stores repo-relative `path`, optional `scope`, relational `description`, `required_reading` (`0` or `1`), and insertion `position` scoped to the project (`stage_id IS NULL AND task_id IS NULL`), a stage (`stage_id`), or a task (`task_id`), enforcing `CHECK (stage_id IS NULL OR task_id IS NULL)` and per-level `(path, scope)` uniqueness through `idx_ref_project`, `idx_ref_stage`, and `idx_ref_task`.
 
 ## `0 proj` command surface
 
@@ -430,34 +457,34 @@ Project-specific commands name their project. The `proj` group also accepts `--r
 0 proj blocker resolve NAME BLOCKER --resolution TEXT
 0 proj evidence create NAME --claim TEXT
 0 proj evidence list NAME [--limit LIMIT] [--stage STAGE] [--task TASK] [--goal GOAL] [--no-task]
-0 proj reading list NAME [--stage STAGE | --task TASK] [--direct]
-0 proj reading add NAME PATH [--scope TEXT] [--stage STAGE | --task TASK]
-0 proj reading remove NAME PATH [--stage STAGE | --task TASK]
+0 proj ref list NAME [--stage STAGE | --task TASK] [--direct] [--required-reading/--no-required-reading]
+0 proj ref add NAME PATH [--scope TEXT] [--description TEXT] [--required-reading/--no-required-reading] [--stage STAGE | --task TASK]
+0 proj ref remove NAME PATH [--scope TEXT] [--stage STAGE | --task TASK]
 ```
 
-Stage writes accept optional `--strategy`, `--purpose`, `--entry-conditions`, `--exit-evidence`, and `--position` (plus `--depends-on` on `stage create`, and `--stage-name` and `--outcome` on `stage update`). Task writes accept optional `--stage`, `--goal`, `--kind`, `--purpose`, `--scope`, `--exclusions`, `--result`, `--completion-evidence`, and `--priority` (plus `--depends-on` and `--tag` on `task create`, and `--title` and `--no-goal` on `task update`).
+Stage writes accept optional `--strategy`, `--purpose`, `--entry-conditions`, `--exit-evidence`, and `--position` (plus `--depends-on` on `stage create`, and `--stage-name` and `--outcome` on `stage update`). Task writes accept optional `--stage`, `--goal`, `--kind`, `--purpose`, `--scope`, `--exclusions`, `--result`, `--completion-evidence`, and `--priority` (plus `--depends-on` and `--tag` on `task create`, and `--title` and `--no-goal` on `task update`). `ref add` accepts `--desc` as an alias for `--description`.
 
 ### Read output and `--json`
 
-Read commands and write commands accept `--json` (except `goal text` and `goal copy`). In text mode, collection commands (`list`, `goal list`, `kind list`, `stage list`, `task list`, `task ready`, `task list-logs`, `decision list`, `blocker list`, `evidence list`, `reading list`) render tables aligned by terminal display width (`wcwidth.wcswidth`) without trailing padding on the final column, always emitting a header row and `-` separator row. `stage list` includes `Deps` and `Strategy`; `task list` and `task ready` include `Kind` and `Deps`; `reading list` renders `Path`, `Scope`, and `Status` (`ok` or `missing`). `escape_cell` renders `None` and `''` as `-`, `'-'` as `"-"`, sequences as comma-joined values, and strings with JSON escaping without outer quotes. `show` and `update` render labelled `key: value` fields and append `Reading (n):` when project reading is non-empty (always emitting `"reading"` in `--json`), while `goal show` and `task show` render labelled `key: value` fields (including `Kind` and `Deps` on `task show`) alongside related tables (`task show` always renders `Reading (n):` with the task's resolved reading union). `reading add` prints `Reading <path>: ok|missing` (or `ReadingView` JSON), and `reading remove` prints `Removed reading: <path>` (or `{"removed": <path>}`).
+Read commands and write commands accept `--json` (except `goal text` and `goal copy`). In text mode, collection commands (`list`, `goal list`, `kind list`, `stage list`, `task list`, `task ready`, `task list-logs`, `decision list`, `blocker list`, `evidence list`, `ref list`) render tables aligned by terminal display width (`wcwidth.wcswidth`) without trailing padding on the final column, always emitting a header row and `-` separator row. `stage list` includes `Deps` and `Strategy`; `task list` and `task ready` include `Kind` and `Deps`; `ref list` renders `Path`, `Scope`, `Required reading`, `Description`, and `Status` (`ok` or `missing`). `escape_cell` renders `None` and `''` as `-`, `'-'` as `"-"`, sequences as comma-joined values, and strings with JSON escaping without outer quotes. `show` and `update` render labelled `key: value` fields and append non-empty `Required reading (n):` and `References (n):` tables (without the `Required reading` column, always emitting `"refs"` in `--json`), while `goal show` and `task show` render labelled `key: value` fields (including `Kind` and `Deps` on `task show`) alongside related tables (`task show` always renders both `Required reading (n):` and `References (n):` with the task's resolved ref union). `ref add` prints `Ref <path>[ [<scope>]] (required_reading=<bool>): ok|missing` (or `RefView` JSON), `ref remove` prints `Removed ref: <path>[ [<scope>]]` (or `{"removed": <path>, "scope": <scope>}`), and `archive` prints `Archived <name>: <dest>` (or `Archived <name>: <dest> (+ <dir_dest>)` when `.tmp/<name>/` existed, emitting `"archive_dir"` in `--json`).
 
 `goal text` writes exact goal text via `click.echo`; `goal copy` writes `\x1b]52;c;<base64>\x07` directly to `sys.stdout` without a trailing newline.
 
 `task list-logs`, `decision list`, and `evidence list` default to `--limit 20` (`LIMIT >= 1`). When more rows exist, text mode prints a `--limit` notice and `--json` emits `{"items": [...], "has_more": true}`. `blocker list` defaults to `open` and prints `Blockers (status=<filter>):`.
 
-`handoff` derives the active goal, active task, and active stage (including `Kind`, `Stage strategy` when `active_stage` is present, and `Deps` on the active task, plus `Kind` in `Blocked tasks`); lists open blockers, blocked tasks, and blocked goals; selects focus in precedence order (`active` task -> newest `blocked` task `(updated_at DESC, id DESC)` -> `active` goal -> newest `blocked` goal `(updated_at DESC, id DESC)` -> none, filtering decisions and evidence to `task_id IS NULL` and omitting task logs when focus is a goal); includes `Required reading (n):` when non-empty (using the focused task's union when focus is a task and project reading otherwise); caps focus-scoped decisions, evidence, and task logs at `5` (`HANDOFF_LIMIT`) with `(shown of total)` counts; omits empty related sections; reverses `task_logs` to chronological order in text mode; and shortens prose strings exceeding `1,000` characters (`HANDOFF_TEXT_LIMIT`) with `…`.
+`handoff` derives the active goal, active task, and active stage (including `Kind`, `Stage strategy` when `active_stage` is present, and `Deps` on the active task, plus `Kind` in `Blocked tasks`); lists open blockers, blocked tasks, and blocked goals; selects focus in precedence order (`active` task -> newest `blocked` task `(updated_at DESC, id DESC)` -> `active` goal -> newest `blocked` goal `(updated_at DESC, id DESC)` -> none, filtering decisions and evidence to `task_id IS NULL` and omitting task logs when focus is a goal); includes non-empty `Required reading (n):` and `References (n):` tables (using the focused task's resolved ref union when focus is a task and project refs otherwise, truncating `scope` and `description` at `HANDOFF_TEXT_LIMIT`); caps focus-scoped decisions, evidence, and task logs at `5` (`HANDOFF_LIMIT`) with `(shown of total)` counts; omits empty related sections; reverses `task_logs` to chronological order in text mode; and shortens prose strings exceeding `1,000` characters (`HANDOFF_TEXT_LIMIT`) with `…`.
 
 ### Argument parsing
 
-`parse_kind_name` validates non-empty task-kind slugs matching ASCII `^[a-z][a-z0-9-]*$` up to 64 characters. `parse_stage_ref` parses non-empty all-ASCII-digit tokens into positive integer stage IDs (rejecting `0`) and any other non-empty text into stage names; `create_stage` and `update_stage` reject stage names consisting solely of ASCII digits. `parse_goal_ref` accepts `active` or positive integer IDs. `parse_reading_path` requires a printable repo-relative POSIX path of `1` to `500` characters without `\`, NUL, leading or trailing `/`, or empty, `.`, or `..` segments; `parse_reading_scope` strips outer whitespace and requires single-line printable text of at most `500` characters. `task update --no-goal` clears a task's goal and rejects combination with `--goal`; `decision list` and `evidence list` reject combining `--no-task` with `--task`; `reading list`, `reading add`, and `reading remove` reject combining `--stage` with `--task`; `task list --kind`, `task ready --kind`, `task list --tag`, and `task ready --tag` return no rows when given blank filter text.
+`parse_kind_name` validates non-empty task-kind slugs matching ASCII `^[a-z][a-z0-9-]*$` up to 64 characters. `parse_stage_ref` parses non-empty all-ASCII-digit tokens into positive integer stage IDs (rejecting `0`) and any other non-empty text into stage names; `create_stage` and `update_stage` reject stage names consisting solely of ASCII digits. `parse_goal_ref` accepts `active` or positive integer IDs. `parse_ref_path` requires a printable repo-relative POSIX path of `1` to `500` characters without `\`, NUL, leading or trailing `/`, or empty, `.`, or `..` segments; `parse_ref_scope` and `parse_ref_description` strip outer whitespace and require single-line printable text of at most `500` characters. `task update --no-goal` clears a task's goal and rejects combination with `--goal`; `decision list` and `evidence list` reject combining `--no-task` with `--task`; `ref list`, `ref add`, and `ref remove` reject combining `--stage` with `--task`; `task list --kind`, `task ready --kind`, `task list --tag`, and `task ready --tag` return no rows when given blank filter text.
 
 ## Implementation boundaries
 
 `proj/` is organized into four modules with an acyclic dependency graph:
 
-- `proj/db.py` depends only on the Python standard library and owns `SCHEMA_VERSION`, `DEFAULT_TASK_KINDS`, `ProjectError`, text/name validation (`is_substantive`, `require_substantive`, `parse_project_name`), schema creation (`init_schema`, `connect_memory`, `init_project`), and `.tmp/` filesystem helpers (`open_project`, `create_project_db`, `archive_project_db`, `iter_project_dbs`).
-- `proj/ops.py` depends on `proj.db` and the standard library and owns immutable `@dataclass(frozen=True, slots=True)` view/record types (including `ReadingView` and `KindRecord`), `dataclass_to_dict`, pure status and reading derivations (`derive_stage_status`, `derive_project_status`, `resolve_reading_union`), reference/name/reading parsers (`parse_kind_name`, `parse_stage_ref`, `parse_goal_ref`, `parse_reading_path`, `parse_reading_scope`), and atomic connection-level operations (`read_handoff` and all project, kind, stage, goal, task, reading, blocker, decision, and evidence operations).
-- `proj/fmt.py` depends on `proj.ops`, `wcwidth`, and the standard library (no SQLite or Click imports) and owns `HANDOFF_TEXT_LIMIT`, `escape_cell`, `shorten_cell`, `render_table`, `render_kv`, `limit_notice`, collection/detail formatters (`format_reading_list`, `format_kind_list`, and peers), and `render_handoff`.
+- `proj/db.py` depends only on the Python standard library and owns `SCHEMA_VERSION`, `DEFAULT_TASK_KINDS`, `ProjectError`, text/name validation (`is_substantive`, `require_substantive`, `parse_project_name`), schema creation (`init_schema`, `connect_memory`, `init_project`), and `.tmp/` filesystem helpers (`open_project`, `ensure_project_dirs`, `create_project_db`, `archive_project_db`, `iter_project_dbs`).
+- `proj/ops.py` depends on `proj.db` and the standard library and owns immutable `@dataclass(frozen=True, slots=True)` view/record types (including `RefView` and `KindRecord`), `dataclass_to_dict`, pure status and reference derivations (`derive_stage_status`, `derive_project_status`, `resolve_ref_union`), reference/name/ref parsers (`parse_kind_name`, `parse_stage_ref`, `parse_goal_ref`, `parse_ref_path`, `parse_ref_scope`, `parse_ref_description`), and atomic connection-level operations (`read_handoff` and all project, kind, stage, goal, task, ref, blocker, decision, and evidence operations).
+- `proj/fmt.py` depends on `proj.ops`, `wcwidth`, and the standard library (no SQLite or Click imports) and owns `HANDOFF_TEXT_LIMIT`, `escape_cell`, `shorten_cell`, `render_table`, `render_kv`, `limit_notice`, collection/detail formatters (`format_ref_list`, `format_kind_list`, and peers), and `render_handoff`.
 - `proj/cli.py` depends on `click`, `proj.db`, `proj.ops`, `proj.fmt`, and the standard library (zero imports from `zero/`) and exports `project_group`, converting `ProjectError` into `click.ClickException`.
 
 ## Invariants
@@ -472,7 +499,8 @@ The project workflow preserves these invariants:
 - project re-chartering requires active work to end and open goals to be cancelled, and retires every current stage achievement;
 - stage achievement depends on substantive, timely named evidence and is invalidated when a task or achievement-contract change removes its validity;
 - open blocker context cannot drift from its target, and newly recorded decision and evidence context matches its linked task;
-- required reading remains minimal and repo-relative, resolving deterministically as a `project -> stage -> task` union and marking missing paths explicitly without auto-removal;
+- per-project working directories (`.tmp/<name>/` and `stage-<id>/`) stay aligned with project creation, write opens, and archiving;
+- project references remain explicit and repo-relative, resolving deterministically via the two-pass `project -> stage -> task` union while marking missing files without auto-removal and keeping required reading minimal;
 - the terminal outcome remains visible while methods adapt;
 - blockers and uncertainty remain actionable; and
 - completion is claimed only against the outcomes and evidence that actually establish it.
