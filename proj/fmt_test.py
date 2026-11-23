@@ -7,7 +7,7 @@ from proj.fmt import (
   format_goal_show,
   format_kind_list,
   format_project_show,
-  format_reading_list,
+  format_ref_list,
   format_stage_list,
   format_task_list,
   format_task_show,
@@ -26,7 +26,7 @@ from proj.ops import (
   HandoffData,
   KindRecord,
   ProjectView,
-  ReadingView,
+  RefView,
   StageView,
   TaskDetails,
   TaskLog,
@@ -187,7 +187,12 @@ def test_format_show_blocker_and_handoff() -> None:
   assert 'Deps: 1\n' in task_out
   assert 'Completion evidence: CE' in task_out
   assert (
-    'Reading (0):\nPath  Scope  Status\n----  -----  ------' in task_out
+    'Required reading (0):\n'
+    'Path  Scope  Description  Status\n'
+    '----  -----  -----------  ------\n\n'
+    'References (0):\n'
+    'Path  Scope  Description  Status\n'
+    '----  -----  -----------  ------' in task_out
   )
   assert 'Blockers (1):\nID  Status' in task_out
   assert 'Blockers (status=' not in task_out
@@ -277,17 +282,17 @@ def test_format_show_blocker_and_handoff() -> None:
     f'2   30        note     second'
   )
 
-  reads = (
-    ReadingView('sys.md', '', False),
-    ReadingView('.tmp/notes.md', 'L1-20', True),
+  refs = (
+    RefView('sys.md', '', 'Core agent rules', True, False),
+    RefView('.tmp/notes.md', 'L1-20', 'Scratch notes', False, True),
   )
-  assert format_reading_list(reads) == (
-    'Path           Scope  Status\n'
-    '-------------  -----  -------\n'
-    'sys.md         -      ok\n'
-    '.tmp/notes.md  L1-20  missing'
+  assert format_ref_list(refs) == (
+    'Path           Scope  Required reading  Description       Status\n'
+    '-------------  -----  ----------------  ----------------  -------\n'
+    'sys.md         -      True              Core agent rules  ok\n'
+    '.tmp/notes.md  L1-20  False             Scratch notes     missing'
   )
-  pv_read = ProjectView(
+  pv_ref = ProjectView(
     'demo',
     'active',
     'Obj',
@@ -300,19 +305,40 @@ def test_format_show_blocker_and_handoff() -> None:
     True,
     10,
     20,
-    reads,
+    refs,
   )
-  assert format_project_show(pv_read).endswith(
-    '\n\nReading (2):\n'
-    'Path           Scope  Status\n'
-    '-------------  -----  -------\n'
-    'sys.md         -      ok\n'
-    '.tmp/notes.md  L1-20  missing'
+  assert format_project_show(pv_ref).endswith(
+    '\n\nRequired reading (1):\n'
+    'Path    Scope  Description       Status\n'
+    '------  -----  ----------------  ------\n'
+    'sys.md  -      Core agent rules  ok\n\n'
+    'References (1):\n'
+    'Path           Scope  Description    Status\n'
+    '-------------  -----  -------------  -------\n'
+    '.tmp/notes.md  L1-20  Scratch notes  missing'
   )
-  task_read_out = format_task_show(
-    TaskDetails(task, logs, (b,), decs, evs, reads)
+  pv_only_req = ProjectView(
+    'demo',
+    'active',
+    'Obj',
+    'S',
+    'N',
+    'C',
+    'A',
+    'Sum',
+    'Next',
+    True,
+    10,
+    20,
+    (refs[0],),
   )
-  assert task_read_out == (
+  assert 'Required reading (1):' in format_project_show(pv_only_req)
+  assert 'References (' not in format_project_show(pv_only_req)
+
+  task_ref_out = format_task_show(
+    TaskDetails(task, logs, (b,), decs, evs, refs)
+  )
+  assert task_ref_out == (
     'ID: 2\n'
     'Status: active\n'
     'Kind: build\n'
@@ -329,11 +355,14 @@ def test_format_show_blocker_and_handoff() -> None:
     'Completion evidence: CE\n'
     'Started: 12\n'
     'Completed: -\n\n'
-    'Reading (2):\n'
-    'Path           Scope  Status\n'
-    '-------------  -----  -------\n'
-    'sys.md         -      ok\n'
-    '.tmp/notes.md  L1-20  missing\n\n'
+    'Required reading (1):\n'
+    'Path    Scope  Description       Status\n'
+    '------  -----  ----------------  ------\n'
+    'sys.md  -      Core agent rules  ok\n\n'
+    'References (1):\n'
+    'Path           Scope  Description    Status\n'
+    '-------------  -----  -------------  -------\n'
+    '.tmp/notes.md  L1-20  Scratch notes  missing\n\n'
     'Logs (2):\n'
     'ID  Occurred  Kind     Message\n'
     '--  --------  -------  -------\n'
@@ -352,9 +381,9 @@ def test_format_show_blocker_and_handoff() -> None:
     '--  --------  ----  -----  ----  ------  ------  ------\n'
     '1   26        1     1      2     Passed  -       ok'
   )
-  handoff_read = render_handoff(
+  handoff_ref = render_handoff(
     HandoffData(
-      pv_read,
+      pv_ref,
       goal,
       task,
       stage,
@@ -369,25 +398,34 @@ def test_format_show_blocker_and_handoff() -> None:
       1,
       logs,
       2,
-      reads,
+      refs,
     )
   )
   assert (
     'Completion evidence: CE\n\n'
-    'Required reading (2):\n'
-    'Path           Scope  Status\n'
-    '-------------  -----  -------\n'
-    'sys.md         -      ok\n'
-    '.tmp/notes.md  L1-20  missing\n\n'
+    'Required reading (1):\n'
+    'Path    Scope  Description       Status\n'
+    '------  -----  ----------------  ------\n'
+    'sys.md  -      Core agent rules  ok\n\n'
+    'References (1):\n'
+    'Path           Scope  Description    Status\n'
+    '-------------  -----  -------------  -------\n'
+    '.tmp/notes.md  L1-20  Scratch notes  missing\n\n'
     'Decisions (1 of 1):'
-  ) in handoff_read
+  ) in handoff_ref
 
-  long_reads = (
-    ReadingView('long.md', 's' * (HANDOFF_TEXT_LIMIT + 5), False),
+  long_refs = (
+    RefView(
+      'long.md',
+      's' * (HANDOFF_TEXT_LIMIT + 5),
+      'd' * (HANDOFF_TEXT_LIMIT + 5),
+      True,
+      False,
+    ),
   )
   long_handoff = render_handoff(
     HandoffData(
-      pv_read,
+      pv_ref,
       None,
       None,
       None,
@@ -402,7 +440,7 @@ def test_format_show_blocker_and_handoff() -> None:
       0,
       (),
       0,
-      long_reads,
+      long_refs,
     )
   )
   assert long_handoff == (
@@ -414,7 +452,34 @@ def test_format_show_blocker_and_handoff() -> None:
     'Next action: Next\n'
     'Focus: none\n\n'
     'Required reading (1):\n'
-    f'Path     Scope{" " * (HANDOFF_TEXT_LIMIT - 4)}  Status\n'
-    f'-------  {"-" * (HANDOFF_TEXT_LIMIT + 1)}  ------\n'
-    f'long.md  {"s" * HANDOFF_TEXT_LIMIT}…  ok'
+    f'Path     Scope{" " * (HANDOFF_TEXT_LIMIT - 4)}  '
+    f'Description{" " * (HANDOFF_TEXT_LIMIT - 10)}  Status\n'
+    f'-------  {"-" * (HANDOFF_TEXT_LIMIT + 1)}  '
+    f'{"-" * (HANDOFF_TEXT_LIMIT + 1)}  ------\n'
+    f'long.md  {"s" * HANDOFF_TEXT_LIMIT}…  '
+    f'{"d" * HANDOFF_TEXT_LIMIT}…  ok'
   )
+
+  # Table cells in render_handoff are escaped once by render_table.
+  esc_handoff = render_handoff(
+    HandoffData(
+      pv_ref,
+      None,
+      None,
+      None,
+      (),
+      (),
+      (),
+      None,
+      None,
+      (DecisionRecord(1, None, None, None, '-', '', '', '', 25),),
+      1,
+      (EvidenceRecord(1, None, None, None, 'Claim', '', '', 26),),
+      1,
+      (),
+      0,
+      (),
+    )
+  )
+  assert '1   25       "-"\n' in esc_handoff
+  assert '1   26        Claim  -' in esc_handoff

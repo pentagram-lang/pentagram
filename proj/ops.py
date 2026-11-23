@@ -58,9 +58,11 @@ class ProjectSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class ReadingView:
+class RefView:
   path: str
   scope: str
+  description: str
+  required_reading: bool
   missing: bool
 
 
@@ -78,7 +80,7 @@ class ProjectView:
   charter_complete: bool
   created_at: int
   updated_at: int
-  reading: tuple[ReadingView, ...]
+  refs: tuple[RefView, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,7 +209,7 @@ class TaskDetails:
   blockers: tuple[BlockerRecord, ...]
   decisions: tuple[DecisionRecord, ...]
   evidence: tuple[EvidenceRecord, ...]
-  reading: tuple[ReadingView, ...]
+  refs: tuple[RefView, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,7 +229,7 @@ class HandoffData:
   evidence_total: int
   task_logs: tuple[TaskLog, ...]
   task_logs_total: int
-  reading: tuple[ReadingView, ...]
+  refs: tuple[RefView, ...]
 
 
 def _to_json(val: object) -> JsonValue:
@@ -325,7 +327,7 @@ def parse_goal_ref(raw: GoalRef | str) -> int | Literal['active']:
   raise ProjectError(f'Invalid goal reference: {raw!r}')
 
 
-def parse_reading_path(raw: str) -> str:
+def parse_ref_path(raw: str) -> str:
   if (
     not raw
     or len(raw) > 500
@@ -333,52 +335,86 @@ def parse_reading_path(raw: str) -> str:
     or '\\' in raw
     or any(seg in ('', '.', '..') for seg in raw.split('/'))
   ):
-    raise ProjectError(f'Invalid reading path: {raw!r}')
+    raise ProjectError(f'Invalid ref path: {raw!r}')
   return raw
 
 
-def parse_reading_scope(raw: str) -> str:
+def _parse_ref_text(raw: str, label: str) -> str:
   s = raw.strip()
   if not s.isprintable():
-    raise ProjectError('Reading scope must be single-line printable text')
+    raise ProjectError(f'{label} must be single-line printable text')
   if len(s) > 500:
-    raise ProjectError('Reading scope must be at most 500 characters')
+    raise ProjectError(f'{label} must be at most 500 characters')
   return s
 
 
-def _is_reading_missing(root: Path | None, path: str) -> bool:
+def parse_ref_scope(raw: str) -> str:
+  return _parse_ref_text(raw, 'Ref scope')
+
+
+def parse_ref_description(raw: str) -> str:
+  return _parse_ref_text(raw, 'Ref description')
+
+
+def _is_ref_missing(root: Path | None, path: str) -> bool:
   if root is None:
     return False
   try:
     root_res = root.resolve()
     target = root / path
     return not (
-      target.exists() and target.resolve().is_relative_to(root_res)
+      target.is_file() and target.resolve().is_relative_to(root_res)
     )
   except OSError:
     return True
 
 
-def resolve_reading_union(
-  entries: Sequence[tuple[str, str]], root: Path | None = None
-) -> tuple[ReadingView, ...]:
-  grouped: dict[str, list[str] | None] = {}
-  for path, scope in entries:
-    existing = grouped.get(path)
-    if scope == '':
-      grouped[path] = None
-    elif path not in grouped:
-      grouped[path] = [scope]
-    elif existing is not None:
-      existing.append(scope)
-  return tuple(
-    ReadingView(
-      path,
-      '' if scopes is None else '; '.join(dict.fromkeys(scopes)),
-      _is_reading_missing(root, path),
-    )
-    for path, scopes in grouped.items()
-  )
+def resolve_ref_union(
+  entries: Sequence[tuple[str, str, str, bool]], root: Path | None = None
+) -> tuple[RefView, ...]:
+  pass1: dict[tuple[str, str], tuple[list[str], bool]] = {}
+  for path, scope, desc, req in entries:
+    key = (path, scope)
+    if key not in pass1:
+      pass1[key] = ([desc] if desc else [], req)
+    else:
+      descs, prev_req = pass1[key]
+      if desc:
+        descs.append(desc)
+      pass1[key] = (descs, prev_req or req)
+
+  pass1_rows: list[tuple[str, str, str, bool]] = [
+    (path, scope, '; '.join(dict.fromkeys(descs)), req)
+    for (path, scope), (descs, req) in pass1.items()
+  ]
+
+  collapse_paths = {
+    path for path, scope, _, req in pass1_rows if scope == '' and req
+  }
+  collapsed_parts: dict[str, list[str]] = {p: [] for p in collapse_paths}
+  for path, scope, desc, _ in pass1_rows:
+    if path in collapse_paths and desc:
+      part = desc if scope == '' else f'[{scope}] {desc}'
+      collapsed_parts[path].append(part)
+
+  missing_cache: dict[str, bool] = {}
+
+  def is_missing(path: str) -> bool:
+    if path not in missing_cache:
+      missing_cache[path] = _is_ref_missing(root, path)
+    return missing_cache[path]
+
+  out: list[RefView] = []
+  emitted_collapsed: set[str] = set()
+  for path, scope, desc, req in pass1_rows:
+    if path in collapse_paths:
+      if path not in emitted_collapsed:
+        emitted_collapsed.add(path)
+        merged_desc = '; '.join(dict.fromkeys(collapsed_parts[path]))
+        out.append(RefView(path, '', merged_desc, True, is_missing(path)))
+    else:
+      out.append(RefView(path, scope, desc, req, is_missing(path)))
+  return tuple(out)
 
 
 def _now(now: int | None) -> int:
@@ -719,7 +755,7 @@ def read_project(
     _charter_complete(r),
     r['created_at'],
     r['updated_at'],
-    tuple(list_reading(conn, root=root)),
+    tuple(list_refs(conn, root=root)),
   )
 
 
@@ -1621,8 +1657,8 @@ def show_task(
     )
   )
   blockers, decisions, evidence = _scope_records(conn, 'task_id', task_id)
-  reading = tuple(list_reading(conn, task=task_id, root=root))
-  return TaskDetails(task, logs, blockers, decisions, evidence, reading)
+  refs = tuple(list_refs(conn, task=task_id, root=root))
+  return TaskDetails(task, logs, blockers, decisions, evidence, refs)
 
 
 def _clean_tags(tags: Sequence[str]) -> list[str]:
@@ -2422,14 +2458,14 @@ def list_evidence(
   return [_row_as(EvidenceRecord, r) for r in rows], more
 
 
-def _resolve_reading_target(
+def _resolve_ref_target(
   conn: sqlite3.Connection,
   *,
   stage: StageRef | None,
   task: int | None,
 ) -> tuple[int | None, sqlite3.Row | None]:
   if stage is not None and task is not None:
-    raise ProjectError('Cannot combine stage and task reading scope')
+    raise ProjectError('Cannot combine stage and task ref scope')
   if stage is not None:
     return int(_resolve_stage(conn, stage)['id']), None
   if task is not None:
@@ -2437,118 +2473,163 @@ def _resolve_reading_target(
   return None, None
 
 
-def _direct_reading(
+def _direct_refs(
   conn: sqlite3.Connection, sid: int | None, tid: int | None
-) -> list[tuple[str, str]]:
+) -> list[tuple[str, str, str, bool]]:
   rows = conn.execute(
-    'SELECT path, scope FROM reading '
+    'SELECT path, scope, description, required_reading FROM ref '
     'WHERE stage_id IS ? AND task_id IS ? '
     'ORDER BY position ASC, id ASC',
     (sid, tid),
   ).fetchall()
-  return [(str(r['path']), str(r['scope'])) for r in rows]
+  return [
+    (
+      str(r['path']),
+      str(r['scope']),
+      str(r['description']),
+      bool(r['required_reading']),
+    )
+    for r in rows
+  ]
 
 
-def add_reading(
+def add_ref(
+  conn: sqlite3.Connection,
+  path: str,
+  *,
+  scope: str = '',
+  description: str | None = None,
+  required_reading: bool | None = None,
+  stage: StageRef | None = None,
+  task: int | None = None,
+  root: Path | None = None,
+) -> RefView:
+  clean_path = parse_ref_path(path)
+  clean_scope = parse_ref_scope(scope)
+  clean_desc = (
+    parse_ref_description(description) if description is not None else None
+  )
+  with conn:
+    sid, t_row = _resolve_ref_target(conn, stage=stage, task=task)
+    tid = int(t_row['id']) if t_row is not None else None
+    existing = conn.execute(
+      'SELECT id, description, required_reading FROM ref '
+      'WHERE stage_id IS ? AND task_id IS ? AND path = ? AND scope = ?',
+      (sid, tid, clean_path, clean_scope),
+    ).fetchone()
+    if existing is not None:
+      new_desc = (
+        str(existing['description']) if clean_desc is None else clean_desc
+      )
+      new_req = (
+        bool(existing['required_reading'])
+        if required_reading is None
+        else required_reading
+      )
+      conn.execute(
+        'UPDATE ref SET description = ?, required_reading = ? '
+        'WHERE id = ?',
+        (new_desc, int(new_req), int(existing['id'])),
+      )
+    else:
+      new_desc = '' if clean_desc is None else clean_desc
+      new_req = False if required_reading is None else required_reading
+      pos = int(
+        conn.execute(
+          'SELECT COALESCE(MAX(position), 0) + 1 FROM ref '
+          'WHERE stage_id IS ? AND task_id IS ?',
+          (sid, tid),
+        ).fetchone()[0]
+      )
+      conn.execute(
+        'INSERT INTO ref '
+        '(stage_id, task_id, path, scope, description, required_reading, '
+        'position) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        (sid, tid, clean_path, clean_scope, new_desc, int(new_req), pos),
+      )
+  return RefView(
+    clean_path,
+    clean_scope,
+    new_desc,
+    new_req,
+    _is_ref_missing(root, clean_path),
+  )
+
+
+def remove_ref(
   conn: sqlite3.Connection,
   path: str,
   *,
   scope: str = '',
   stage: StageRef | None = None,
   task: int | None = None,
-  root: Path | None = None,
-) -> ReadingView:
-  clean_path = parse_reading_path(path)
-  clean_scope = parse_reading_scope(scope)
+) -> tuple[str, str]:
+  clean_path = parse_ref_path(path)
+  clean_scope = parse_ref_scope(scope)
   with conn:
-    sid, t_row = _resolve_reading_target(conn, stage=stage, task=task)
-    tid = int(t_row['id']) if t_row is not None else None
-    existing = conn.execute(
-      'SELECT id FROM reading '
-      'WHERE stage_id IS ? AND task_id IS ? AND path = ?',
-      (sid, tid, clean_path),
-    ).fetchone()
-    if existing is not None:
-      conn.execute(
-        'UPDATE reading SET scope = ? WHERE id = ?',
-        (clean_scope, int(existing['id'])),
-      )
-    else:
-      pos = int(
-        conn.execute(
-          'SELECT COALESCE(MAX(position), 0) + 1 FROM reading '
-          'WHERE stage_id IS ? AND task_id IS ?',
-          (sid, tid),
-        ).fetchone()[0]
-      )
-      conn.execute(
-        'INSERT INTO reading (stage_id, task_id, path, scope, position) '
-        'VALUES (?, ?, ?, ?, ?)',
-        (sid, tid, clean_path, clean_scope, pos),
-      )
-  return ReadingView(
-    clean_path, clean_scope, _is_reading_missing(root, clean_path)
-  )
-
-
-def remove_reading(
-  conn: sqlite3.Connection,
-  path: str,
-  *,
-  stage: StageRef | None = None,
-  task: int | None = None,
-) -> str:
-  clean_path = parse_reading_path(path)
-  with conn:
-    sid, t_row = _resolve_reading_target(conn, stage=stage, task=task)
+    sid, t_row = _resolve_ref_target(conn, stage=stage, task=task)
     tid = int(t_row['id']) if t_row is not None else None
     cur = conn.execute(
-      'DELETE FROM reading '
-      'WHERE stage_id IS ? AND task_id IS ? AND path = ?',
-      (sid, tid, clean_path),
+      'DELETE FROM ref '
+      'WHERE stage_id IS ? AND task_id IS ? AND path = ? AND scope = ?',
+      (sid, tid, clean_path, clean_scope),
     )
     if cur.rowcount == 0:
-      raise ProjectError(f'Reading entry not found: {clean_path!r}')
-  return clean_path
+      scope_part = f' [{clean_scope}]' if clean_scope else ''
+      raise ProjectError(
+        f'Ref entry not found: {clean_path!r}{scope_part}'
+      )
+  return clean_path, clean_scope
 
 
-def list_reading(
+def list_refs(
   conn: sqlite3.Connection,
   *,
   stage: StageRef | None = None,
   task: int | None = None,
   direct: bool = False,
+  required_reading: bool | None = None,
   root: Path | None = None,
-) -> list[ReadingView]:
-  sid, t_row = _resolve_reading_target(conn, stage=stage, task=task)
+) -> list[RefView]:
+  sid, t_row = _resolve_ref_target(conn, stage=stage, task=task)
   tid = int(t_row['id']) if t_row is not None else None
-  if direct or (sid is None and tid is None):
-    return [
-      ReadingView(p, s, _is_reading_missing(root, p))
-      for p, s in _direct_reading(conn, sid, tid)
+  if direct:
+    items = [
+      RefView(p, s, d, req, _is_ref_missing(root, p))
+      for p, s, d, req in _direct_refs(conn, sid, tid)
     ]
-  if sid is not None:
-    return list(
-      resolve_reading_union(
+  elif sid is None and tid is None:
+    items = list(
+      resolve_ref_union(_direct_refs(conn, None, None), root=root)
+    )
+  elif sid is not None:
+    items = list(
+      resolve_ref_union(
         [
-          *_direct_reading(conn, None, None),
-          *_direct_reading(conn, sid, None),
+          *_direct_refs(conn, None, None),
+          *_direct_refs(conn, sid, None),
         ],
         root=root,
       )
     )
-  assert t_row is not None and tid is not None
-  t_sid = int(t_row['stage_id']) if t_row['stage_id'] is not None else None
-  return list(
-    resolve_reading_union(
-      [
-        *_direct_reading(conn, None, None),
-        *(_direct_reading(conn, t_sid, None) if t_sid is not None else ()),
-        *_direct_reading(conn, None, tid),
-      ],
-      root=root,
+  else:
+    assert t_row is not None and tid is not None
+    t_sid = (
+      int(t_row['stage_id']) if t_row['stage_id'] is not None else None
     )
-  )
+    items = list(
+      resolve_ref_union(
+        [
+          *_direct_refs(conn, None, None),
+          *(_direct_refs(conn, t_sid, None) if t_sid is not None else ()),
+          *_direct_refs(conn, None, tid),
+        ],
+        root=root,
+      )
+    )
+  if required_reading is not None:
+    return [r for r in items if r.required_reading == required_reading]
+  return items
 
 
 def _handoff_slice(
@@ -2657,10 +2738,10 @@ def read_handoff(
     )
     decisions = tuple(_row_as(DecisionRecord, r) for r in drows)
     evidence = tuple(_row_as(EvidenceRecord, r) for r in erows)
-  reading = (
-    tuple(list_reading(conn, task=focus_id, root=root))
+  refs = (
+    tuple(list_refs(conn, task=focus_id, root=root))
     if focus_kind == 'task' and focus_id is not None
-    else project.reading
+    else project.refs
   )
   return HandoffData(
     project,
@@ -2678,5 +2759,5 @@ def read_handoff(
     evidence_total,
     task_logs,
     task_logs_total,
-    reading,
+    refs,
   )

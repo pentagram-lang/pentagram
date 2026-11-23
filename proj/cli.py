@@ -27,7 +27,7 @@ from proj.fmt import (
   format_kind_list,
   format_project_list,
   format_project_show,
-  format_reading_list,
+  format_ref_list,
   format_stage_list,
   format_task_list,
   format_task_logs,
@@ -43,7 +43,7 @@ from proj.ops import (
   achieve_stage,
   activate_goal,
   activate_task,
-  add_reading,
+  add_ref,
   add_stage_dependency,
   add_task_dependency,
   add_task_tags,
@@ -67,8 +67,8 @@ from proj.ops import (
   list_evidence,
   list_goals,
   list_kinds,
-  list_reading,
   list_ready_tasks,
+  list_refs,
   list_stages,
   list_task_logs,
   list_tasks,
@@ -76,7 +76,7 @@ from proj.ops import (
   read_handoff,
   read_project,
   read_project_summary,
-  remove_reading,
+  remove_ref,
   remove_stage_dependency,
   remove_task_dependency,
   remove_task_tags,
@@ -258,9 +258,16 @@ def project_update(
 def project_archive(ctx: click.Context, name: str, as_json: bool) -> None:
   with _guard():
     dest = archive_project_db(_root(ctx), name)
+  dir_dest = dest.parent / dest.name.removesuffix('.sqlite3')
+  archived_dir = str(dir_dest) if dir_dest.is_dir() else None
+  text = (
+    f'Archived {name}: {dest} (+ {dir_dest})'
+    if archived_dir is not None
+    else f'Archived {name}: {dest}'
+  )
   _emit(
-    {'name': name, 'archive_path': str(dest)},
-    f'Archived {name}: {dest}',
+    {'name': name, 'archive_path': str(dest), 'archive_dir': archived_dir},
+    text,
     as_json,
   )
 
@@ -1281,39 +1288,97 @@ def evidence_list(
   )
 
 
-@project_group.group('reading')
-def reading_group() -> None:
-  """Manage required reading entries."""
+@project_group.group('ref')
+def ref_group() -> None:
+  """Manage project, stage, and task file references."""
 
 
-@reading_group.command('list')
+@ref_group.command('list')
 @click.argument('name')
 @click.option('--stage', default=None)
 @click.option('--task', 'task_id', type=int, default=None)
 @click.option('--direct', is_flag=True)
+@click.option('--required-reading/--no-required-reading', default=None)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
-def reading_list(
+def ref_list(
   ctx: click.Context,
   name: str,
   stage: str | None,
   task_id: int | None,
   direct: bool,
+  required_reading: bool | None,
   as_json: bool,
 ) -> None:
   r = _root(ctx)
   with _guard(), open_project(r, name, readonly=True) as conn:
-    items = list_reading(
-      conn, stage=stage, task=task_id, direct=direct, root=r
+    items = list_refs(
+      conn,
+      stage=stage,
+      task=task_id,
+      direct=direct,
+      required_reading=required_reading,
+      root=r,
     )
   _emit(
     [dataclass_to_dict(item) for item in items],
-    format_reading_list(items),
+    format_ref_list(items),
     as_json,
   )
 
 
-@reading_group.command('add')
+@ref_group.command('add')
+@click.argument('name')
+@click.argument('path')
+@click.option('--scope', default='')
+@click.option(
+  '--description',
+  '--desc',
+  'description',
+  default=None,
+  help=(
+    'Describe the reference relationship to the project, stage, or task.'
+  ),
+)
+@click.option('--required-reading/--no-required-reading', default=None)
+@click.option('--stage', default=None)
+@click.option('--task', 'task_id', type=int, default=None)
+@click.option('--json', 'as_json', is_flag=True)
+@click.pass_context
+def ref_add(
+  ctx: click.Context,
+  name: str,
+  path: str,
+  scope: str,
+  description: str | None,
+  required_reading: bool | None,
+  stage: str | None,
+  task_id: int | None,
+  as_json: bool,
+) -> None:
+  r = _root(ctx)
+  with _guard(), open_project(r, name) as conn:
+    item = add_ref(
+      conn,
+      path,
+      scope=scope,
+      description=description,
+      required_reading=required_reading,
+      stage=stage,
+      task=task_id,
+      root=r,
+    )
+  scope_part = f' [{item.scope}]' if item.scope else ''
+  status = 'missing' if item.missing else 'ok'
+  _emit(
+    dataclass_to_dict(item),
+    f'Ref {item.path}{scope_part} '
+    f'(required_reading={item.required_reading}): {status}',
+    as_json,
+  )
+
+
+@ref_group.command('remove')
 @click.argument('name')
 @click.argument('path')
 @click.option('--scope', default='')
@@ -1321,7 +1386,7 @@ def reading_list(
 @click.option('--task', 'task_id', type=int, default=None)
 @click.option('--json', 'as_json', is_flag=True)
 @click.pass_context
-def reading_add(
+def ref_remove(
   ctx: click.Context,
   name: str,
   path: str,
@@ -1330,33 +1395,13 @@ def reading_add(
   task_id: int | None,
   as_json: bool,
 ) -> None:
-  r = _root(ctx)
-  with _guard(), open_project(r, name) as conn:
-    item = add_reading(
-      conn, path, scope=scope, stage=stage, task=task_id, root=r
+  with _guard(), open_project(_root(ctx), name) as conn:
+    removed_path, removed_scope = remove_ref(
+      conn, path, scope=scope, stage=stage, task=task_id
     )
+  scope_part = f' [{removed_scope}]' if removed_scope else ''
   _emit(
-    dataclass_to_dict(item),
-    f'Reading {item.path}: {"missing" if item.missing else "ok"}',
+    {'removed': removed_path, 'scope': removed_scope},
+    f'Removed ref: {removed_path}{scope_part}',
     as_json,
   )
-
-
-@reading_group.command('remove')
-@click.argument('name')
-@click.argument('path')
-@click.option('--stage', default=None)
-@click.option('--task', 'task_id', type=int, default=None)
-@click.option('--json', 'as_json', is_flag=True)
-@click.pass_context
-def reading_remove(
-  ctx: click.Context,
-  name: str,
-  path: str,
-  stage: str | None,
-  task_id: int | None,
-  as_json: bool,
-) -> None:
-  with _guard(), open_project(_root(ctx), name) as conn:
-    removed = remove_reading(conn, path, stage=stage, task=task_id)
-  _emit({'removed': removed}, f'Removed reading: {removed}', as_json)

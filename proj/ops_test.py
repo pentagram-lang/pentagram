@@ -19,7 +19,7 @@ from proj.ops import (
   KindRecord,
   ProjectSummary,
   ProjectView,
-  ReadingView,
+  RefView,
   StageView,
   TaskDetails,
   TaskLog,
@@ -28,7 +28,7 @@ from proj.ops import (
   achieve_stage,
   activate_goal,
   activate_task,
-  add_reading,
+  add_ref,
   add_stage_dependency,
   add_task_dependency,
   add_task_tags,
@@ -54,27 +54,28 @@ from proj.ops import (
   list_evidence,
   list_goals,
   list_kinds,
-  list_reading,
   list_ready_tasks,
+  list_refs,
   list_stages,
   list_task_logs,
   list_tasks,
   parse_goal_ref,
   parse_kind_name,
-  parse_reading_path,
-  parse_reading_scope,
+  parse_ref_description,
+  parse_ref_path,
+  parse_ref_scope,
   parse_stage_ref,
   read_handoff,
   read_project,
   read_project_summary,
-  remove_reading,
+  remove_ref,
   remove_stage_dependency,
   remove_task_dependency,
   remove_task_tags,
   reopen_goal,
   reopen_task,
   resolve_blocker,
-  resolve_reading_union,
+  resolve_ref_union,
   show_goal,
   show_task,
   update_kind,
@@ -763,12 +764,10 @@ def test_task_dependencies_and_reopen_guard(
   )
 
 
-def test_reading_parsing_union_and_ops(mem: sqlite3.Connection) -> None:
-  assert parse_reading_path('sys.md') == 'sys.md'
-  assert parse_reading_path('.tmp/notes.md') == '.tmp/notes.md'
-  assert (
-    parse_reading_path('.buildkite/README.md') == '.buildkite/README.md'
-  )
+def test_ref_parsing_union_and_ops(mem: sqlite3.Connection) -> None:
+  assert parse_ref_path('sys.md') == 'sys.md'
+  assert parse_ref_path('.tmp/notes.md') == '.tmp/notes.md'
+  assert parse_ref_path('.buildkite/README.md') == '.buildkite/README.md'
   for bad_path in (
     '',
     'x' * 501,
@@ -785,29 +784,40 @@ def test_reading_parsing_union_and_ops(mem: sqlite3.Connection) -> None:
     'a\x00b.md',
   ):
     with pytest.raises(ProjectError):
-      parse_reading_path(bad_path)
+      parse_ref_path(bad_path)
 
-  assert parse_reading_scope('  L10-20  ') == 'L10-20'
-  assert parse_reading_scope('   ') == ''
-  assert parse_reading_scope('x' * 500) == 'x' * 500
-  for bad_scope in ('a\nb', 'a\rb', 'a\x00b', 'a\x07b', 'x' * 501):
-    with pytest.raises(ProjectError):
-      parse_reading_scope(bad_scope)
+  for parser in (parse_ref_scope, parse_ref_description):
+    assert parser('  L10-20  ') == 'L10-20'
+    assert parser('   ') == ''
+    assert parser('x' * 500) == 'x' * 500
+    for bad_text in ('a\nb', 'a\rb', 'a\x00b', 'a\x07b', 'x' * 501):
+      with pytest.raises(ProjectError):
+        parser(bad_text)
 
-  assert resolve_reading_union(
+  # Pass 1 merges identical (path, scope); Pass 2 collapses only when
+  # (path, '') has required_reading=True, preserving first-seen slot.
+  assert resolve_ref_union(
     (
-      ('a.md', 'L1-10'),
-      ('b.md', ''),
-      ('a.md', 'L20-30'),
-      ('a.md', 'L1-10'),
-      ('c.md', 'L5-9'),
-      ('c.md', ''),
-      ('b.md', 'L1-2'),
+      ('a.md', 'L1-10', 'first', False),
+      ('b.md', '', 'whole ref', False),
+      ('a.md', 'L1-10', 'first', True),
+      ('a.md', 'L1-10', 'second', False),
+      ('c.md', 'L5-9', 'slice reason', False),
+      ('c.md', '', 'whole required', True),
+      ('c.md', 'L12-15', '', False),
+      ('b.md', 'L1-2', 'slice req', True),
     )
   ) == (
-    ReadingView('a.md', 'L1-10; L20-30', False),
-    ReadingView('b.md', '', False),
-    ReadingView('c.md', '', False),
+    RefView('a.md', 'L1-10', 'first; second', True, False),
+    RefView('b.md', '', 'whole ref', False, False),
+    RefView(
+      'c.md',
+      '',
+      '[L5-9] slice reason; whole required',
+      True,
+      False,
+    ),
+    RefView('b.md', 'L1-2', 'slice req', True, False),
   )
 
   s1 = create_stage(
@@ -816,81 +826,153 @@ def test_reading_parsing_union_and_ops(mem: sqlite3.Connection) -> None:
   g1 = create_goal(mem, text='Goal', stages=[s1.id], now=106)
   t1 = _make_ready_task(mem, stage=s1.id, goal=g1.id, title='T1', now=110)
 
-  assert add_reading(mem, 'sys.md', scope='L1-5') == ReadingView(
-    'sys.md', 'L1-5', False
+  # Upsert preserves position and unspecified fields.
+  assert add_ref(mem, 'sys.md', description='System rules') == RefView(
+    'sys.md', '', 'System rules', False, False
   )
-  assert add_reading(mem, 'README.md') == ReadingView(
-    'README.md', '', False
+  assert add_ref(
+    mem, 'README.md', description='Root guide', required_reading=False
+  ) == RefView('README.md', '', 'Root guide', False, False)
+  assert add_ref(mem, 'sys.md', required_reading=True) == RefView(
+    'sys.md', '', 'System rules', True, False
   )
-  assert add_reading(mem, 'sys.md', scope='') == ReadingView(
-    'sys.md', '', False
-  )
-  assert list_reading(mem) == [
-    ReadingView('sys.md', '', False),
-    ReadingView('README.md', '', False),
+  assert list_refs(mem) == [
+    RefView('sys.md', '', 'System rules', True, False),
+    RefView('README.md', '', 'Root guide', False, False),
   ]
 
-  add_reading(mem, 'stage.md', scope='S1', stage='s1')
-  add_reading(mem, 'README.md', scope='L10-20', stage='s1')
-  assert list_reading(mem, stage='s1', direct=True) == [
-    ReadingView('stage.md', 'S1', False),
-    ReadingView('README.md', 'L10-20', False),
+  # Stage adds a slice on sys.md (collapses into whole-file required) and
+  # a slice on README.md (kept separate because README.md is not required).
+  add_ref(
+    mem,
+    'sys.md',
+    scope='L1-5',
+    description='Vocabulary',
+    stage='s1',
+  )
+  add_ref(
+    mem,
+    'stage.md',
+    scope='S1',
+    description='Stage design',
+    required_reading=False,
+    stage='s1',
+  )
+  add_ref(
+    mem,
+    'README.md',
+    scope='L10-20',
+    description='Stage slice',
+    required_reading=True,
+    stage='s1',
+  )
+  assert list_refs(mem, stage='s1', direct=True) == [
+    RefView('sys.md', 'L1-5', 'Vocabulary', False, False),
+    RefView('stage.md', 'S1', 'Stage design', False, False),
+    RefView('README.md', 'L10-20', 'Stage slice', True, False),
   ]
-  assert list_reading(mem, stage='s1') == [
-    ReadingView('sys.md', '', False),
-    ReadingView('README.md', '', False),
-    ReadingView('stage.md', 'S1', False),
+  assert list_refs(mem, stage='s1') == [
+    RefView(
+      'sys.md',
+      '',
+      'System rules; [L1-5] Vocabulary',
+      True,
+      False,
+    ),
+    RefView('README.md', '', 'Root guide', False, False),
+    RefView('stage.md', 'S1', 'Stage design', False, False),
+    RefView('README.md', 'L10-20', 'Stage slice', True, False),
+  ]
+  assert list_refs(mem, stage='s1', required_reading=True) == [
+    RefView(
+      'sys.md',
+      '',
+      'System rules; [L1-5] Vocabulary',
+      True,
+      False,
+    ),
+    RefView('README.md', 'L10-20', 'Stage slice', True, False),
+  ]
+  assert list_refs(mem, stage='s1', required_reading=False) == [
+    RefView('README.md', '', 'Root guide', False, False),
+    RefView('stage.md', 'S1', 'Stage design', False, False),
   ]
 
-  add_reading(mem, 'stage.md', scope='T1', task=t1.id)
-  add_reading(mem, '.tmp/notes.md', scope='notes', task=t1.id)
-  assert list_reading(mem, task=t1.id, direct=True) == [
-    ReadingView('stage.md', 'T1', False),
-    ReadingView('.tmp/notes.md', 'notes', False),
+  add_ref(
+    mem,
+    'stage.md',
+    scope='T1',
+    description='Task focus',
+    required_reading=True,
+    task=t1.id,
+  )
+  add_ref(
+    mem,
+    '.tmp/notes.md',
+    scope='notes',
+    description='Working notes',
+    task=t1.id,
+  )
+  assert list_refs(mem, task=t1.id, direct=True) == [
+    RefView('stage.md', 'T1', 'Task focus', True, False),
+    RefView('.tmp/notes.md', 'notes', 'Working notes', False, False),
   ]
-  expected_task_reading = (
-    ReadingView('sys.md', '', False),
-    ReadingView('README.md', '', False),
-    ReadingView('stage.md', 'S1; T1', False),
-    ReadingView('.tmp/notes.md', 'notes', False),
+  expected_task_refs = (
+    RefView(
+      'sys.md',
+      '',
+      'System rules; [L1-5] Vocabulary',
+      True,
+      False,
+    ),
+    RefView('README.md', '', 'Root guide', False, False),
+    RefView('stage.md', 'S1', 'Stage design', False, False),
+    RefView('README.md', 'L10-20', 'Stage slice', True, False),
+    RefView('stage.md', 'T1', 'Task focus', True, False),
+    RefView('.tmp/notes.md', 'notes', 'Working notes', False, False),
   )
-  assert tuple(list_reading(mem, task=t1.id)) == expected_task_reading
-  assert read_project(mem).reading == (
-    ReadingView('sys.md', '', False),
-    ReadingView('README.md', '', False),
+  assert tuple(list_refs(mem, task=t1.id)) == expected_task_refs
+  assert read_project(mem).refs == (
+    RefView('sys.md', '', 'System rules', True, False),
+    RefView('README.md', '', 'Root guide', False, False),
   )
-  assert show_task(mem, t1.id).reading == expected_task_reading
+  assert show_task(mem, t1.id).refs == expected_task_refs
 
   h_goal = read_handoff(mem)
   assert h_goal.focus_kind == 'goal'
-  assert h_goal.reading == (
-    ReadingView('sys.md', '', False),
-    ReadingView('README.md', '', False),
+  assert h_goal.refs == (
+    RefView('sys.md', '', 'System rules', True, False),
+    RefView('README.md', '', 'Root guide', False, False),
   )
 
   activate_task(mem, t1.id, now=115)
   h_task = read_handoff(mem)
   assert h_task.focus_kind == 'task'
-  assert h_task.reading == expected_task_reading
+  assert h_task.refs == expected_task_refs
 
   with pytest.raises(ProjectError, match='combine stage and task'):
-    add_reading(mem, 'x.md', stage='s1', task=t1.id)
+    add_ref(mem, 'x.md', stage='s1', task=t1.id)
   with pytest.raises(ProjectError, match='combine stage and task'):
-    list_reading(mem, stage='s1', task=t1.id)
+    list_refs(mem, stage='s1', task=t1.id)
   with pytest.raises(ProjectError, match='combine stage and task'):
-    remove_reading(mem, 'x.md', stage='s1', task=t1.id)
+    remove_ref(mem, 'x.md', stage='s1', task=t1.id)
   with pytest.raises(ProjectError, match='not found'):
-    remove_reading(mem, 'missing.md')
+    remove_ref(mem, 'missing.md')
+  with pytest.raises(ProjectError, match='not found'):
+    remove_ref(mem, 'stage.md', scope='S1', task=t1.id)
 
-  assert remove_reading(mem, 'stage.md', task=t1.id) == 'stage.md'
-  assert [r.path for r in list_reading(mem, task=t1.id, direct=True)] == [
-    '.tmp/notes.md'
-  ]
+  assert remove_ref(mem, 'stage.md', scope='T1', task=t1.id) == (
+    'stage.md',
+    'T1',
+  )
+  assert [
+    (r.path, r.scope) for r in list_refs(mem, task=t1.id, direct=True)
+  ] == [('.tmp/notes.md', 'notes')]
 
 
-def test_reading_live_filesystem_status(mem: sqlite3.Connection) -> None:
+def test_ref_live_filesystem_status(mem: sqlite3.Connection) -> None:
   tmp_base = Path(
-    tempfile.mkdtemp(prefix='proj-read-test-', dir='/dev/shm')
+    tempfile.mkdtemp(prefix='proj-ref-test-', dir='/dev/shm')
   )
   try:
     repo = tmp_base / 'repo'
@@ -898,29 +980,32 @@ def test_reading_live_filesystem_status(mem: sqlite3.Connection) -> None:
     repo.mkdir()
     outside.mkdir()
     (repo / 'sys.md').write_text('ok\n', encoding='utf-8')
+    (repo / 'bare_dir').mkdir()
     (repo / '.tmp').mkdir()
     (repo / '.tmp' / 'spike.md').write_text('spike\n', encoding='utf-8')
     (outside / 'secret.md').write_text('secret\n', encoding='utf-8')
     (repo / 'escape.md').symlink_to(outside / 'secret.md')
     (repo / 'broken.md').symlink_to(repo / 'nonexistent.md')
 
-    add_reading(mem, 'sys.md')
-    add_reading(mem, '.tmp/spike.md')
-    add_reading(mem, 'absent.md')
-    add_reading(mem, 'escape.md')
-    add_reading(mem, 'broken.md')
+    add_ref(mem, 'sys.md', required_reading=True)
+    add_ref(mem, '.tmp/spike.md')
+    add_ref(mem, 'bare_dir')
+    add_ref(mem, 'absent.md')
+    add_ref(mem, 'escape.md')
+    add_ref(mem, 'broken.md')
 
-    got = list_reading(mem, root=repo)
+    got = list_refs(mem, root=repo)
     assert got == [
-      ReadingView('sys.md', '', False),
-      ReadingView('.tmp/spike.md', '', False),
-      ReadingView('absent.md', '', True),
-      ReadingView('escape.md', '', True),
-      ReadingView('broken.md', '', True),
+      RefView('sys.md', '', '', True, False),
+      RefView('.tmp/spike.md', '', '', False, False),
+      RefView('bare_dir', '', '', False, True),
+      RefView('absent.md', '', '', False, True),
+      RefView('escape.md', '', '', False, True),
+      RefView('broken.md', '', '', False, True),
     ]
     assert update_project(
       mem, summary='Live check', root=repo
-    ).reading == tuple(got)
-    assert len(list_reading(mem)) == 5
+    ).refs == tuple(got)
+    assert len(list_refs(mem)) == 6
   finally:
     shutil.rmtree(tmp_base, ignore_errors=True)

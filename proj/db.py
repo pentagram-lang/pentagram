@@ -171,21 +171,24 @@ CREATE TABLE evidence (
   claim TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
   result TEXT NOT NULL DEFAULT '', captured_at INTEGER NOT NULL
 ) STRICT;
-CREATE TABLE reading (
+CREATE TABLE ref (
   id INTEGER PRIMARY KEY,
   stage_id INTEGER REFERENCES stage(id),
   task_id INTEGER REFERENCES task(id),
   path TEXT NOT NULL,
   scope TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  required_reading INTEGER NOT NULL DEFAULT 0
+    CHECK (required_reading IN (0, 1)),
   position INTEGER NOT NULL,
   CHECK (stage_id IS NULL OR task_id IS NULL)
 ) STRICT;
-CREATE UNIQUE INDEX idx_reading_project
-  ON reading(path) WHERE stage_id IS NULL AND task_id IS NULL;
-CREATE UNIQUE INDEX idx_reading_stage
-  ON reading(stage_id, path) WHERE stage_id IS NOT NULL;
-CREATE UNIQUE INDEX idx_reading_task
-  ON reading(task_id, path) WHERE task_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_ref_project
+  ON ref(path, scope) WHERE stage_id IS NULL AND task_id IS NULL;
+CREATE UNIQUE INDEX idx_ref_stage
+  ON ref(stage_id, path, scope) WHERE stage_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_ref_task
+  ON ref(task_id, path, scope) WHERE task_id IS NOT NULL;
 """
 
 
@@ -212,7 +215,7 @@ def parse_project_name(raw: str) -> str:
     raise ProjectError('Project name must contain only printable text')
   if '/' in raw or '\\' in raw or '\x00' in raw:
     raise ProjectError('Project name must not contain path separators')
-  if raw in ('.', '..') or raw.endswith('.sqlite3'):
+  if raw in ('.', '..', 'archive') or raw.endswith('.sqlite3'):
     raise ProjectError(f'Invalid project name: {raw!r}')
   return raw
 
@@ -306,6 +309,37 @@ def _project_path(root: Path, name: str) -> Path:
   return root / '.tmp' / f'{parse_project_name(name)}.sqlite3'
 
 
+def _project_dir(root: Path, name: str) -> Path:
+  return root / '.tmp' / parse_project_name(name)
+
+
+def _validate_real_dir(path: Path) -> None:
+  if path.is_symlink() or (path.exists() and not path.is_dir()):
+    raise ProjectError(
+      f'Project directory path is not a regular directory: {path}'
+    )
+
+
+def _ensure_real_dir(path: Path) -> None:
+  _validate_real_dir(path)
+  path.mkdir(parents=True, exist_ok=True)
+
+
+def ensure_project_dirs(
+  root: Path, name: str, conn: sqlite3.Connection
+) -> None:
+  proj_dir = _project_dir(root, name)
+  _ensure_real_dir(proj_dir)
+  for row in conn.execute(
+    'SELECT id FROM stage ORDER BY id ASC'
+  ).fetchall():
+    _ensure_real_dir(proj_dir / f'stage-{int(row["id"])}')
+
+
+def _path_taken(path: Path) -> bool:
+  return path.exists() or path.is_symlink()
+
+
 @contextmanager
 def open_project(
   root: Path, name: str, *, readonly: bool = False
@@ -328,6 +362,8 @@ def open_project(
     row = conn.execute('SELECT name FROM project WHERE id = 1').fetchone()
     if row is None or row['name'] != name:
       raise ProjectError(f'Project name mismatch in {path}')
+    if not readonly:
+      ensure_project_dirs(root, name, conn)
   except sqlite3.Error as exc:
     if conn is not None:
       conn.close()
@@ -338,6 +374,8 @@ def open_project(
     raise
   try:
     yield conn
+    if not readonly:
+      ensure_project_dirs(root, name, conn)
   finally:
     conn.close()
 
@@ -352,15 +390,20 @@ def archive_project_db(
     raise ProjectError(
       f'Refusing to archive non-project SQLite database: {path}'
     )
+  proj_dir = _project_dir(root, name)
+  _validate_real_dir(proj_dir)
   ts = int(time.time()) if now is None else now
   arch = root / '.tmp' / 'archive'
-  arch.mkdir(parents=True, exist_ok=True)
-  dest = arch / f'{name}-{ts}.sqlite3'
+  _ensure_real_dir(arch)
+  stem = f'{name}-{ts}'
   n = 1
-  while dest.exists():
-    dest = arch / f'{name}-{ts}-{n}.sqlite3'
+  while _path_taken(arch / f'{stem}.sqlite3') or _path_taken(arch / stem):
+    stem = f'{name}-{ts}-{n}'
     n += 1
+  dest = arch / f'{stem}.sqlite3'
   path.replace(dest)
+  if proj_dir.exists():
+    proj_dir.replace(arch / stem)
   return dest
 
 
@@ -378,6 +421,7 @@ def create_project_db(
   now: int | None = None,
 ) -> Path:
   path = _project_path(root, name)
+  proj_dir = _project_dir(root, name)
   require_substantive(objective, 'objective')
   if path.exists():
     if not path.is_file():
@@ -387,6 +431,8 @@ def create_project_db(
         f'Refusing to overwrite non-project SQLite database: {path}'
       )
     archive_project_db(root, name, now=now)
+  else:
+    _validate_real_dir(proj_dir)
   path.parent.mkdir(parents=True, exist_ok=True)
   with tempfile.NamedTemporaryFile(
     dir=path.parent, prefix=f'.{name}.', suffix='.tmp', delete=False
@@ -411,6 +457,7 @@ def create_project_db(
     finally:
       conn.close()
     tmp_path.replace(path)
+    _ensure_real_dir(proj_dir)
   except BaseException:
     tmp_path.unlink(missing_ok=True)
     raise

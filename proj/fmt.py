@@ -15,7 +15,7 @@ from proj.ops import (
   KindRecord,
   ProjectSummary,
   ProjectView,
-  ReadingView,
+  RefView,
   StageView,
   TaskDetails,
   TaskLog,
@@ -96,24 +96,58 @@ def format_project_list(items: Sequence[ProjectSummary]) -> str:
   )
 
 
-def format_reading_list(
-  items: Sequence[ReadingView], *, limit: int | None = None
-) -> str:
-  return render_table(
-    ('Path', 'Scope', 'Status'),
-    [
-      (
-        r.path,
-        (
-          f'{r.scope[:limit]}…'
-          if limit is not None and len(r.scope) > limit
-          else r.scope
-        ),
-        'missing' if r.missing else 'ok',
-      )
-      for r in items
-    ],
+def _truncate(text: str, limit: int | None) -> str:
+  return (
+    f'{text[:limit]}…' if limit is not None and len(text) > limit else text
   )
+
+
+def _ref_table(
+  items: Sequence[RefView], *, include_required: bool, limit: int | None
+) -> str:
+  headers = ['Path', 'Scope']
+  if include_required:
+    headers.append('Required reading')
+  headers.extend(('Description', 'Status'))
+  rows = [
+    (
+      r.path,
+      _truncate(r.scope, limit),
+      *((r.required_reading,) if include_required else ()),
+      _truncate(r.description, limit),
+      'missing' if r.missing else 'ok',
+    )
+    for r in items
+  ]
+  return render_table(headers, rows)
+
+
+def _ref_tier_sections(
+  refs: Sequence[RefView],
+  *,
+  include_empty: bool,
+  limit: int | None = None,
+) -> list[str]:
+  required = [r for r in refs if r.required_reading]
+  references = [r for r in refs if not r.required_reading]
+  sections: list[str] = []
+  if required or include_empty:
+    sections.append(
+      f'Required reading ({len(required)}):\n'
+      f'{_ref_table(required, include_required=False, limit=limit)}'
+    )
+  if references or include_empty:
+    sections.append(
+      f'References ({len(references)}):\n'
+      f'{_ref_table(references, include_required=False, limit=limit)}'
+    )
+  return sections
+
+
+def format_ref_list(
+  items: Sequence[RefView], *, limit: int | None = None
+) -> str:
+  return _ref_table(items, include_required=True, limit=limit)
 
 
 def format_project_show(p: ProjectView) -> str:
@@ -133,12 +167,8 @@ def format_project_show(p: ProjectView) -> str:
       ('Updated', p.updated_at),
     )
   )
-  if not p.reading:
-    return kv
-  return (
-    f'{kv}\n\nReading ({len(p.reading)}):\n'
-    f'{format_reading_list(p.reading)}'
-  )
+  sections = [kv, *_ref_tier_sections(p.refs, include_empty=False)]
+  return '\n\n'.join(sections)
 
 
 def format_kind_list(kinds: Sequence[KindRecord]) -> str:
@@ -344,7 +374,7 @@ def format_task_show(d: TaskDetails) -> str:
         ('Completed', t.completed_at),
       )
     ),
-    f'Reading ({len(d.reading)}):\n{format_reading_list(d.reading)}',
+    *_ref_tier_sections(d.refs, include_empty=True),
     f'Logs ({len(d.logs)}):\n{format_task_logs(d.logs, False)}',
     f'Blockers ({len(d.blockers)}):\n{_blocker_table(d.blockers)}',
     f'Decisions ({len(d.decisions)}):\n'
@@ -413,9 +443,11 @@ def render_handoff(data: HandoffData) -> str:
       )
     )
     parts.append('Active task:\n' + render_kv(active_pairs))
-  if data.reading:
-    tbl = format_reading_list(data.reading, limit=HANDOFF_TEXT_LIMIT)
-    parts.append(f'Required reading ({len(data.reading)}):\n{tbl}')
+  parts.extend(
+    _ref_tier_sections(
+      data.refs, include_empty=False, limit=HANDOFF_TEXT_LIMIT
+    )
+  )
   if data.open_blockers:
     tbl = render_table(
       ('ID', 'Goal', 'Task', 'Description', 'Required'),
@@ -424,8 +456,8 @@ def render_handoff(data: HandoffData) -> str:
           b.id,
           b.goal_id,
           b.task_id,
-          shorten_cell(b.description),
-          shorten_cell(b.required),
+          _truncate(b.description, HANDOFF_TEXT_LIMIT),
+          _truncate(b.required, HANDOFF_TEXT_LIMIT),
         )
         for b in data.open_blockers
       ],
@@ -435,7 +467,13 @@ def render_handoff(data: HandoffData) -> str:
     tbl = render_table(
       ('ID', 'Kind', 'Stage', 'Goal', 'Title'),
       [
-        (t.id, t.kind, t.stage_id, t.goal_id, shorten_cell(t.title))
+        (
+          t.id,
+          t.kind,
+          t.stage_id,
+          t.goal_id,
+          _truncate(t.title, HANDOFF_TEXT_LIMIT),
+        )
         for t in data.blocked_tasks
       ],
     )
@@ -444,7 +482,11 @@ def render_handoff(data: HandoffData) -> str:
     tbl = render_table(
       ('ID', 'Reason', 'Text'),
       [
-        (g.id, shorten_cell(g.status_reason), shorten_cell(g.text))
+        (
+          g.id,
+          _truncate(g.status_reason, HANDOFF_TEXT_LIMIT),
+          _truncate(g.text, HANDOFF_TEXT_LIMIT),
+        )
         for g in data.blocked_goals
       ],
     )
@@ -453,7 +495,7 @@ def render_handoff(data: HandoffData) -> str:
     tbl = render_table(
       ('ID', 'Decided', 'Summary'),
       [
-        (d.id, d.decided_at, shorten_cell(d.summary))
+        (d.id, d.decided_at, _truncate(d.summary, HANDOFF_TEXT_LIMIT))
         for d in data.decisions
       ],
     )
@@ -466,8 +508,8 @@ def render_handoff(data: HandoffData) -> str:
         (
           e.id,
           e.captured_at,
-          shorten_cell(e.claim),
-          shorten_cell(e.result),
+          _truncate(e.claim, HANDOFF_TEXT_LIMIT),
+          _truncate(e.result, HANDOFF_TEXT_LIMIT),
         )
         for e in data.evidence
       ],
@@ -479,7 +521,12 @@ def render_handoff(data: HandoffData) -> str:
     tbl = render_table(
       ('ID', 'Occurred', 'Kind', 'Message'),
       [
-        (x.id, x.occurred_at, x.kind, shorten_cell(x.message))
+        (
+          x.id,
+          x.occurred_at,
+          x.kind,
+          _truncate(x.message, HANDOFF_TEXT_LIMIT),
+        )
         for x in reversed(data.task_logs)
       ],
     )
