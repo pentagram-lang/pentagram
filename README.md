@@ -1,59 +1,69 @@
 # Pentagram
 
-Pentagram is a language project for clear reasoning. This index gives the repository a short path to its governing documents, working systems, and operational tools.
+Pentagram is a programming language being built around a single premise: coding is reasoning. Instead of trading **ergonomics**, **determinism**, and **efficiency** against one another, Pentagram treats them as one problem—pairing immutable values, explicit effects and errors, and postfix dataflow with copy-on-write value semantics and structured concurrency to benefit both humans and machines.
 
-## Contributing
-
-The [contribution guide](CONTRIBUTING.md) establishes the shared contributor baseline: the clearly-correct standard, why it matters, and how to recognize and resolve issues. It governs all contributions to Pentagram.
-
-## Buildkite
-
-The [Buildkite CI](.buildkite/README.md) document describes the merge-gate pipeline and how to inspect its builds.
-
-## License
-
-The [license](LICENSE.md) states the terms for using and changing the repository.
-
-## Code
-
-[Coding standards](code/README.md) guide implementation and implementation tests.
-
-## Documentation standards
-
-[Documentation standards](doc/README.md) define how repository documentation gives meaning a durable, navigable form.
-
-## Environment engineering
-
-[Environment engineering](env/README.md) defines how documentation and code are intentionally designed together as an environment for positive and effective language development.
+Today, the language design is aspirational and the implementation is early: `boot/` holds an initial Rust bootstrap pipeline and shell, and `core/` holds the first `.penta` files.
 
 ## Manifesto
 
-The [manifesto](manifesto.md) records Pentagram's aspirational principles and language direction.
+The [Pentagram manifesto](manifesto.md) states the principles and motivation behind the language. It records aspirational design rather than current repository behaviour.
 
-## Subtractive design
+## Language tour
 
-Use [subtractive design](rm/README.md) to keep the repository limited to what the current system requires.
+The [language tour](tour/README.md) presents Pentagram's intended syntax, type system, error handling, and module model in code. Like the manifesto, it records aspirational design under review and serves as the reference for writing or analyzing Pentagram programs.
 
-## Project
+## Contributing
 
-The [project workflow](proj/README.md) defines how contributors plan, execute, check, and reconcile work.
+The [contribution guide](CONTRIBUTING.md) sets the shared baseline for every change: how the manifesto's aims apply and what makes work clearly correct, governing both authoring and review.
 
 ## Setup
 
-The [setup document](setup.md) explains how to install the repository's Nix profile and initialize its Jujutsu workspace.
+The [setup guide](setup.md) covers installing the repository's Nix profile, running repository commands, and initializing a colocated Jujutsu checkout.
 
-## Source control
+## Bootstrap
 
-The [source-control document](source-control.md) defines Pentagram's Jujutsu repository model, mutable-change workflow, recovery boundary, and branch-publication process.
+The [bootstrap workspace](boot/README.md) (`boot/`) holds Pentagram's early Rust implementation, from lexing and parsing through evaluation, incremental state, and the interactive shell (`0 run`, `0 check btest`).
 
-## System
+## Core
 
-The [system document](sys.md) defines the instructions and authority for agents working in the repository.
+The [core library](core/README.md) (`core/`) holds Pentagram's initial `.penta` programs and language tests, run through the bootstrap shell with `0 check test`.
 
-## Tour
+## Subtractive design
 
-The [language tour](tour/README.md) presents aspirational Pentagram syntax and semantics.
+[Subtractive design](rm/README.md) is the primary design tool across code and documentation, keeping the repository limited to what the current system requires by removing unused or outdated material and avoiding speculative future support.
+
+## Documentation standards
+
+Documentation is part of Pentagram's working system rather than an afterthought around code. The [documentation standards](doc/README.md) govern how repository surfaces carry meaning, organize topology, express house style and terminology, and establish documentation quality.
+
+## Coding standards
+
+The [coding standards](code/README.md) govern implementation and implementation tests across performance, functional and partitioned style, strong typing, error handling, lint, testing, and code review. They define repository-wide engineering standards rather than a bootstrap compiler design document.
+
+## Environment engineering
+
+Accurate documentation and working code can still mislead participants when they interact poorly. [Environment engineering](env/README.md) studies and designs how documentation and code together shape what humans and agents understand, do, and observe.
+
+## Project workflow
+
+Meaningful work runs through the [project workflow](proj/README.md): durable charters, stages, typed tasks, goals, decisions, blockers, evidence, `.tmp/<project-name>/` working directories, and `0 proj ref` file references stored outside published history.
 
 ## Command plane
 
-The [command plane](zero/README.md) documents the `0` commands for formatting, validation, tests, agents, and project control.
+The [command plane](zero/README.md) documents the `0` CLI (`zero/`) for formatting, validation checks, test suites, Watchman-driven incremental checks, the boot shell, and preflighted agent launches.
+
+## Agent system
+
+The [Pentagram agent system](sys.md) defines the operating contract, context-loading rules, tool rules, and authority boundaries for LLM agents working in the repository. Its requirements govern agents rather than humans.
+
+## Buildkite CI
+
+[Buildkite CI](.buildkite/README.md) documents the pull-request merge-gate pipeline (`0 check`), its Nix build cache, and how to inspect remote build state with `bk`.
+
+## Source control
+
+The [source-control guide](source-control.md) documents Pentagram's colocated Jujutsu repository model, mutable-change workflow, operation recovery, and branch-publication sequence over a Git backend.
+
+## Licence
+
+The [licence](LICENSE.md) states the MIT License terms for using, copying, and modifying the repository.
