@@ -14,7 +14,7 @@ The [language tour](tour/README.md) presents Pentagram's intended syntax, type s
 
 ## Contributing
 
-The [contribution guide](CONTRIBUTING.md) sets the shared baseline for every change: how the manifesto's aims apply and what makes work clearly correct, governing both authoring and review.
+The [contribution guide](CONTRIBUTING.md) sets the shared baseline for every change: how the manifesto's aims apply, what makes work clearly correct, and why code is acceptable only as a clearly correct expression of clearly correct governing documentation.
 
 ## Setup
 
@@ -34,11 +34,11 @@ The [core library](core/README.md) (`core/`) holds Pentagram's initial `.penta` 
 
 ## Documentation standards
 
-Documentation is part of Pentagram's working system rather than an afterthought around code. The [documentation standards](doc/README.md) govern how repository surfaces carry meaning, organize topology, express house style and terminology, and establish documentation quality.
+Documentation is the primary semantic authority and working index for Pentagram's systems. The [documentation standards](doc/README.md) govern how local documentation surfaces carry meaning, organize topology, express house style and terminology, and establish quality.
 
 ## Coding standards
 
-The [coding standards](code/README.md) govern implementation and implementation tests across performance, functional and partitioned style, strong typing, error handling, lint, testing, and code review. They define repository-wide engineering standards rather than a bootstrap compiler design document.
+Code is Pentagram's executable interface to the machine, where defects run faithfully and unclear constructions compounds over time for future contributors. The [coding standards](code/README.md) define how code expresses its governing documentation with speed, structural clarity, and practical assurance against defects.
 
 ## Environment engineering
 

@@ -44,6 +44,16 @@ By keeping every incremental change clear and correct, Pentagram itself incremen
 
 Accepted work becomes part of the repository's future. A contribution must preserve or improve the conditions for later contributions to be clearly correct. Other contributors learn from accepted work and its examples; a defect in accepted work is not permission to repeat it in yours.
 
+### Code and governing documentation
+
+The only acceptable way to write code is as a clearly correct expression of its governing documentation, and that governing documentation must itself be clearly correct.
+
+This excludes obvious defects such as code without governing documentation, code that deviates from its governing documentation by omitting required behaviour or inventing undocumented behaviour, and code built on unclear or incorrect documentation. It also excludes a more insidious failure: code so complex or opaque that readers cannot tell clearly whether it expresses its governing documentation.
+
+Documentation is far better to review than raw implementation across working memory, speed, accuracy, and leverage. Keeping every piece of code strictly faithful to its governing documentation turns local documentation into a trustworthy working index for code, letting readers understand systems and locate the exact implementation they need without tracing an entire codebase.
+
+This rule establishes semantic authority and acceptance, not a fixed work order. Exploration, prototyping, tests, code, and documentation can lead discovery in any useful order during development, provided the code and its governing documentation agree and are both clearly correct before acceptance.
+
 ### Examples
 
 These examples show qualities that contributions might have. They are not a checklist or a preferred design. Clarity and correctness are separate. Each label says which qualities the example demonstrates; an omitted quality is not assessed.

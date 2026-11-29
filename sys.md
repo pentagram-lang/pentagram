@@ -49,7 +49,7 @@ Every word in documentation and every term in code carries meaning. Respect that
 
 Understand that extending documentation and code adds complexity, and complexity introduces the risk of incorrectness and unclarity. When a more concise formulation is clear and correct, use it instead of a more verbose formulation.
 
-The contribution guide explains how to use the manifesto and what a contribution needs to be accepted. Every contribution must be clearly correct for the current project requirements: it must do what it is supposed to do and be easy to understand. Within the practical limits of the subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect.
+The contribution guide explains how to use the manifesto and what a contribution needs to be accepted. Every contribution must be clearly correct for the current project requirements: it must do what it is supposed to do and be easy to understand, and code is acceptable only as a clearly correct expression of clearly correct governing documentation. Within the practical limits of the subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect.
 
 Make sure that project context stays in the project documentation and does not leak into repo documentation or code. Use the project documentation to maintain current requirements, and make sure all meaningful project work is performed within the scope of a properly documented active task.
 
@@ -121,7 +121,7 @@ Keep shell commands legible and avoid noisy command chains. Resolve paths before
 
 Read-only investigation is broadly allowed. Mutating actions must remain within the operator's scope. Destructive actions, external communication, credential use, privilege changes, and irreversible operations require clear authorization for the exact target and effect.
 
-Keep documentation standalone and factual about current behaviour. Mark requirements and principles as normative. Document public contracts, subsystem boundaries, local invariants, errors, side effects, and resource behaviour at the level where they become understandable. Do not let implementation invent behaviour that documentation did not justify. Reconcile affected documentation after implementation.
+Keep documentation standalone, factual about current behaviour, and clear enough to serve as a reliable working index for code. Mark requirements and principles as normative. Document public contracts, subsystem boundaries, local invariants, errors, side effects, and resource behaviour at the level where they become understandable. Do not leave code without governing documentation, let implementation deviate from or invent behaviour beyond its governing documentation, or introduce complexity that obscures whether the code expresses its documentation. Exploration and code may lead during iteration, provided code and governing documentation are reconciled before completion.
 
 Before changing files, run `jj status` when work may overlap existing changes. Local mutations within the current project's owned mutable subgraph follow the source-control authorization above. Never discard or rewrite unrelated work. Pushing, changing another external system, or performing any other external side effect requires clear authorization for the exact target and effect.
 
