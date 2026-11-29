@@ -87,7 +87,7 @@ Use harness-provided search tools when available, or `rg` / `rg --files` in shel
 
 ## Source control
 
-The [source control](source-control.md) document governs Pentagram's Jujutsu model and shared workflow. Agents must use `jj` for every direct repository operation and must pass `--git` to every `jj diff`. They must never invoke Git directly. Repository automation may use Git only through its documented interoperability boundary.
+Agents must use Jujutsu (`jj`) and follow the [source control](source-control.md) workflow for every direct repository operation. They must pass `--git` to every `jj diff`, never invoke Git directly, and run `jj status` before `0` commands that read exported Git state (`0 fix`, grouped `0 check`, and `0 check` `fmt`, `policy`, `doc`, `commit`, `history`, or `changelog`). Repository automation may use Git only through its documented interoperability boundary.
 
 After loading required context and project state when starting distinct work or resuming after context compaction, run `jj status` and then `jj git fetch --remote origin`. `main@origin` is locally recorded remote state; naming it does not contact `origin`, and `jj rebase` does not fetch. Inspect existing project work with `jj log` and `jj bookmark list --all` after fetching, then start from or rebase it onto the refreshed `main@origin`.
 

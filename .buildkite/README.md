@@ -34,9 +34,9 @@ Inspect CI builds with `bk`, an external Buildkite CLI installed and authenticat
 
 ```text
 bk build list --pipeline dan-cecile/pentagram
-bk build list --pipeline dan-cecile/pentagram --branch <bookmark>
+bk build list --pipeline dan-cecile/pentagram --branch <name>
 bk build view <number> --pipeline dan-cecile/pentagram
 bk build watch <number> --pipeline dan-cecile/pentagram
 ```
 
-Pentagram's colocated Jujutsu checkouts leave `.git/HEAD` detached rather than checking out a Git branch, and omitting `<number>` causes `bk build view` and `bk build watch` to resolve a current Git branch and query `/v2/user` (`read_user` token scope). Select `<number>` from `bk build list`—filtering by published Jujutsu bookmark with `--branch <bookmark>` (for example, `main` or `sys`)—and pass `<number>` explicitly.
+In a colocated Jujutsu checkout, `.git/HEAD` is detached rather than checking out a Git branch, and omitting `<number>` causes `bk build view` and `bk build watch` to resolve a current Git branch and query `/v2/user` (`read_user` token scope). Select `<number>` from `bk build list`—filtering by branch or published Jujutsu bookmark with `--branch <name>` (for example, `main` or `sys`)—and pass `<number>` explicitly.

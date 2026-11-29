@@ -1,6 +1,6 @@
 # Command plane
 
-The command plane unifies repository operational workflows under `0` anchored to the enclosing Pentagram checkout, bridging Jujutsu's exported Git state for Git-backed checks, launching coding agents under `sys.md` without ambient customization drift, and mounting `proj/` for provisional project control.
+The command plane unifies repository operational workflows under `0` anchored to the enclosing Pentagram checkout, reading Git state for Git-backed checks (including Jujutsu's exported Git state in colocated checkouts), launching coding agents under `sys.md` without ambient customization drift, and mounting `proj/` for provisional project control.
 
 ## Identity and ownership
 
@@ -38,7 +38,7 @@ Launcher preflights inspect only the home, registered, repository, and fixed man
 
 ## Formatting and boot shell
 
-`0` commands never invoke `jj`. Before running `0 fix` or `0 fix fmt`, contributors and agents run `jj status` under the [source-control document](../source-control.md) to snapshot working-copy changes; `0 fix fmt` discovers `.nix` paths via `nix_files` using the live-filtered `git_ls_files` inventory described under [checks](#checks).
+`0` commands never invoke `jj`. In a colocated Jujutsu checkout, running `jj status` under the [source-control document](../source-control.md) before `0 fix` or `0 fix fmt` snapshots working-copy changes into exported Git state; `0 fix fmt` discovers `.nix` paths via `nix_files` using the live-filtered `git_ls_files` inventory described under [checks](#checks).
 
 `0 fix` (`0 f`) formats the codebase and applies standard lint fixes by running `0 fix fmt` followed by `0 fix lint`. `0 fix fmt` (`0 f f`) runs `cargo fmt`, `ruff format`, and `dprint fmt`, plus `nixfmt` (emitting the `nix-fmt` status label) across non-ignored repository `.nix` files when any exist. `0 fix lint [PACKAGE]` (`0 f l`) runs `ruff check --fix` across Python and `cargo fixit` plus `cargo clippy` (optionally scoped to Cargo crate `PACKAGE`). In these `0 fix` commands, each underlying command emits a timed `[PASS]` or `[FAIL]` status line and aborts on the first failure; when all steps succeed, the command emits `[PASS] fix-fmt`, `[PASS] fix-lint`, or `[PASS] fix`.
 
@@ -48,7 +48,7 @@ Launcher preflights inspect only the home, registered, repository, and fixed man
 
 Every `0 check` command (standalone and grouped) emits a timed `[PASS]` or `[FAIL]` status summary line. `0` commands never invoke `jj`. In a colocated Jujutsu checkout, Jujutsu exports `@-` as Git `HEAD` and populates `.git/index` (`--cached`) with every path in `@-` plus intent-to-add entries for paths newly tracked in `@`. Deleting or running `jj file untrack` on a path present in `@-` records `D <path>` in `@` while keeping `<path>` in `--cached` until `@-` no longer contains `<path>`, whereas untracking or deleting a path added only in `@` removes it from `--cached` once Jujutsu snapshots and exports `@`.
 
-`git_ls_files` (`git ls-files --cached --others --exclude-standard`) unions `--cached` with non-ignored untracked files on disk, evaluating `.gitignore` directly against untracked files. `nix_files` (`0 fix fmt`, `0 check fmt`, and `0 watch` `nix-fmt`) filters to existing non-symlink regular files on the live filesystem, whereas `doc_lint` (`0 check doc` and `0 watch` `doc-lint`) filters to existing regular files and symbolic links resolving to regular files within `<repo>`. `0 check policy` filters `git_ls_files` with `os.path.lexists` so paths deleted in `@` do not fail policy checks while broken symbolic links on disk remain included. Consequently, new non-ignored files, `.gitignore` rules on untracked files, and live deletions apply immediately on disk while existing files still in `--cached` remain included even if `.gitignore` matches them. Contributors and agents run `jj status` under the [source-control document](../source-control.md) before grouped `0 check` or any Git-backed subcommand (`fmt`, `policy`, `doc`, `commit`, `history`, or `changelog`) to snapshot working-copy changes and update exported Git `HEAD` and `--cached` entries.
+`git_ls_files` (`git ls-files --cached --others --exclude-standard`) unions `--cached` with non-ignored untracked files on disk, evaluating `.gitignore` directly against untracked files. `nix_files` (`0 fix fmt`, `0 check fmt`, and `0 watch` `nix-fmt`) filters to existing non-symlink regular files on the live filesystem, whereas `doc_lint` (`0 check doc` and `0 watch` `doc-lint`) filters to existing regular files and symbolic links resolving to regular files within `<repo>`. `0 check policy` filters `git_ls_files` with `os.path.lexists` so paths deleted in the working tree do not fail policy checks while broken symbolic links on disk remain included. Consequently, new non-ignored files, `.gitignore` rules on untracked files, and live deletions apply immediately on disk while existing files still in `--cached` remain included even if `.gitignore` matches them. In a colocated Jujutsu checkout, running `jj status` under the [source-control document](../source-control.md) before grouped `0 check` or any Git-backed subcommand (`fmt`, `policy`, `doc`, `commit`, `history`, or `changelog`) snapshots working-copy changes and updates exported Git `HEAD` and `--cached` entries.
 
 Standalone `0 check` (`0 c`) subcommands cover individual validation tools:
 
@@ -64,7 +64,7 @@ Standalone `0 check` (`0 c`) subcommands cover individual validation tools:
 - `0 check history` (`0 c h`) runs `cog check` against exported Git history.
 - `0 check changelog` (`0 c ch`) runs `git cliff` through the Git interoperability surface.
 
-For `commit`, `history`, and `changelog`, contributors invoke the `0` commands rather than direct Git commands, and during final publication validation the [source-control publication sequence](../source-control.md#publish-a-branch) places an empty `@` above the bookmarked final change and runs `jj status` so exported Git `HEAD` names the commit checked by `0 check commit` and `0 check history`.
+`0 check commit`, `0 check history`, and `0 check changelog` provide the command-plane entry points for Git-backed history validation and changelog generation. In a colocated Jujutsu checkout, the [source-control publication sequence](../source-control.md#publish-a-branch) places an empty `@` above the bookmarked final change and runs `jj status` so exported Git `HEAD` names the commit checked by `0 check commit` and `0 check history`.
 
 The grouped `0 check` command executes `fmt`, `lint`, `type`, `policy`, `doc`, `ztest`, `ptest`, `btest`, and `test` without aborting on the first failure, and then runs `commit` and `history` last (unless `-s` / `--skip-commit` is passed) before reporting overall `check` status. `--skip-commit` cannot be combined with a subcommand.
 
@@ -100,7 +100,7 @@ Compared to `0 check --skip-commit`, `0 watch` omits `0 check policy` (`repo-pol
 
 ## Repository policy
 
-`zero/repo_policy.py` filters `git_ls_files` by `os.path.lexists` to scan Git-tracked files and untracked files not excluded by Git's standard ignore rules, skipping paths deleted in `@` while retaining broken symbolic links on disk. Contributors and agents run `jj status` under the [source-control document](../source-control.md) before `0 check policy` while continuing to use `jj` directly.
+`zero/repo_policy.py` filters `git_ls_files` by `os.path.lexists` to scan Git-tracked files and untracked files not excluded by Git's standard ignore rules, skipping paths deleted in the working tree while retaining broken symbolic links on disk. In a colocated Jujutsu checkout, running `jj status` under the [source-control document](../source-control.md) before `0 check policy` refreshes the exported Git index.
 
 Using Git's inventory prevents `.ignore` and `.rgignore` from hiding prohibited paths, excludes the `.git` tree, and includes tracked and untracked symbolic links. The scan rejects:
 

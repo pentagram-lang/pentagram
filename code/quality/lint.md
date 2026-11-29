@@ -4,7 +4,7 @@ Within [quality](README.md), lint enforces mechanical formatting, static compile
 
 Passing lint establishes that code satisfies mechanical rules and baseline compiler invariants. It does not establish that code satisfies its runtime contracts, handles unexpected inputs, or is easy to reason about and safely change. [Criteria](criteria.md) governs the complete quality judgement; lint provides the initial, least expensive tier of evidence.
 
-Because check commands read the working tree through automated Git interoperability, run `jj status` before executing checks so Jujutsu exports the current working copy.
+Check commands read the working tree through the Git inventory. In a colocated Jujutsu checkout, running `jj status` before executing checks snapshots and exports the current working copy.
 
 ## Command plane integration
 

@@ -46,7 +46,7 @@ Accurate documentation and working code can still mislead participants when they
 
 ## Project workflow
 
-Meaningful work runs through the [project workflow](proj/README.md): durable charters, stages, typed tasks, goals, decisions, blockers, evidence, `.tmp/<project-name>/` working directories, and `0 proj ref` file references stored outside published history.
+Meaningful work runs through the [project workflow](proj/README.md): durable stages, tasks, goals, and logs used for managing project-based work.
 
 ## Command plane
 
@@ -66,4 +66,4 @@ The [source-control guide](source-control.md) documents Pentagram's colocated Ju
 
 ## Licence
 
-The [licence](LICENSE.md) states the MIT License terms for using, copying, and modifying the repository.
+The [licence](LICENSE.md) states the MIT License terms for using, copying, and modifying the repository documentation and code.

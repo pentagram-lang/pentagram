@@ -1,17 +1,6 @@
 # Setup
 
-Initialize Jujutsu and install the repository's Nix profile before changing or building Pentagram. Jujutsu is installed separately; use the [official installation and setup guide](https://docs.jj-vcs.dev/latest/install-and-setup/) to obtain it.
-
-## Source control
-
-From a new repository checkout, initialize Jujutsu with the existing Git repository as its colocated backend:
-
-```sh
-jj git init --colocate
-jj status
-```
-
-Do not run the initialization command again in a checkout that already contains `.jj/`. The [source-control document](source-control.md) defines the repository model and working commands.
+Install the repository's Nix profile before building Pentagram or running repository checks. When using Jujutsu, also initialize a colocated Jujutsu checkout.
 
 ## Nix package manager
 
@@ -48,3 +37,14 @@ nix shell .#default -c 0 check --skip-commit
 ```
 
 This environment includes pytest, pytest-xdist, Ruff, ty, and Watchman. The [command-plane guide](zero/README.md) documents Python test selection, timing, parallel execution, and watch mode.
+
+## Source control
+
+Pentagram's colocated Jujutsu workflow uses Jujutsu installed separately via the [official installation and setup guide](https://docs.jj-vcs.dev/latest/install-and-setup/). From a new Git checkout, initialize Jujutsu with the existing Git repository as its colocated backend:
+
+```sh
+jj git init --colocate
+jj status
+```
+
+Do not run the initialization command again in a checkout that already contains `.jj/`. The [source-control document](source-control.md) documents the Jujutsu repository model and working commands.

@@ -1,10 +1,10 @@
 # Source control
 
-Pentagram uses Jujutsu for source-control work. Contributors use `jj` for every direct repository operation and do not invoke Git directly. Every `jj diff` uses `--git`.
+This document defines Pentagram's colocated Jujutsu repository model, mutable-change workflow, operation recovery, and branch-publication process. Within this workflow, direct repository operations use `jj` and every `jj diff` passes `--git`.
 
-The repository is colocated with a Git backend so automated tooling, GitHub, and Buildkite can continue to exchange ordinary Git commits and branches. Automation may use Git internally; contributors still enter through Jujutsu.
+The Jujutsu workspace is colocated with a Git backend so automated tooling, GitHub, and Buildkite exchange ordinary Git commits and branches.
 
-This document defines the shared workflow. The [Pentagram agent system](sys.md) adds agent-specific instructions, and the [commit-message standard](doc/structure/commit-message.md) defines final change descriptions.
+The [commit-message standard](doc/structure/commit-message.md) defines final change descriptions.
 
 ## Working copy
 

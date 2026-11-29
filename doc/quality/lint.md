@@ -6,7 +6,7 @@
 
 Markdown must match the formatter configured in [`dprint.json`](../../dprint.json). Prose uses soft wrapping rather than manual line breaks. Run `0 check fmt` to validate this rule independently, or use the complete `0 check` cycle.
 
-The documentation-lint rules below read current files through the colocated Git inventory. This is an automated interoperability mechanism allowed by the [source-control model](../../source-control.md#working-copy), not a contributor command surface. Run `jj status` before `0 check doc` so Jujutsu has snapshotted and exported the current working copy. The inventory includes tracked files and non-ignored untracked files that exist in the working tree. Deleted and ignored files are absent.
+The documentation-lint rules below read current files through the Git inventory. In a colocated Jujutsu checkout, running `jj status` under the [source-control model](../../source-control.md#working-copy) before `0 check doc` snapshots and exports the current working copy. The inventory includes tracked files and non-ignored untracked files that exist in the working tree. Deleted and ignored files are absent.
 
 ## Heading hierarchy
 
@@ -48,4 +48,4 @@ Temporary `wip:` change descriptions are not final commit messages and must be s
 
 A complete commit subject must not exceed 72 characters. Body prose must wrap at 72 characters. Only a line made entirely of one exact literal may exceed the limit. [Commit message](../structure/commit-message.md) defines the recognized literal forms and complete format.
 
-The commit check reads the current exported Git `HEAD` message. It does not rewrite or recheck historical messages. The [source-control publication sequence](../../source-control.md#publish-a-branch) places an empty `@` above the final bookmarked change and runs `jj status` before validation so this check reads the intended commit.
+The commit check reads the current Git `HEAD` message. It does not rewrite or recheck historical messages. In a colocated Jujutsu checkout, the [source-control publication sequence](../../source-control.md#publish-a-branch) places an empty `@` above the final bookmarked change and runs `jj status` before validation so exported Git `HEAD` names the intended commit.
