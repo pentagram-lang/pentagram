@@ -8,8 +8,8 @@ Style must embody and support the aims of ergonomics, determinism, and efficienc
 
 ## House style
 
-Use [house style](house.md) for Pentagram's shared expression defaults. It covers reader-led writing, voice, source ergonomics, claim expression, technical forms, links, uncertainty, and local adaptation.
+[House style](house.md) defines Pentagram's shared expression defaults across documentation and text interfaces, establishing how wording, technical forms, and links carry meaning cleanly while keeping source workable.
 
 ## Terminology
 
-Use [terminology](terminology.md) to give each concept a clear, stable name within its scope and avoid translation across documentation and system surfaces. It covers definitions, local vocabularies, cross-surface mappings, role terms, abbreviations, and terminology change.
+[Terminology](terminology.md) defines how Pentagram assigns each concept one clear, stable name within its scope so documentation, code, and interfaces agree without translation. It governs vocabulary placement, cross-surface mappings, shared repository conventions, and controlled terminology change.

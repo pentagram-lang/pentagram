@@ -26,7 +26,7 @@ Chronology is useful when chronology is the subject: a state transition, inciden
 
 Pentagram writing is always direct, alive, and exact. It carries a real personality and remains technical. The [Pentagram manifesto](../../manifesto.md) is the authoritative exemplar voice at its most rhetorical: it makes strong claims in clear language, uses concrete contrasts and deliberate rhythm to make ideas memorable, keeps human stakes visible, and states plainly that its aspirations are not current behaviour.
 
-Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational.
+Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively, reserving imperative voice for procedures and actionable steps.
 
 Strong language can sharpen a real distinction. It must not hide conditions, manufacture authority, or replace an argument.
 
@@ -34,15 +34,15 @@ Always avoid platitudes and condescension.
 
 ## Build clean sentences
 
-Name the actor when responsibility or behaviour depends on it. Prefer concrete verbs to abstract noun phrases. Write “the scheduler retries the job,” not “job retry behaviour occurs.” Use passive voice when the actor is genuinely irrelevant or unknown, not when it would conceal ownership.
+Name the actor when responsibility or behaviour depends on it. Prefer concrete verbs to abstract noun phrases. Write "the scheduler retries the job", not "job retry behaviour occurs". Use passive voice when the actor is genuinely irrelevant or unknown, not when it would conceal ownership.
 
 Keep conditions, modifiers, and exceptions close to what they govern.
 
-Use pronouns and demonstratives such as “it,” “this,” “that,” “these,” and “those” only when their referent is immediate and unmistakable. In long sentences or paragraphs, repeat the specific noun instead.
+Use pronouns and demonstratives such as "it", "this", "that", "these", and "those" only when their referent is immediate and unmistakable. In long sentences or paragraphs, repeat the specific noun instead.
 
 ## Balance repetition and variation
 
-Repetition can bind a passage together, emphasise a claim, or give it deliberate rhythm. Repeat words or structures when the repetition carries one of those meanings; do not repeat them merely because the previous sentence provides a convenient template.
+Repetition can bind a passage together, emphasize a claim, or give it deliberate rhythm. Repeat words or structures when the repetition carries one of those meanings; do not repeat them merely because the previous sentence provides a convenient template.
 
 When the thought changes, let the language change with it. Change the sentence's movement when a new construction or cadence will show the changed relationship or give the next claim its proper weight. Variation should follow meaning, not decorate it.
 
@@ -64,11 +64,13 @@ Use sentence case for every repository-owned heading and text interface. Capital
 
 A text interface is wording presented to readers as part of a repository-owned tool or structured surface. Labels, prompts, help text, status and error messages, diagnostics, and report fields are text interfaces. Apply sentence case to complete sentences and fragments alike.
 
+As a structural exception, path-anchored linter and compiler diagnostics (`{path}: <message>` or `{path}:{line}: <message>`, matching tools such as `rustc`, `ruff`, and `mypy`) begin `<message>` with a lowercase fragment so the prefix and message read as one continuous line. Standalone error messages and unanchored diagnostics still use sentence case.
+
 Title case quietly increases the number of apparent names in a system. In documentation, every title-cased heading or document name can look like another special identity that readers must remember and rank. In text interfaces, title-cased labels and fields make every element compete for attention. Sentence case keeps capitalization meaningful: proper names and exact forms remain visible, while structure, wording, position, and deliberate emphasis show hierarchy and importance.
 
-Document names are not proper nouns. Their headings and references follow sentence case. For example, write `# House style` as the heading and “the house style” in ordinary prose rather than preserving the heading's initial capital.
+Document names are not proper nouns. Their headings and references follow sentence case. For example, write `# House style` as the heading and "the house style" in ordinary prose rather than preserving the heading's initial capital.
 
-A link already marks a linked document reference. An unlinked reference to a document needs no marker when its wording or context clearly identifies the reference as a document; bold remains available for rhetorical effect. When an unlinked reference could be read as ordinary prose, identify it with a textual marker such as “document,” bold styling, or both: for example, “the claims document,” “the **claims**,” or “the **claims document**.”
+A link already marks a linked document reference. An unlinked reference to a document needs no marker when its wording or context clearly identifies the reference as a document; bold remains available for rhetorical effect. When an unlinked reference could be read as ordinary prose, identify it with a textual marker such as "document", bold styling, or both: for example, "the claims document", "the **claims**", or "the **claims document**".
 
 ## Keep source workable
 
@@ -76,15 +78,19 @@ A document must work as rendered text for its readers and as editable source for
 
 Keep source order close to reading order. Prefer ordinary Markdown to raw HTML, manual spacing, and layout tricks. For math, use the plain-text notation in [equations](../meaning/equations.md) rather than LaTeX or MathML so the source remains directly readable without rendering. Let formatters own mechanical layout instead of creating hand-aligned source that breaks under editing.
 
+Use straight ASCII quotes (`"` and `'`) instead of curly quotes, and place commas and periods outside closing quotation marks unless they belong to the quoted text itself. Preserve exact quotes and punctuation inside code, command literals, and external quotations.
+
 Structure text so common later edits stay local and predictable. Keep related information together, give each idea one clear home, and use the same form for the same kind of information.
 
 ## Be exact, then stop
 
 Use specific nouns, concrete verbs, and explicit boundaries. Name relevant versions, units, quantities, states, permissions, timing, and failure conditions. Distinguish capability from permission, possibility from guarantee, and current behaviour from intended behaviour.
 
+Make actionable error and preflight diagnostics state three facts: the failing surface and location, the violated invariant, and the exact remediation—or, when none exists, why no persistent setting can resolve it.
+
 Concision is the smallest complete expression, not the fewest words. Concision is not density. Prefer several clear sentences to one sentence that makes the reader unpack several relationships. Cut repetition, filler, and indirect phrasing. Keep every detail that changes meaning, safety, compatibility, recovery, or the reader's decision.
 
-Words such as “simply,” “obviously,” “just,” and “easy” describe the author's experience, not the system. Replace reassurance with the real prerequisites, steps, constraints, or evidence.
+Words such as "simply", "obviously", "just", and "easy" describe the author's experience, not the system. Replace reassurance with the real prerequisites, steps, constraints, or evidence.
 
 ## Make claims legible
 
@@ -108,29 +114,33 @@ Use prose when the reader needs to follow connected thought. A list is generally
 
 An unrestricted list suggests that its entries exhaust the subject. If the entries are not exhaustive, the document misleads readers. If they are exhaustive, a long list usually hides the relationships readers need.
 
-Use a list when a short, bounded set of parallel items is itself useful or when the document's format requires one. For illustration, introduce a restricted list with “For example,” so readers do not mistake its entries for an exhaustive account.
+Use a list when a short, bounded set of parallel items is itself useful or when the document's format requires one. For illustration, introduce a restricted list with "For example," so readers do not mistake its entries for an exhaustive account.
 
 This rule applies equally to formatted, multi-line lists and to ad hoc lists in sentences.
 
 ## Use the Oxford comma
 
-When a list in a sentence is valid, use the Oxford comma—a comma before the final conjunction in a series of three or more items (such as “a, b, and c”)—so item boundaries remain unambiguous.
+When a list in a sentence is valid, use the Oxford comma—a comma before the final conjunction in a series of three or more items (such as "a, b, and c")—so item boundaries remain unambiguous.
 
 ## Show the system
 
 Technical writing is more than prose. Choose the form that makes the relevant relationship easiest to see. Use prose for connected explanation and a list only when its bounded parallel entries are easier to compare or act on. Tables, diagrams, examples, and formal notation each earn their place when they expose a relationship that prose would obscure.
 
+When comparing sibling mechanisms or techniques across repeated axes, prefer fixed-schema subsections—each repeating the same small set of bold labels such as target, strengths, and weaknesses—over long prose or overloaded tables. Name the subject directly in each entry rather than opening entries with an antecedent-less `It` that refers only to the heading.
+
 Keep examples small enough to expose the idea and real enough to reveal names, states, defaults, and consequences. State assumptions and placeholders. Show the expected result. Add invalid, boundary, or recovery cases when they change understanding.
+
+When inline examples would break the surrounding prose, separate them into `> **Example**` callout blocks and pair the working case with its contrasting failure or over-constrained alternative when the boundary depends on that contrast.
 
 A diagram should name its question and level of abstraction. Essential information must remain searchable, reviewable, and available without relying on visual styling or a screenshot alone.
 
 ## Write useful links
 
-Link text should tell readers where the link leads. For a whole document, use a recognizable form of the document title with capitalization that fits the sentence. For a section in another document, name both the document and the section unless the immediate context has already named the document. A section heading alone is sufficient for a link within the current document.
+Link text should tell readers where the link leads. For a whole document, use a recognizable form of the document title with capitalization that fits the sentence. For a section in another document, use the `[document: section]` form unless the immediate context has already named the document; when a section heading begins with an imperative verb, either omit "the" before the link or add a head noun such as "section" or "guidance" after it. A section heading alone is sufficient for a link within the current document.
 
-Descriptive link text is permitted for rhetorical effect when the description still identifies the target honestly. Avoid generic link text such as “here,” “this page,” or “learn more.”
+Descriptive link text is permitted for rhetorical effect when the description still identifies the target honestly. Avoid generic link text such as "here", "this page", or "learn more".
 
-Within one document, use the same link text for each resolved target, including its fragment. Links to different fragments are different targets.
+Within one document, use the same link text (compared case-insensitively so capitalization fits each sentence's position) for each resolved target, including its fragment. Links to different fragments are different targets.
 
 The surrounding sentence should explain the relationship between the current text and the target: navigation, definition, authority, prerequisite, rationale, or evidence. A link must not make readers guess why the target matters, and it must not replace a condition, warning, or consequence needed locally.
 

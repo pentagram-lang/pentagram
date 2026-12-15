@@ -22,19 +22,21 @@ A useful terminology record identifies the preferred term, scope, governing defi
 
 Place the terminology record beside its governing model. A local vocabulary may refine a broad idea, but it must not silently redefine a shared term. Link to the governing definition instead of maintaining a competing glossary entry.
 
+When a concept needs no separate glossary table, define it inline beside its governing prose: introduce the preferred term in bold within its scope, explicitly forbid tempting compound aliases or near-synonyms, and keep neighbouring concepts under their own distinct names.
+
 ## Map names across surfaces
 
 One concept may have a prose term, a source identifier, a syntactic form, a serialized value, or an established external name. Prefer the same recognizable name where the constraints of each surface allow. When forms must differ, document the mapping at the smallest scope that contains the difference.
 
 A mapping names the preferred term, each surface form, and the reason for the difference. Add translation direction, version, compatibility status, and removal conditions when they matter. A mapped alias does not become a second preferred term.
 
+Errors and diagnostics must name concepts using the emitting surface's public terms—such as its command flags, documented fields, or syntax—rather than leaking internal storage columns, function parameters, or implementation names across the boundary.
+
 Do not normalize away a real conceptual distinction. If similar names refer to different concepts, define the boundary and relationship. If the same name refers to different concepts in separate scopes, make the scope visible where confusion could occur.
 
 ## Preserve proper nouns
 
-The repository-owned proper nouns are:
-
-- **Pentagram**
+Repository-owned proper nouns—such as **Pentagram** for the language and repository and **Vector** for the repository agent—and local proper nouns defined by a narrower surface keep their initial capital.
 
 External proper nouns keep their established capitalization. Document names are not proper nouns; [house style: use sentence case](house.md#use-sentence-case) governs their capitalization and references.
 
@@ -58,9 +60,9 @@ When a human's pronouns are unstated, use **they/them**. Do not infer pronouns f
 
 ## Use Canadian English
 
-Repository prose uses Canadian English by default. Preserve the exact spelling of identifiers, syntax, commands, quoted text, upstream names, and established external terminology.
+Repository prose and text interfaces use Canadian English by default. Preserve the exact spelling of identifiers, syntax, commands, quoted text, upstream names, and established external terminology.
 
-Examples include `colour`, `behaviour`, `centre`, `artifact`, `analyze`, and `authorized`; this list is illustrative, not exhaustive.
+Examples include `colour`, `behaviour`, `centre`, `towards`, `artifact`, `analyze`, and `authorized`; this list is illustrative, not exhaustive.
 
 A local surface may follow another language convention when its audience or governing standard requires one. State the exception where authors will encounter it.
 
