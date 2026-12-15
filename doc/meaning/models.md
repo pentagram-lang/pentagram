@@ -2,7 +2,7 @@
 
 A model is a coherent account of the concepts and relationships needed to answer defined questions about a system. It identifies which distinctions change an answer and which variation the system leaves free. A model can expose structure, boundaries, state, or causality so readers can explain behaviour and predict unfamiliar cases.
 
-[Meaning](README.md) uses models to create coherent understanding rather than collections of accurate fragments. [Claims](claims.md) governs the individual propositions a model contains; the models document governs how those propositions work together. A coherent model does not make its propositions true or authoritative. Each proposition still needs appropriate authority and evidence, while individually correct propositions can still form an incoherent model when their relationships are missing or contradictory.
+[Meaning](README.md) uses models to create coherent understanding rather than collections of accurate fragments. [Claims](claims.md) governs the individual propositions a model contains; this document governs how those propositions work together. A coherent model does not make its propositions true or authoritative. Each proposition still needs appropriate authority and evidence, while individually correct propositions can still form an incoherent model when their relationships are missing or contradictory.
 
 The [Pentagram manifesto](../../manifesto.md) governs model design. Ergonomic models fit the reader's reasoning and remain useful across tasks. Deterministic models keep causes, effects, state, and boundaries explicit enough to support prediction. Efficient models let a small set of concepts explain many cases and expose the costs that matter without forcing readers through incidental implementation detail.
 
@@ -22,7 +22,7 @@ Name the system being modelled, the environment around it, and the observers who
 
 A useful boundary separates contractual distinctions from replaceable mechanism. External documentation models the concepts, guarantees, states, and failures a developer can observe. State which observable differences change an answer and which differences readers cannot rely on. Internal documentation adds the causal depth needed to implement, change, operate, and diagnose those guarantees.
 
-Shared use does not erase ownership. When several systems depend on one concept or contract, identify the interface or system that defines it and show how each participant relates to that owner.
+Separate the artifact-ownership boundary from the causal-reach boundary. Artifact ownership stays with the system that defines and maintains a concept, contract, or artifact; shared use does not erase that ownership. Causal reach follows every external dependency or condition whose effects cross into the modelled scope and can materially change an answer. Include those external causes in the model's causal account while linking their meaning to their owner, and stop expanding the causal boundary when no further material effect or answer can change through a plausible causal path.
 
 ## Make questions answerable
 
@@ -30,19 +30,23 @@ Name the questions the model is responsible for answering. Include the result, d
 
 Build answers from a small basis of concepts and relationships. A reader should be able to vary an input, state, or condition and derive the new answer without consulting another isolated rule. Repeated exceptions and one-off answers are evidence that the model lacks a concept, distinction, or reusable relationship.
 
-Use [equations](equations.md) when exact mathematical statements and derivations make those answers clearer. The models document owns the questions, system concepts, and contractual distinctions. The equations document refers to the governing model when declaring mathematical names, domains, mappings, and local notation. It states root equations, can record useful derived equations, and judges whether the equation set can answer the declared questions. If an equation needs an undefined concept, repair the model. If the equations cannot answer a question assigned to them, repair the equation set or the model question instead of hiding the mismatch between documents.
+Use [equations](equations.md) when exact mathematical statements and derivations make answers clearer. A governing model owns the questions, system concepts, and contractual distinctions; an equation set refers to that model when declaring mathematical names, domains, mappings, and local notation, whether model and equations live in one document or several. The equation set states root equations, records useful derived equations, and must answer the questions assigned to it. If an equation needs an undefined concept, repair the model. If the equations cannot answer an assigned question, repair the equation set or the model question instead of hiding the mismatch.
 
 ## Prefer functional models where accurate
 
 A functional model describes a system as a mapping from explicit inputs to results. The mapping expresses the system's meaning, not necessarily one implementation function. State the inputs, results, and conditions under which the same inputs determine the same result.
 
-Prefer a functional model to a procedural account when both are accurate. Explicit dependencies support local reasoning, substitution, composition, implementation, and testing without requiring readers to reconstruct an execution history. Failures can be part of the result, and external effects remain explicit at the boundary. The [equations](equations.md) document states functional relationships and their laws exactly when the additional precision is useful.
+Prefer a functional model to a procedural account when both are accurate. Explicit dependencies support local reasoning, substitution, composition, implementation, and testing without requiring readers to reconstruct an execution history. Failures can be part of the result, and external effects remain explicit at the boundary. Use [equations](equations.md) to state functional relationships and their laws exactly when the additional precision is useful.
 
 Do not hide state, time, identity, concurrency, or environmental dependence to make a model appear functional. Include a dependency as an input when that choice accurately describes the boundary; otherwise use a state or causal model. A false functional model destroys the reasoning benefits the form is meant to provide.
 
 ## Represent state and change
 
 State is the set of facts about a system at a point in time that the model needs to answer its questions. Represent state only when behaviour depends on those facts. Use the system's actual concepts and names, and identify the observations that distinguish one relevant state from another.
+
+When a system occupies distinct modes or phases, represent them as mutually exclusive named states that carry only the facts valid in each state. Combining orthogonal flags and optional fields in one flat record invites impossible combinations and caveat stacks.
+
+Distinguish primary stored state from deterministic derived state, mirroring governing versus derived propositions ([claims: give each governing claim one authority](claims.md#give-each-governing-claim-one-authority)) and root versus derived equations ([equations: build from root equations](equations.md#build-from-root-equations)). Transitions change primary state directly; derived state follows from it by rule rather than carrying competing mutable pointers or flags that can drift from their basis.
 
 Represent change by relating a starting state, an event or operation, and a resulting state. Include time, ordering, durability, intermediate states, and terminal states only when the relationship depends on them.
 
@@ -82,7 +86,7 @@ Avoid universal “best practice” claims where the model establishes only a lo
 
 ## Model failure and recovery
 
-Failure belongs in the main model. Identify invalid and degraded states, the causes that can produce them, the signals that distinguish them, and how effects propagate or remain contained. Include partial completion, timeout, duplication, cancellation, and concurrent change where they alter recovery.
+Failure belongs in the main model. Distinguish three outcome classes: expected non-primary domain branches that callers handle as ordinary outcomes, invariant-preserving operational errors where a contract fails while system invariants hold and local recovery remains safe, and invariant-breaking failures where violated assumptions make local state untrustworthy until an enclosing isolation boundary resets or contains it. Identify invalid and degraded states, the causes that can produce them, the signals that distinguish them, and how effects propagate or remain contained. Include partial completion, timeout, duplication, cancellation, plane divergence, and concurrent change where they alter recovery.
 
 Describe recovery as a transition to a named safe state. State its prerequisites, effects, irreversible steps, evidence of completion, and whether repetition is safe. A command without its expected state and observation leaves the causal loop open.
 
@@ -111,6 +115,8 @@ Do not blend current, aspirational, proposed, and historical systems into one ap
 Models compose when their concepts, identities, assumptions, and contracts align. Show how outputs become inputs, how ownership and authority cross the boundary, and how timing, ordering, consistency, errors, authorization, resources, and versions interact where relevant.
 
 Each local model can be correct while their composition fails. A dependency can promise a thirty-second retry window that exceeds its caller's ten-second deadline; two components can use the same name for different identities; an external atomicity promise can lack an internal invariant that upholds it.
+
+When a workflow spans dual planes or split authorities—such as a stored control plane and an external execution surface—partition ownership per plane, name the explicit synchronization step and ordering that align them, and model plane divergence as an explicit failure state with recovery rather than silently preferring one side or blending both.
 
 Keep one owner for each shared concept, identity, or contract and link dependent models to that authority. State the local consequence at every boundary where readers must act. Surface mismatched assumptions as design defects instead of adding translation folklore.
 

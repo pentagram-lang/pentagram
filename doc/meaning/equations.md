@@ -2,11 +2,11 @@
 
 Within [meaning](README.md), an equation is an exact mathematical statement relating expressions under declared conditions. It may assert an equality, an inequality, or another named relation. Pentagram documentation uses equation as the generic term for all three forms. An equation does not prescribe an implementation or execute from left to right.
 
-[Claims](claims.md) governs the status, scope, authority, and evidence of every equation. [Models](models.md) owns the questions, system concepts, and contractual distinctions that equations express. The equations document refers to the governing model when declaring mathematical names, domains, mappings, and local notation. It gives selected claims an exact form and builds answers from a small governing basis.
+[Claims](claims.md) governs the status, scope, authority, and evidence of every equation, and [models](models.md) governs how a model defines its questions, system concepts, and contractual distinctions. An equation set refers to that governing model when declaring mathematical names, domains, mappings, and local notation, whether model and equations live in one document or several. It gives selected claims an exact form and builds answers from a small governing basis.
 
 Equations have two roles in an equation set. A root equation is stated independently. A derived equation follows from root equations, earlier derived equations, and stated mathematics. A derivation is the reasoning that produces a derived equation or another answer. A model question can be answered by a stated equation or by a reader performing a derivation.
 
-The equations document applies the aims of the [Pentagram manifesto](../../manifesto.md) to precise expression. Small, familiar notation reduces reading and editing friction. Explicit variables and conditions make conclusions predictable. Reusable relationships reduce repeated explanation and give implementation and tests a shared contract without imposing unnecessary formal machinery.
+This document applies the aims of the [Pentagram manifesto](../../manifesto.md) to precise expression. Small, familiar notation reduces reading and editing friction. Explicit variables and conditions make conclusions predictable. Reusable relationships reduce repeated explanation and give implementation and tests a shared contract without imposing unnecessary formal machinery.
 
 ## Use equations where precision matters
 
@@ -26,7 +26,7 @@ Write mathematical function application as a name followed by a parenthesized, c
 
 Use lowercase Pentagram identifiers and join multiple words with hyphens. Preserve an exact repository-owned identifier when a mathematical name refers to that identifier. Do not introduce subscripts, primes, Greek letters, or single-letter abbreviations when a descriptive Pentagram identifier remains practical.
 
-Keep the Markdown source readable without rendering. Use fenced `text` blocks, break an equation after a complete mathematical expression, and indent continuations by two spaces. Do not align distant operators with manual spacing or duplicate one equation in plain-text and rendered forms.
+Keep the Markdown source readable without rendering. Use fenced `text` blocks. When an equation wraps at its top-level relation or across derivation steps, start each relation line at column 0; indent wrapped expression continuations by two spaces. When descriptive identifiers or multiple arguments make a function call too long for one line, break after `(`, indent each argument two spaces beyond the enclosing line, and align `)` with that enclosing line. Do not align distant operators with manual spacing or duplicate one equation in plain-text and rendered forms.
 
 Introduce additional notation only when repeated use repays its learning, typing, searching, and editing cost. Define the notation immediately before its first use and keep its meaning stable within the documentation surface.
 
@@ -185,7 +185,7 @@ Do not describe a performance-oriented implementation as a transformation unless
 
 Tests can instantiate root and derived equations with selected or generated inputs. Deliberately wrong implementations test discrimination; structurally independent and performance-oriented implementations test freedom and conformance. A proof can establish an equation over its declared domain, and an executable reference can provide comparison evidence. None of these decides whether the equations state the right contract.
 
-[Quality](../quality/README.md) governs how review, tests, proofs, and other evidence evaluate documentation and implementation. Keep mathematical names, variables, conditions, and equations recognizable across those surfaces so agreement remains inspectable without requiring identical syntax.
+[Documentation quality](../quality/README.md) governs how review, reader trials, and lint evaluate documentation, while [code quality](../../code/quality/README.md) governs how tests, formal verification, and code review evaluate implementation. Keep mathematical names, variables, conditions, and equations recognizable across those surfaces so agreement remains inspectable without requiring identical syntax.
 
 ## Keep equations current
 

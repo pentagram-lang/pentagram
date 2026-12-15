@@ -92,17 +92,15 @@ A sentence should reveal what kind of [claim](../meaning/claims.md) it makes. Fa
 
 Do not present a proposal or aspiration as current fact. Formal tone, bold type, and capital letters do not create authority. If a document adopts specialized normative keywords, it must define or link to their exact force and use them consistently.
 
-Resource claims must be inspectable. Name the operation, input scale, resource, relevant bound or unit, and applicable conditions. Distinguish a contract from a target, design expectation, measurement, estimate, and unknown. A measurement names the workload and the runtime, hardware, cache state, and other conditions needed to interpret the result. Do not substitute “fast,” “small,” or “efficient” for a specific claim.
+Express resource claims with the concrete quantities, conditions, and status defined by [claims: write one assessable proposition](../meaning/claims.md#write-one-assessable-proposition), and state measurement context per [claims: relate evidence without confusing it for authority](../meaning/claims.md#relate-evidence-without-confusing-it-for-authority). Do not substitute "fast", "small", or "efficient" for a specific claim.
 
 Phrase semantic and resource claims so their actors, inputs, conditions, outputs, effects, failures, and bounds map cleanly to implementation and tests. Explicit claim expression makes translation and validation inspectable; style does not establish the governing semantics or provide the evidence used for validation.
 
 ## Make system status legible
 
-A benefit names the property to preserve, the conditions that produce it, and the consequence that matters. A deficiency names the current gap, its scope, and its consequence; name the needed repair when known. An unknown states what is not established instead of turning uncertainty into praise, criticism, or a guessed fact.
+Express benefits, deficiencies, conflicts, and unknowns with the details required by [claims: state system condition directly](../meaning/claims.md#state-system-condition-directly).
 
-Distinguish missing facts, assumptions, estimates, unresolved decisions, conflicting evidence, and intentionally unspecified behaviour. Never blend disagreement into plausible prose.
-
-When uncertainty matters, name what could resolve the uncertainty and how an incorrect understanding would affect the system or decision. Do not hedge facts that are established for their stated scope. Honesty means expressing both confidence and doubt at their proper strength.
+Write benefits without praise, deficiencies without blame, and uncertainty without guessing or smoothing disagreement into plausible prose. Do not hedge facts that are established for their stated scope; express both confidence and doubt at their proper strength.
 
 ## Prefer prose to lists
 
