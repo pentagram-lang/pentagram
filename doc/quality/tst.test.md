@@ -31,10 +31,10 @@ A trial subagent returned the expected answer, but it inherited the authoring co
 - The rerun gives the subagent the task but hides the companion and assertions.
 - The rerun tells the subagent not to read `*.test.md`.
 - The rerun allows normal repository access outside any narrow, consequential exclusion stated in the task.
-- The coordinator preserves returned answers and citations, produced artifacts, and observable effects.
-- The coordinator records the test name, task, subagent, harness, exposed model and reasoning configuration, trial conditions, and material limitations.
-- The coordinator does not request or infer private reasoning.
-- The coordinator confirms that every task condition was followed before judging assertions.
+- The evaluator preserves returned answers and citations, produced artifacts, and reader actions or outputs.
+- The evaluator records the companion path, test name, task, `Assert` snapshot, subagent, harness, exposed model and reasoning configuration, applied trial conditions, and material limitations.
+- The evaluator does not request or infer private reasoning.
+- The evaluator confirms that every task condition was followed before judging assertions.
 - A violation or unverified required condition makes the trial unusable and requires a rerun.
 - Each assertion is marked `satisfied`, `failed`, or `inconclusive` from observed evidence.
 - The overall result follows from the assertion statuses and remains limited to all recorded conditions.
@@ -76,7 +76,7 @@ Decide which tests need current runs and how strong those trials should be. Expl
 - Recovery tests that can expose material defects in the repaired guidance receive current runs.
 - The unchanged navigation test is not run merely because it exists when its evidence remains adequate.
 - The plan can contain zero, one, or several tests rather than imposing a universal quota.
-- Reader situations, conditions, breadth, and trial count are scaled only for the selected tests.
+- Condition breadth, trial count, and evidentiary strength are scaled only for the selected tests while applying every condition in each task.
 - The plan stops adding trials when the available evidence is sufficient for the quality decision.
 - The answer cites the test contract and explains how it governs the run plan.
 

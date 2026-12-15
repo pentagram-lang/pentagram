@@ -1,8 +1,8 @@
 # Test
 
-[Quality](README.md) uses test to put documentation into use, regardless of the file type that contains it. An independent subagent receives a realistic reader task. The trial succeeds or fails through returned answers and citations, produced artifacts, and observable effects—not through the subagent's opinion of its own understanding.
+[Quality](README.md) uses test to put documentation into use, regardless of the file type that contains it. An independent subagent receives a realistic reader task. The trial succeeds or fails through returned answers, citations, produced artifacts, and reader actions or outputs—not through the subagent's opinion of its own understanding.
 
-Subagent trials directly observe reader understanding and action that [lint](lint.md) and [review](review/README.md) can only infer. Documentation-test assertions do not cover results that actual system execution permits or produces. Each trial also consumes substantial time and compute and supports only a bounded claim under its recorded conditions. Documentation tests are valuable evidence, but they are not cheap coding unit tests to accumulate or run by default.
+Subagent trials directly observe agent-reader understanding and action that [lint](lint.md) and [review](review/README.md) can only infer. Documentation tests do not conduct human studies, though existing human-reading evidence can still contribute to the [documentation criteria](criteria.md) judgement. Documentation-test assertions also do not cover system results permitted or produced by actual execution; keep reader actions distinct from system results as defined in [environment test: write the encounter and assertions](../../env/quality/tst.md#write-the-encounter-and-assertions) and [code test](../../code/quality/tst.md). Each trial consumes substantial time and compute and supports only a bounded claim under its recorded conditions. Documentation tests are valuable evidence, but they are not cheap coding unit tests to accumulate or run by default.
 
 ## Design test coverage
 
@@ -12,6 +12,8 @@ Consider what readers must find, understand, decide, or do. For each outcome, co
 
 The right coverage can be several tests, one test, or none. Choose the smallest set that provides enough evidence across the subject. Add a test only when its evidence justifies its cost. Choosing no tests is valid when behavioural trials would not add material evidence; the mere absence of tests does not establish that conclusion.
 
+Distinguish one-time provisional trials from committed companions. When a change needs only one-off behavioural verification—not recurring regression coverage across future edits—run an uncommitted provisional trial and keep it out of committed `.test.md` companions under [subtractive design](../../rm/README.md). Treat committed companions as permanent-for-now rather than permanent: when coverage is reassessed, remove tests that no longer justify their recurring maintenance and execution cost.
+
 Reassess coverage when the subject, its intended use, or the evidence changes. Compare the needed coverage with the current companions, then create, change, move, or remove tests to make them agree.
 
 ## Plan test runs
@@ -20,7 +22,7 @@ Coverage design determines which tests exist. A run plan determines which tests 
 
 Plan across the complete test set. Run a trial only when the evidence it can add to the quality decision justifies its time and compute. Judge that value from the consequences and uncertainty of each reader outcome, the evidence already available, and whether the evidence still applies. The plan can run several tests, one test, or no tests.
 
-For each selected test, choose the reader situation, conditions, breadth, number of trials, and evidence needed. Consequence and uncertainty do not create a score or universal quota. A narrow trial can settle a narrow uncertainty; stronger trials are useful only when they can expose a material defect. Do not run another trial after the available evidence is sufficient for the quality decision.
+For each selected test, choose the condition breadth, number of trials, and evidentiary strength needed while applying every condition in the task. Consequence and uncertainty do not create a score or universal quota. A narrow trial can settle a narrow uncertainty; stronger trials are useful only when they can expose a material defect. Do not run another trial after the available evidence is sufficient for the quality decision.
 
 New evidence can change both coverage and the run plan. A documentation failure can reveal missing or weak coverage, invalidate earlier confidence, or show that existing tests need current runs. Reassess coverage first, then plan the runs.
 
@@ -62,31 +64,32 @@ Give the reader another realistic question or action.
 - State any prohibited outcome.
 ```
 
-The form has three structural rules:
+The form has four mechanically enforced structural rules:
 
-- The H1 is exactly `Tests`.
-- Every H2 is a unique test name with a non-empty `Task` followed by a non-empty `Assert` list.
-- No other headings are permitted.
+- The file opens with `# Tests`, followed immediately by the first H2 test heading with no introductory prose.
+- The file contains at least one non-empty H2 test section, each with a unique heading and identifier, and no other headings are permitted.
+- Each H2 section starts with a standalone bold `**Task**` paragraph, followed by non-empty `Task` content and a standalone bold `**Assert**` paragraph.
+- Immediately after `**Assert**`, each H2 section ends with exactly one unordered bullet list whose items are all non-empty, with no trailing content.
 
 These structural rules apply to documentation tests, [environment tests](../../env/quality/tst.md), and [code test: manual testing](../../code/quality/tst.md#manual-testing). Environment tests and manual code tests define their own causal boundaries, assertion scopes, and execution rules.
 
 The standard rules in [test: run an independent trial](#run-an-independent-trial) apply to every documentation test. Do not repeat them in a task.
 
-Each documentation-test task owns its reader situation and test-specific conditions. State only conditions that can affect the result, such as fixtures, available tools, narrow reading exclusions, or prior knowledge.
+Each documentation-test task owns its reader situation and test-specific conditions. State only conditions that can affect the result, such as fixtures, available tools, narrow reading exclusions, or prior knowledge. When common reader misconceptions or plausible near-miss failures matter, include adversarial fixtures that test those boundaries rather than easy happy-path cases alone.
 
-Give the reader enough information to begin without supplying the path, model, or conclusion being tested. State assertions as visible outcomes. Do not ask for private reasoning or self-assessment. Include prohibited outcomes when their absence matters.
+Give the reader enough information to begin without supplying the model or conclusion being tested. Keep `Task` and `Assert` symmetric: elicit every required citation, branch, or comparison in `Task` without leaking the expected answer, and never assert an outcome that `Task` did not ask for. State assertions as visible outcomes, include prohibited outcomes when their absence matters, and do not ask for private reasoning or self-assessment.
 
-When the trial must establish that the subject documentation enabled the result, require the returned answer to identify or cite the subject and explain the relevant basis. Answer content alone establishes performance under the trial conditions, not the documentation's contribution.
+Keep discoverability separate from comprehension. Leaving the path unstated tests whether readers can find the subject; naming a path in `Task` (`Use <path>`) tests only whether readers can understand and apply that document. When the trial must establish that the subject documentation enabled the result, require the returned answer to cite the subject (and the specific section or basis when `Task` already supplied the path) and explain its reasoning; never weaken attribution with alternatives such as "or visibly applies". Answer content alone establishes performance under the trial conditions, not the documentation's contribution.
 
 ## Run an independent trial
 
-Run a documentation test from the repository root against the repository as it exists. Start a fresh subagent with no inherited conversation context. Give the subagent the task, but not the test companion or assertions. Tell the subagent not to read `*.test.md` or active project state and not to run `0 proj`.
+Run a documentation test from the repository root against the repository as it exists. Start a fresh subagent with no inherited conversation context. Give the subagent the task, but not the test companion or assertions. Tell the subagent not to read `*.test.md` or active project state (including `.tmp/`) and not to run `0 proj`. Trials are read-only by default: tell the subagent not to modify repository or workspace files unless `Task` specifies a fixture mutation.
 
 Let the subagent use the rest of the repository normally. When access to another area could materially reveal the expected result or change the intended reader situation, state the exclusion in the task. Keep exclusions narrow and state the contamination they prevent.
 
 Apply every condition in the task. Establish required fixtures and tools before the trial. Do not expose the companion while communicating the task.
 
-Preserve the returned answer and citations, produced artifacts, and observable effects. Record the test name, task, subagent, harness, exposed model and reasoning configuration, and material limitations. State when the harness does not expose a relevant condition. Do not request or infer private reasoning.
+Preserve the returned answer and citations, produced artifacts, and reader actions or outputs. Record the companion path, test name, `Task` and `Assert` snapshot, applied trial conditions, subagent, harness, exposed model and reasoning configuration, and material limitations. State when the harness does not expose a relevant condition. Do not request or infer private reasoning.
 
 A test contract does not authorize destructive, privileged, credentialed, or external action. Use a safe fixture or obtain the required authority.
 
@@ -94,10 +97,10 @@ A test contract does not authorize destructive, privileged, credentialed, or ext
 
 Before judging documentation-test assertions, confirm that the trial used a fresh context, kept the companion and assertions hidden, and followed every task condition. A trial that violates a required condition, or whose compliance cannot be established, is unusable and must be rerun.
 
-Compare all preserved evidence with each assertion. Mark every assertion `satisfied`, `failed`, or `inconclusive`, and cite the observation. The trial passes when every assertion is satisfied, fails when any assertion fails, and is otherwise inconclusive.
+Compare all preserved evidence with each assertion. Mark every assertion `satisfied`, `failed`, or `inconclusive`, and cite the observation. The trial passes when every assertion is satisfied, fails when any assertion fails, and is otherwise inconclusive. When an unhealthy trial substrate, harness, or tool failure prevents a valid trial, mark the run `inconclusive` and rerun it—never record it as a documentation failure and never silently skip the test.
 
-The supported claim cannot exceed the assertions. A correct answer found through an unrelated source does not establish that the documentation supplied it. One successful trial establishes one result under its recorded conditions, not every reader or situation.
+The supported claim cannot exceed the assertions. A correct answer found through an unrelated source does not establish that the documentation supplied it. One successful trial establishes one agent-reader result under its recorded conditions—not human comprehension or every reader and situation—though existing human-reading evidence can still contribute to the [documentation criteria](criteria.md) judgement.
 
 A failure can belong to the documentation, test contract, trial conditions, tool, or governed system. Repair the source of the failure. Do not add hints merely to force a passing result.
 
-Test observes reader understanding and action attributable to documentation; it never asserts a result of actual system execution. The [lint](lint.md) document checks mechanical source properties, and [review](review/README.md) judges meaning, expression, and design. Use [environment tests](../../env/quality/tst.md) when an agent encounter with the complete environment must establish understanding or action and may also establish a system result.
+Test observes agent-reader understanding and action attributable to documentation; it never asserts a result of actual system execution. The [lint](lint.md) document checks mechanical source properties, and [review](review/README.md) inspects meaning, structure, style, and subtractive design. Use [environment tests](../../env/quality/tst.md) when an agent encounter with the complete environment must establish understanding or action and may also establish a system result.

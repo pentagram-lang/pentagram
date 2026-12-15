@@ -1,6 +1,6 @@
 # Criteria
 
-Within [quality](README.md), documentation quality judges whether a complete documentation surface is clearly correct. The surface must accurately describe its subject within its stated scope and status, and its intended readers must be able to find, understand, and use the information. These are separate conditions: clear prose can state something false, and an accurate statement can still be difficult to use. A surface is not clearly correct when either condition fails.
+Within [quality](README.md), documentation quality judges whether a complete documentation surface is clearly correct across two separate conditions: correctness and clarity. For correctness, the surface must accurately describe its subject within its stated scope and status and follow the governing standards. For clarity, intended readers must be able to find, understand, and use the information. Clear prose can state something false, and an accurate statement can still be difficult to use. A surface is not clearly correct when either condition fails.
 
 ## Use the pillar standards
 
@@ -20,6 +20,10 @@ Do not require detail merely because it could be useful. An omission is a proble
 
 ## Weigh adequate evidence
 
-Evidence must address the condition being judged. A lint result supports only the mechanical rules the linter checks. A test result supports only its assertions under its recorded conditions. A review supports only its recorded subject and quality coverage.
+Evidence adequacy is proportional to risk (the consequence of reader failure), uncertainty about correctness or clarity, and reading-path reach across the surface. Higher consequence, higher uncertainty, or broader reach across dependent reading paths requires stronger evidence. Positive evidence does not itself assess risk: state the material consequence and uncertainty even when existing evidence supports the surface.
 
-The quality judgement is a pass only when adequate evidence supports both conditions across the complete surface. It is a fail when evidence establishes a violation or establishes a clarity problem that prevents the stated use. It is inconclusive when material evidence is missing, contradictory, or too weak to decide.
+Documentation tests and independent reviews are not default evidence. Exhaust cheaper mechanical checks and direct inspection first; include a test or review only when the material evidence it can add, relative to existing evidence, justifies its authoring, maintenance, time, and compute cost. Choose the smallest evidence set that makes the complete evidence adequate, and stop when further work cannot materially change the judgement.
+
+Evidence must address the condition being judged. A lint result supports only the mechanical rules the linter checks. A subagent test observes an agent-reader encounter rather than a human study and supports only its assertions under its recorded conditions; existing evidence of human reading can still contribute within its observed scope. A review supports only its recorded subject and quality coverage.
+
+The quality judgement is a pass only when adequate evidence supports both correctness and clarity across the complete surface. It is a fail when evidence establishes a contract violation or a clarity problem that prevents the stated use; a valid in-scope violation—including one observed in a stochastic subagent trial—is a failure, not contradictory evidence cancelled by a passing run. It is otherwise inconclusive when material evidence is missing, contradictory, or too weak to decide.
