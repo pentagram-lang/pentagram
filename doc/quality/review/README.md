@@ -4,7 +4,7 @@ Within [documentation quality](../README.md), documentation review applies [inde
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through deciding when documentation review adds evidence, preparing the documentation handoff, evaluating findings against documentation standards, and arranging re-reviews.
+[Review workflow](workflow.md) governs the author's documentation-review responsibilities, from gating when review adds evidence and preparing the handoff to evaluating findings and arranging re-reviews.
 
 ## Protocol
 

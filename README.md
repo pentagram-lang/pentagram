@@ -38,7 +38,7 @@ Documentation is the primary semantic authority and working index for Pentagram'
 
 ## Coding standards
 
-Code is Pentagram's executable interface to the machine, where defects run faithfully and unclear constructions compounds over time for future contributors. The [coding standards](code/README.md) define how code expresses its governing documentation with speed, structural clarity, and practical assurance against defects.
+Code is Pentagram's executable interface to the machine, where defects run faithfully and unclear construction compounds over time for future contributors. The [coding standards](code/README.md) define how code expresses its governing documentation with speed, structural clarity, and practical assurance against defects.
 
 ## Environment engineering
 
@@ -46,7 +46,7 @@ Accurate documentation and working code can still mislead participants when they
 
 ## Independent review
 
-[Independent review](review/README.md) defines the shared handoff, isolation, evaluation, re-review, and reporting mechanics used across documentation, code, and environment quality reviews.
+Authoring context can hide defects that a fresh reader spots immediately. [Independent review](review/README.md) defines the shared protocol for unsteered inspections and the workflow for evaluating their reports across documentation, code, and environment quality.
 
 ## Project workflow
 

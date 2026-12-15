@@ -11,7 +11,7 @@ Follow [shared review workflow: decide whether review adds evidence](../../../re
 Follow [shared review workflow: prepare the handoff](../../../review/workflow.md#prepare-the-handoff) using this single-prompt template:
 
 ```text
-Read `review/protocol.md` and `code/quality/review/protocol.md` and follow them. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj`. Read the code surfaces below as written against their local governing documentation. Report every problem present that makes the code unclear or incorrect for its intended use. Do not propose any repairs.
+Read `review/protocol.md` and `code/quality/review/protocol.md` and follow them. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj`. Read the code surfaces below as written against their local governing documentation. Report every problem present that makes the code unclear or incorrect for its intended use. Do not propose any repairs.
 
 Code surfaces to review:
 <each file, module, or package path>
@@ -30,14 +30,14 @@ Name every file, module, or package under review, and name the local governing d
 
 ## Evaluate the report
 
-Follow [shared review workflow: evaluate the report](../../../review/workflow.md#evaluate-the-report) using [code criteria](../criteria.md), [contributing: code and governing documentation](../../../CONTRIBUTING.md#code-and-governing-documentation), [performance](../../performance/README.md), [style](../../style/README.md), [type](../type.md), [error handling](../err.md), [test](../tst.md), [lint](../lint.md), local contracts, and [subtractive design](../../../rm/README.md). Record any needed preceding architectural or governing-documentation work through the [project workflow](../../../proj/README.md) instead of writing speculative implementations.
+Follow [shared review workflow: evaluate the report](../../../review/workflow.md#evaluate-the-report) using [code criteria](../criteria.md), [contributing: code and governing documentation](../../../CONTRIBUTING.md#code-and-governing-documentation), local contracts, [subtractive design](../../../rm/README.md), and applicable code standards—covering [performance](../../performance/README.md), [style](../../style/README.md), [type](../type.md), [error handling](../err.md), [test](../tst.md), and [lint](../lint.md). Record any needed preceding architectural or governing-documentation work through the [project workflow](../../../proj/README.md) instead of writing speculative implementations.
 
 ## Review a repair
 
 Follow [shared review workflow: review a repair](../../../review/workflow.md#review-a-repair) using this continuation prompt when reusing the reviewer subagent:
 
 ```text
-Re-review the current named code surfaces using `review/protocol.md` and `code/quality/review/protocol.md`. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj`.
+Re-review the current named code surfaces using `review/protocol.md` and `code/quality/review/protocol.md`. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj`.
 
 Code surfaces to review:
 <the full set of code surfaces from the original handoff>

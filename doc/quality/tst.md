@@ -1,6 +1,6 @@
 # Test
 
-[Quality](README.md) uses test to put documentation into use, regardless of the file type that contains it. An independent subagent receives a realistic reader task. The trial succeeds or fails through returned answers, citations, produced artifacts, and reader actions or outputs—not through the subagent's opinion of its own understanding.
+[Quality](README.md) uses test to put documentation into use, regardless of the file type that contains it. An independent subagent receives a realistic reader task. The trial succeeds or fails through returned answers and citations, produced artifacts, and reader actions or outputs—not through the subagent's opinion of its own understanding.
 
 Subagent trials directly observe agent-reader understanding and action that [lint](lint.md) and [review](review/README.md) can only infer. Documentation tests do not conduct human studies, though existing human-reading evidence can still contribute to the [documentation criteria](criteria.md) judgement. Documentation-test assertions also do not cover system results permitted or produced by actual execution; keep reader actions distinct from system results as defined in [environment test: write the encounter and assertions](../../env/quality/tst.md#write-the-encounter-and-assertions) and [code test](../../code/quality/tst.md). Each trial consumes substantial time and compute and supports only a bounded claim under its recorded conditions. Documentation tests are valuable evidence, but they are not cheap coding unit tests to accumulate or run by default.
 
@@ -89,7 +89,7 @@ Let the subagent use the rest of the repository normally. When access to another
 
 Apply every condition in the task. Establish required fixtures and tools before the trial. Do not expose the companion while communicating the task.
 
-Preserve the returned answer and citations, produced artifacts, and reader actions or outputs. Record the companion path, test name, `Task` and `Assert` snapshot, applied trial conditions, subagent, harness, exposed model and reasoning configuration, and material limitations. State when the harness does not expose a relevant condition. Do not request or infer private reasoning.
+Preserve the returned answer and citations, produced artifacts, and reader actions or outputs. Record the test contract and setup (companion path, test name, `Task` and `Assert` snapshot, and applied trial conditions) alongside the execution record (subagent, harness, exposed model and reasoning configuration, and material limitations). State when the harness does not expose a relevant condition. Do not request or infer private reasoning.
 
 A test contract does not authorize destructive, privileged, credentialed, or external action. Use a safe fixture or obtain the required authority.
 

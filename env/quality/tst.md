@@ -10,7 +10,7 @@ Environment testing does not conduct human studies. Existing evidence of human e
 
 Store an environment test beside any subject file as [documentation test: store tests beside their subject](../../doc/quality/tst.md#store-tests-beside-their-subject) requires. Documentation tests, environment tests, and manual code tests ([code test: manual testing](../../code/quality/tst.md#manual-testing)) can coexist as sibling H2 tests in the same companion, including a companion for a code file. The file type does not determine the test kind.
 
-Follow the exact [documentation test: write the test contract](../../doc/quality/tst.md#write-the-test-contract). Each test has one evidence boundary. Its task and assertions determine whether it is a documentation test (attributable to documentation), an environment test (attributable to the complete environmental encounter), or a manual code test (observing execution when automated tests are unsuitable). A companion can contain all three kinds as sibling H2 tests, but one test does not combine their boundaries. Do not add a type field or another heading level.
+Follow the exact [documentation test: write the test contract](../../doc/quality/tst.md#write-the-test-contract) schema. Each test has one evidence boundary. Its task and assertions determine whether it is a documentation test (attributable to documentation), an environment test (attributable to the complete environmental encounter), or a manual code test (observing execution when automated tests are unsuitable). A companion can contain all three kinds as sibling H2 tests, but one test does not combine their boundaries. Do not add a type field or another heading level.
 
 ## Design environment-test coverage
 

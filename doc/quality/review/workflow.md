@@ -11,7 +11,7 @@ Follow [shared review workflow: decide whether review adds evidence](../../../re
 Follow [shared review workflow: prepare the handoff](../../../review/workflow.md#prepare-the-handoff) using this single-prompt template:
 
 ```text
-Read `review/protocol.md` and `doc/quality/review/protocol.md` and follow them. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj`. Read the documents below as written. Report every problem present in those documents that makes them unclear or incorrect. Do not propose any repairs.
+Read `review/protocol.md` and `doc/quality/review/protocol.md` and follow them. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj`. Read the documents below as written. Report every problem present in those documents that makes them unclear or incorrect. Do not propose any repairs.
 
 Documents to review:
 <each document path>
@@ -34,7 +34,7 @@ Follow [shared review workflow: evaluate the report](../../../review/workflow.md
 Follow [shared review workflow: review a repair](../../../review/workflow.md#review-a-repair) using this continuation prompt when reusing the reviewer subagent:
 
 ```text
-Re-review the current named documents using `review/protocol.md` and `doc/quality/review/protocol.md`. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj`.
+Re-review the current named documents using `review/protocol.md` and `doc/quality/review/protocol.md`. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj`.
 
 Documents to review:
 <the full set of documents from the original handoff>

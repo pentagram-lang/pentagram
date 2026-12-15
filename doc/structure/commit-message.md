@@ -63,7 +63,7 @@ The body must agree with the complete commit. Distinguish current behaviour from
 
 A commit message must remain accurate and useful in any repository checkout. Use repository-relative paths and stable system names. Describe behaviour and decisions without depending on one machine, home directory, editor, chat, or temporary project artifact.
 
-Do not identify the current operator, refer to personal files, or record provisional state from `.tmp/`. Do not use phrases such as “in this session,” “the current conversation,” or “the agent found” when the durable fact can be stated directly.
+Do not identify the current operator, refer to personal files, or record provisional state from `.tmp/`. Do not use phrases such as "in this session", "the current conversation", or "the agent found" when the durable fact can be stated directly.
 
 Name external systems when they materially affect the contribution, but keep the local consequence understandable without access to transient external state. Record unresolved uncertainty only when the uncertainty remains part of the committed result.
 

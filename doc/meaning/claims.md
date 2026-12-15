@@ -10,7 +10,7 @@ Clear claims embody Pentagram's aims. They are easy to understand and change, th
 
 State the subject, what is asserted about that subject, and any condition that changes the assertion. Split a sentence when its parts have different scope, status, authority, or evidence. A reviewer should be able to ask what would confirm or contradict the claim.
 
-Give a consequential claim the details needed to assess it. A behaviour claim identifies the observer, conditions, and result. A requirement identifies the responsible actor and obligation. An invariant identifies the domain in which it holds. A resource claim identifies the operation, input scale, resource, relevant bound or unit, and applicable conditions, and distinguishes a contract from a target, design expectation, measurement, estimate, and unknown. A contract is a bounded set of such claims.
+Give a consequential claim the details needed to assess it. A behaviour claim identifies the observer, conditions, and result. A requirement identifies the responsible actor and obligation. An invariant identifies the domain in which it holds. A resource claim identifies the bounded resource and its unit for a named operation, input scale, and applicable conditions, and distinguishes a binding contract from provisional or empirical statuses (such as a target, design expectation, measurement, estimate, or unknown). A contract is a bounded set of such claims.
 
 Use labels, identifiers, or metadata only when consequence, reuse, or traceability repays their maintenance cost.
 
@@ -44,10 +44,10 @@ Evidence supports or challenges a factual claim, shows whether implementation co
 
 A derivation shows that a conclusion follows from stated premises. It does not establish that the premises are true, authoritative, or appropriate for the system. Keep logical dependence and supporting evidence distinct so a valid derivation cannot conceal a defective premise.
 
-Use the most direct evidence available and state the conditions needed to interpret it; for a resource measurement, name the workload, runtime, hardware, cache state, and other conditions that affect the result. Distinguish established results from inference, and expose contradictory or inconclusive evidence instead of smoothing disagreement into confident prose.
+Use the most direct evidence available and state the conditions needed to interpret it; for a resource measurement, name every condition that affects the result, such as the workload, runtime, hardware, and cache state. Distinguish established results from inference, and expose contradictory or inconclusive evidence instead of smoothing disagreement into confident prose.
 
 ## State system condition directly
 
 A benefit names a property to preserve, the conditions that produce it, and the consequence that matters. A deficiency names a current gap, its scope and consequence, and the needed repair when known. A conflict names competing claims or contradictory evidence that cannot all be accepted. An unknown states the open question or unresolved decision, how misunderstanding or a wrong answer would affect the system or decision, and what could resolve it.
 
-Do not turn benefits into praise, deficiencies into blame, unknowns into guesses, or disagreement into plausible prose. Distinguish an unknown from an assumption, estimate, conflict, intentionally unspecified behaviour, and a stated claim that lacks supporting evidence.
+Do not turn benefits into praise, deficiencies into blame, unknowns into guesses, or disagreement into plausible prose. Distinguish an unknown from adjacent categories—such as an assumption, estimate, conflict, intentionally unspecified behaviour, or an unsupported claim.

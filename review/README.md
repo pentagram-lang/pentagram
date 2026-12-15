@@ -1,13 +1,13 @@
 # Independent review
 
-Independent review gives a named subject a fresh, unsteered inspection against applicable quality standards. Separating the author's orchestration from the reviewer's inspection across handoffs, evaluation, and repair ensures that findings rest on what the named surfaces actually state or execute rather than inherited authoring context or repair arguments.
+Authors know what they meant to build, and that memory quietly fills in gaps a fresh reader will hit. Independent review puts a named subject in front of an isolated, unsteered reviewer who judges only what the surfaces actually state or execute.
 
-This surface defines the shared review mechanics used across documentation, code, and environment quality reviews. Each quality pillar builds on these shared rules with its own criteria, handoff fields, inspection focus, and report form.
+Separating the author's context from the reviewer's inspection protects the evidence on both sides: the reviewer reports problems grounded in the work itself, and the author weighs those findings without treating them as orders. These shared rules apply across documentation, code, and environment reviews, while each quality pillar supplies its own criteria and domain specifics.
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through deciding when review adds evidence, preparing an isolated handoff, evaluating findings without accretion, arranging re-reviews, and gating cross-domain reviews.
+The [review workflow](workflow.md) guides the author through deciding when review earns its cost, preparing an isolated handoff, and acting on the resulting report without accreting workarounds.
 
 ## Protocol
 
-[Review protocol](protocol.md) governs the reviewer's read-only inspection, boundary discipline, judgement limits, evidence separation, report skeleton, and re-review checks.
+The [review protocol](protocol.md) binds the reviewer to a read-only inspection inside the named boundary so every reported finding stays grounded in observed evidence rather than speculation, repair advice, or a quality verdict.

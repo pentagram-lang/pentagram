@@ -2,7 +2,7 @@
 
 Thanks for reading about how to contribute to Pentagram!
 
-Start from the [root README](README.md) for orientation across the repository. This guide explains [how to use the manifesto](#using-the-manifesto) when designing and building a contribution and [what a contribution needs to be accepted](#acceptance-criteria).
+Start from the [root README](README.md) for orientation across the repository. This guide explains how to use [the manifesto](#using-the-manifesto) and [subtractive design](#subtractive-design) when designing and building a contribution, and [what a contribution needs to be accepted](#acceptance-criteria).
 
 ## Using the manifesto
 
@@ -19,7 +19,9 @@ The goal is for every change to embody and support each aim, to the extent appli
 - **Embody.** Put the aim into practice in the system you are changing.
 - **Support.** Help realize the aim across Pentagram.
 
-Apply [subtractive design](rm/README.md) as the primary design discipline across code, documentation, configuration, manifests, and workspace hygiene: keep only what the current system requires, remove what is unused or outdated, and repair defects through bounded simplification rather than accreting workarounds.
+## Subtractive design
+
+Apply [subtractive design](rm/README.md) as the primary design discipline across code and documentation (as well as any other surfaces, e.g. configuration). Keep only what the current system requires, remove what is not required, and repair defects by simplifying or removing what supports them rather than accreting workarounds.
 
 ## Acceptance criteria
 
@@ -85,4 +87,4 @@ Pentagram has specific quality guides that apply depending on what a contributio
 - [Code quality](code/quality/README.md) judges whether code is a clearly correct, performant, maintainable expression of clearly correct governing documentation across its complete execution surface, with practical assurance against defects.
 - [Environment quality](env/quality/README.md) judges whether documentation and code work together as a clearly correct environment for its intended use, shaping what participants understand, do, and observe, including results that actual execution permits or produces.
 
-Other local documentation, including [subtractive design](rm/README.md), also informs what is clearly correct.
+Other local documentation that intersects with the contribution also informs what is clearly correct.

@@ -1,6 +1,6 @@
 # Review protocol
 
-Within [independent review](README.md), a review gives a named subject a fresh, unsteered inspection. The reviewer reads the named surfaces as written against applicable standards and the handoff's stated conditions, and reports every supported problem present that makes the subject unclear or incorrect for its intended use. The reviewer does not supply missing meaning, invent unstated requirements, propose repairs, make project decisions, or issue an overall quality verdict.
+Within [independent review](README.md), a review gives a named subject a fresh, unsteered inspection. The reviewer reads the named surfaces as written against applicable standards and the handoff's stated conditions, and reports every supported problem present that makes the subject unclear or incorrect for its intended use. The reviewer does not supply missing meaning or invent unstated requirements, and never proposes repairs, makes project decisions, or issues an overall quality verdict.
 
 ## Read the handoff and subject
 

@@ -4,7 +4,7 @@ Within [environment quality](../README.md), environment review applies [independ
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through deciding when environment review adds evidence, preparing the environmental handoff, evaluating findings against criteria and intent, and arranging re-reviews.
+[Review workflow](workflow.md) governs the author's environment-review responsibilities, from gating when review adds evidence and preparing the handoff to evaluating findings and arranging re-reviews.
 
 ## Protocol
 

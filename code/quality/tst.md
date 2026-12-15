@@ -391,9 +391,9 @@ When automated tests are unsuitable—such as for physical hardware or host boun
 
 Manual code tests share the companion placement and contract format defined in [documentation test](../../doc/quality/tst.md):
 
-- **Companion placement:** Store the companion beside its code subject using `<stem>.test.md` (for example, `runner.test.md` beside `runner.rs`), as specified in [store tests beside their subject in documentation test](../../doc/quality/tst.md#store-tests-beside-their-subject). Manual code tests, documentation tests, and [environment tests](../../env/quality/tst.md) can coexist as sibling `##` sections in the same companion file.
+- **Companion placement:** Store the companion beside its code subject using `<stem>.test.md` (for example, `runner.test.md` beside `runner.rs`), as specified in [documentation test: store tests beside their subject](../../doc/quality/tst.md#store-tests-beside-their-subject). Manual code tests, documentation tests, and [environment tests](../../env/quality/tst.md) can coexist as sibling `##` sections in the same companion file.
 
-- **Contract form:** Follow the exact `# Tests` heading, `## <Test name>` sections, `**Task**` instructions, and `**Assert**` list defined in [write the test contract in documentation test](../../doc/quality/tst.md#write-the-test-contract). State the concrete execution setup, inputs, and steps in `Task`, and state falsifiable, observable system outcomes in `Assert`.
+- **Contract form:** Follow the exact `# Tests` heading, `## <Test name>` sections, `**Task**` instructions, and `**Assert**` list defined in [documentation test: write the test contract](../../doc/quality/tst.md#write-the-test-contract). State the concrete execution setup, inputs, and steps in `Task`, and state falsifiable, observable system outcomes in `Assert`.
 
 - **Coverage and run planning:** Manual and subagent-driven companion trials consume substantial time, compute, and attention. Add a manual test only when automated tests cannot practically establish the claim, and plan runs selectively when changes to the subject or its operational risk require fresh evidence.
 

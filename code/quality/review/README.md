@@ -4,7 +4,7 @@ Within [quality](../README.md), code review applies [independent review](../../.
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through deciding when code review adds evidence, preparing the code handoff, evaluating findings against code standards and governing documentation, and arranging re-reviews.
+[Review workflow](workflow.md) governs the author's code-review responsibilities, from gating when review adds evidence and preparing the handoff to evaluating findings and arranging re-reviews.
 
 ## Protocol
 

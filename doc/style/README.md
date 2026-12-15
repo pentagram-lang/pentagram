@@ -12,4 +12,4 @@ Style must embody and support the aims of ergonomics, determinism, and efficienc
 
 ## Terminology
 
-[Terminology](terminology.md) defines how Pentagram assigns each concept one clear, stable name within its scope so documentation, code, and interfaces agree without translation. It governs vocabulary placement, cross-surface mappings, shared repository conventions, and controlled terminology change.
+[Terminology](terminology.md) governs how Pentagram defines, maps, and changes concept names across documentation, code, and interfaces so every surface uses one clear, stable vocabulary without translation.

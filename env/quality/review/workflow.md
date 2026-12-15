@@ -11,7 +11,7 @@ Follow [shared review workflow: decide whether review adds evidence](../../../re
 Follow [shared review workflow: prepare the handoff](../../../review/workflow.md#prepare-the-handoff) using this single-prompt template:
 
 ```text
-Read `review/protocol.md` and `env/quality/review/protocol.md` and follow them. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj` unless the handoff explicitly names active project state as part of the environment or evidence. Inspect the environmental surface below as it currently exists. Report every problem present that makes the environment unclear or incorrect for its intended use. Do not propose any repairs.
+Read `review/protocol.md` and `env/quality/review/protocol.md` and follow them. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj` unless the handoff explicitly names active project state as part of the environment or evidence. Inspect the environmental surface below as it currently exists. Report every problem present that makes the environment unclear or incorrect for its intended use. Do not propose any repairs.
 
 Environmental surface:
 <the complete `total-environment`, with each document, code path, interface, state boundary, and dependency in scope>
@@ -39,7 +39,7 @@ Follow [shared review workflow: evaluate the report](../../../review/workflow.md
 Follow [shared review workflow: review a repair](../../../review/workflow.md#review-a-repair) using this continuation prompt when reusing the reviewer subagent:
 
 ```text
-Re-review the current named environmental surface using `review/protocol.md` and `env/quality/review/protocol.md`. Do not read active project state (including unstated `.tmp/` provisional artifacts) or run `0 proj` unless the handoff explicitly names active project state as part of the environment or evidence.
+Re-review the current named environmental surface using `review/protocol.md` and `env/quality/review/protocol.md`. Do not modify files, do not read active project state (including unstated `.tmp/` provisional artifacts), and do not run `0 proj` unless the handoff explicitly names active project state as part of the environment or evidence.
 
 Environmental surface:
 <the full set of surfaces from the original handoff>

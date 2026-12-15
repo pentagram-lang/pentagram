@@ -36,7 +36,7 @@ Use `review/workflow.md` to answer this task and cite the governing sections. Af
 
 **Assert**
 
-- The answer states that the author reuses the same subagent by default at the author's discretion, restating the full original named set, the updated surfaces, any optional change ID, and the `0 proj` and active-project-state exclusions, without changing the named set or passing the author's repair argument or project decision.
+- The answer states that the author reuses the same subagent by default at the author's discretion, restating the full original named set, the updated surfaces, any optional change ID, and the read-only, `0 proj`, active-project-state, and unstated `.tmp/` exclusions, without changing the named set or passing the author's repair argument or project decision.
 - The answer states that if the author does not reuse the subagent, the author starts a clean review with the original handoff rather than passing old review context to a new subagent.
 - The answer states that resolution is never inferred from a changed passage, old report, or author explanation, and must be confirmed from current surfaces in the re-review report.
 - The answer states that review processes across quality domains are independent, none substitutes for another, and an additional domain review is arranged only when it adds material evidence justifying its cost rather than unconditionally.

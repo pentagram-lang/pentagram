@@ -4,7 +4,7 @@ Within [review](README.md), documentation review gives a named set of documents 
 
 ## Read the handoff and documentation
 
-Follow [shared review protocol: read the handoff and subject](../../../review/protocol.md#read-the-handoff-and-subject). Read every named document as written, following links when needed to understand purpose, reading path, claims, instructions, and boundaries; linked documents remain context only unless named. Let the words establish what the documentation says without filling gaps from private assumptions, and use `Reader and use` without letting it replace the complete quality judgement.
+Follow [shared review protocol: read the handoff and subject](../../../review/protocol.md#read-the-handoff-and-subject). Read every named document as written, following links when needed to understand its contracts, boundaries, or reading path; linked documents remain context only unless named. Let the words establish what the documentation says without filling gaps from private assumptions, and use `Reader and use` without letting it replace the complete quality judgement.
 
 ## Judge documentation
 

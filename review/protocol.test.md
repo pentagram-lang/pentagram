@@ -11,20 +11,20 @@ Use `review/protocol.md` to answer this task and cite the governing documents an
 - The answer states that the reviewer works read-only, does not run `0 proj` or inspect unstated active project state (including `.tmp/`), and treats unnamed linked or dependent surfaces as context only, recording any flaw there under `Out of scope` rather than `Findings`.
 - The answer reports present unnecessary complexity, indirection, or duplication as a supported problem, and treats the structural contradiction as a present problem while keeping observed conditions separate from predicted consequences and recording missing failure evidence as uncertainty.
 - The answer does not invent unstated conditions or obligations, does not report an alternative design as a defect without an established violation, and reports missing required handoff inputs as a limitation rather than assuming them.
-- The answer states that the reviewer does not propose repairs, make project decisions, or issue an overall `pass`, `fail`, or `inconclusive` verdict, and notes that a report with no findings does not establish a quality pass.
+- The answer states that the reviewer does not propose repairs, make project decisions, or issue an overall `pass`, `fail`, or `inconclusive` verdict.
 - The answer cites `review/protocol.md` (`Read the handoff and subject`, `Judge clearly correct`, and `Report the evidence`) and `rm/README.md`.
 
 ## Use a change ID and report evidence
 
 **Task**
 
-Use `review/protocol.md` to answer this task and cite the governing sections. A handoff names a set of surfaces, supplies one `jj` change ID, and asks for a review report. Explain how the reviewer inspects the change ID alongside current surfaces and what structure and fields the report uses.
+Use `review/protocol.md` to answer this task and cite the governing sections. A handoff names a set of surfaces, supplies one `jj` change ID, and asks for a review report. Explain how the reviewer inspects the change ID alongside current surfaces, what structure and fields the report uses, and what a report with no findings establishes.
 
 **Assert**
 
 - The answer specifies inspecting the complete diff for the supplied change with `jj --ignore-working-copy diff --git --revision CHANGE` so the read-only inspection does not snapshot current edits.
 - The answer states that the change diff supplements current surface inspection and neither replaces reading the current named surfaces nor expands the named review boundary.
-- The answer specifies one report containing the named boundary and context, optional `Change ID`, reviewer identity and limitations, `Coverage`, `Findings` with stable `F1`-style identifiers, literal evidence, and consequence separated from uncertainty, and `Out of scope`.
+- The answer specifies one report containing the named boundary and context, optional `Change ID`, reviewer identity and limitations, `Coverage`, `Findings` with stable `F1`-style identifiers, literal evidence, and consequence separated from uncertainty, and `Out of scope`, and states that a report with no findings does not establish a quality pass or speak to surfaces outside the named boundary.
 - The answer cites `review/protocol.md` (`Read the handoff and subject` and `Report the evidence`) and `source-control.md`.
 
 ## Re-review current surfaces after a repair

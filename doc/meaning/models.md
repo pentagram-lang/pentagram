@@ -82,11 +82,11 @@ A trade-off connects a choice to the benefits it preserves, the costs it accepts
 
 Evaluate choices against ergonomics, determinism, and efficiency together. Do not assume the aims conflict before trying to improve the design, and do not optimize one local surface by silently moving friction, uncertainty, or resource cost elsewhere.
 
-Avoid universal “best practice” claims where the model establishes only a local decision. Record alternatives, accepted risks, and revisit conditions in enough detail for later contributors to reason from the decision rather than repeat the debate.
+Avoid universal "best practice" claims where the model establishes only a local decision. Record alternatives, accepted risks, and revisit conditions in enough detail for later contributors to reason from the decision rather than repeat the debate.
 
 ## Model failure and recovery
 
-Failure belongs in the main model. Distinguish three outcome classes: expected non-primary domain branches that callers handle as ordinary outcomes, invariant-preserving operational errors where a contract fails while system invariants hold and local recovery remains safe, and invariant-breaking failures where violated assumptions make local state untrustworthy until an enclosing isolation boundary resets or contains it. Identify invalid and degraded states, the causes that can produce them, the signals that distinguish them, and how effects propagate or remain contained. Include partial completion, timeout, duplication, cancellation, plane divergence, and concurrent change where they alter recovery.
+Failure belongs in the main model. Distinguish three outcome classes: expected non-primary domain branches that callers handle as ordinary outcomes, invariant-preserving operational errors where a contract fails while system invariants hold and local recovery remains safe, and invariant-breaking failures where violated assumptions make local state untrustworthy until an enclosing isolation boundary resets or contains it. Identify invalid and degraded states, the causes that can produce them, the signals that distinguish them, and how effects propagate or remain contained. Include recovery-altering conditions—such as partial completion, timeout, duplication, cancellation, plane divergence, or concurrent change—where they apply.
 
 Describe recovery as a transition to a named safe state. State its prerequisites, effects, irreversible steps, evidence of completion, and whether repetition is safe. A command without its expected state and observation leaves the causal loop open.
 
