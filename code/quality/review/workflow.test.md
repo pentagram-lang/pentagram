@@ -1,69 +1,44 @@
 # Tests
 
-## Prepare a review
+## Gate review value and prepare a code handoff
 
 **Task**
 
-Use `code/quality/review/workflow.md` to answer this task and cite the relevant section. An author wants an independent review of a parser module that processes source code tokens into an abstract syntax tree. Explain what the author puts in the handoff and what the author leaves out.
+Use `code/quality/review/workflow.md` to answer this task. An author has updated a parser package and its local governing specification, and wants to decide whether to run an independent code review and prepare the handoff. The author keeps notes in `.tmp/` and `0 proj` and suspects a bug in one helper. Explain how the author stages cheaper checks before deciding whether review adds enough evidence to run, how the reviewer subagent is isolated, what the single handoff prompt includes and excludes (including `Local governing documentation`, optional `jj` change IDs, `Contributor and developer use`, and unnamed imports or dependencies), and what governing documents, sections, and reasoning support each requirement.
 
 **Assert**
 
-- The handoff names every code surface under review and provides the reviewer with those file, module, or package paths.
-- The handoff may add one `jj` change ID in a separate field after the code surface paths when the review focuses on a specific change.
-- The answer says that imported and dependent files are available for context but remain out of scope unless named.
-- The reviewer is started as a separate subagent without inherited authoring conversation or project conclusions and receives the handoff, not the author's private explanation.
-- The handoff states who the code serves, its public contract, invariants, and operational expectations.
-- The handoff tells the reviewer to follow `code/quality/review/protocol.md`.
-- The handoff tells the reviewer not to read active project state or run `0 proj`.
-- The handoff does not include private explanation or limit the reviewer to one suspected problem.
-- The answer uses one prompt containing the handoff and the review request.
-- The answer cites `code/quality/review/workflow.md` as the basis for the handoff guidance.
+- The answer stages verification by applying inexpensive static checks (`code/quality/lint.md` and `code/quality/type.md`) and local `code/quality/tst.md` suites first, arranging an independent review only when it adds material evidence that justifies its cost under `code/quality/criteria.md` and `review/workflow.md` (`Decide whether review adds evidence`).
+- The answer states that the reviewer runs in a separate subagent with no inherited authoring conversation or project conclusions and receives one chat prompt following `review/protocol.md` and `code/quality/review/protocol.md`, instructing it not to modify files, not to run `0 proj`, and not to read active project state (including unstated `.tmp/` provisional artifacts).
+- The answer specifies naming every file, module, or package under review in `Code surfaces to review` and naming the local governing document paths required by `CONTRIBUTING.md` (`Code and governing documentation`) in `Local governing documentation` rather than substituting chat summaries, while keeping unnamed imports, dependencies, and unnamed local governing documents as context only and out of scope for code findings.
+- The answer specifies stating who the code serves, how it is used, its public contract, invariants, and operational expectations in `Contributor and developer use`, optionally including one `jj` `Change ID` without replacing current inspection or expanding the named boundary, and excluding private explanations or steering towards the suspected helper bug.
+- The answer cites `code/quality/review/workflow.md` (`Decide whether review adds evidence` and `Prepare the handoff`), `review/workflow.md` (`Decide whether review adds evidence` and `Prepare the handoff`), `code/quality/criteria.md`, and `CONTRIBUTING.md` (`Code and governing documentation`) and explains how the cited guidance applies.
 
-## Evaluate a report
+## Evaluate a code report
 
 **Task**
 
-Use `code/quality/review/workflow.md` to answer this task and cite the relevant section. A reviewer reports that a parser module leaks memory on malformed inputs and panics on an unexpected end-of-file condition, and suggests rewriting the entire parser using a parser-combinator library. The reviewer also faults the module for omitting checks for an unstated condition outside the parser's stated contract and recommends adding defensive wrapper branches, and notes a style issue in an unnamed imported utility file. Explain how the author evaluates the report.
+Use `code/quality/review/workflow.md` to answer this task. A reviewer returns a report on a named parser package. The report identifies a memory leak on malformed inputs and an unhandled panic on unexpected end-of-file, suggests rewriting the parser with a combinator library, faults the module for omitting checks for an unstated condition outside its stated contract, and notes a style issue in an unnamed imported utility file. Explain how the author evaluates each item, what a report with no findings establishes, when preceding architectural or governing-documentation work is recorded, how any chosen repair is derived and carried out, and what governing documents, sections, and reasoning support the evaluation.
 
 **Assert**
 
-- The answer checks each finding against the cited code and the standards governing the named code surfaces, verifying whether its premise holds within the code's stated purpose, operating conditions, and governing contracts.
-- The answer treats the report as evidence, not as instructions for a repair or a project decision.
-- The answer declines findings that assume out-of-scope conditions or demand obligations that would add unnecessary complexity rather than treating a report with no findings as a required gate or making additive edits to satisfy unsupported findings.
-- The answer ignores repair suggestions and derives any repair from project context, performance standards, and coding standards.
-- The answer does not add speculative complexity or defensive boilerplate.
-- The answer repairs valid problems as a cohesive whole through subtraction and simplification where possible under `rm/README.md`, rather than patching only the cited passage or accreting defensive branches or patches across review rounds.
-- The answer uses project context to evaluate the out-of-scope finding and decide whether any repairs are warranted.
-- The answer uses project context and coding standards to determine what the code should do, recognizes when preceding architectural work is needed, and does not write speculative implementations.
-- The answer does not treat a report with no findings as proof that the code is clearly correct.
-- The answer cites `code/quality/review/workflow.md` and `rm/README.md` as the basis for the evaluation guidance.
+- The answer treats the report as bounded evidence rather than instructions or project decisions, checks each finding against the cited code, `Local governing documentation`, `code/quality/criteria.md`, `CONTRIBUTING.md` (`Code and governing documentation`), and applicable code standards (`code/performance/README.md`, `code/style/README.md`, `code/quality/type.md`, `code/quality/err.md`, `code/quality/tst.md`, and `code/quality/lint.md`), and ignores the rewrite suggestion.
+- The answer declines findings assuming out-of-scope conditions or demanding unnecessary complexity rather than making additive edits or adding defensive boilerplate to satisfy unsupported findings.
+- The answer evaluates the unnamed imported utility's style issue separately through project context without folding it into the judgement for the named code surfaces, and states that a report with no findings does not prove clear correctness.
+- The answer records any needed preceding architectural or governing-documentation work through `proj/README.md` instead of writing speculative implementations, and derives any chosen repair from project context and coding standards as a cohesive whole through subtraction and simplification under `rm/README.md` rather than patching only the cited passage or accreting defensive branches across rounds.
+- The answer cites `code/quality/review/workflow.md` (`Evaluate the report`), `review/workflow.md` (`Evaluate the report`), `code/quality/criteria.md`, and `rm/README.md` and explains how the cited guidance applies.
 
-## Review a repair
+## Arrange code re-review and cross-domain reviews
 
 **Task**
 
-Use `code/quality/review/workflow.md` to answer this task and cite the relevant section. The project repairs a parser module after a review. Explain what the author includes and leaves out when arranging the next review.
+Use `code/quality/review/workflow.md` to answer this task. After repairing a parser module inside a multi-surface named set for a change that also adds a new compiler flag and updates a reference guide, the author needs to arrange re-review and decide whether documentation or environment reviews are warranted. Explain how the author arranges the re-review (with and without reusing the reviewer subagent), what the continuation prompt includes and excludes, how resolution is confirmed, and how the author decides whether documentation or environment reviews are warranted. Cite the governing documents and sections (including delegated guidance) and explain how they apply.
 
 **Assert**
 
-- The next review examines the current named code surfaces with an independent reviewer.
-- The author reuses the same subagent by default, at the author's discretion.
-- The continuation prompt restates the full named set of code surfaces, identifies the updated surfaces within it, and does not change that set unless starting a new review.
-- The reused subagent checks the previous findings against the current code.
-- If the author does not reuse the same subagent, the author starts a new review with the original handoff prompt rather than passing the previous review's context to a new subagent.
-- The continuation prompt excludes the author's repair argument and project decision.
-- The answer cites `code/quality/review/workflow.md` as the basis for the re-review guidance.
-
-## Relate to other review processes
-
-**Task**
-
-Use `code/quality/review/workflow.md` to answer this task and cite the relevant section. An author prepares a code change that implements a new compiler flag and adds an explanation in an accompanying reference guide. Explain how code review relates to other review processes and whether additional reviews are warranted.
-
-**Assert**
-
-- The answer explains that code review is independent of documentation review and environment review, and that no review type replaces or substitutes for another.
-- The answer explains that a passing code review establishes only that the inspected code satisfies code criteria, and does not establish documentation or environment quality.
-- The answer explains that accompanying documentation may warrant an independent documentation review to judge whether that documentation accurately describes its subject and gives meaning a durable, navigable form as written.
-- The answer explains that code shaping participant interaction or altering execution state may warrant an independent environment review to judge what documentation and code together cause participants to understand, do, and observe.
-- The answer cites `code/quality/review/workflow.md` as the basis for the multi-process guidance.
+- The answer states that the author reuses the same reviewer subagent by default at the author's discretion using the continuation prompt, which directs the reviewer to follow `review/protocol.md` and `code/quality/review/protocol.md`, repeats the read-only, `0 proj`, active-project-state, and unstated `.tmp/` exclusions, restates the full original `Code surfaces to review` set, identifies `Updated surfaces`, may include an optional `Change ID`, forbids repair proposals, and excludes the author's repair argument, project decision, and named-set changes.
+- The answer states that if the author does not reuse the same subagent, the author starts a clean review with the original handoff prompt rather than passing the previous review's context to a new subagent.
+- The answer states that resolution is never inferred from changed surfaces, the old report, or the author's explanation, and must be confirmed from the current code surfaces in the re-review report.
+- The answer states that code review is independent of documentation review and environment review, and that a passing code review establishes only that inspected code satisfies code criteria and nothing about documentation or environmental quality.
+- The answer states that documentation review (`doc/quality/review/README.md`) or environment review (`env/quality/review/README.md`) is arranged only when inspecting that domain adds material evidence that justifies its cost, never unconditionally.
+- The answer cites `code/quality/review/workflow.md` (`Review a repair` and `Relate to other review processes`) and `review/workflow.md` (`Review a repair` and `Relate to other review processes`) and explains how the cited guidance applies.

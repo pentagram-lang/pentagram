@@ -44,6 +44,10 @@ Code is Pentagram's executable interface to the machine, where defects run faith
 
 Accurate documentation and working code can still mislead participants when they interact poorly. [Environment engineering](env/README.md) studies and designs how documentation and code together shape what humans and agents understand, do, and observe.
 
+## Independent review
+
+[Independent review](review/README.md) defines the shared handoff, isolation, evaluation, re-review, and reporting mechanics used across documentation, code, and environment quality reviews.
+
 ## Project workflow
 
 Meaningful work runs through the [project workflow](proj/README.md): durable stages, tasks, goals, and logs used for managing project-based work.

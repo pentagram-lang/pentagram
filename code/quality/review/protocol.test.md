@@ -1,55 +1,46 @@
 # Tests
 
-## Apply the protocol without overreach
+## Inspect named code without overreach
 
 **Task**
 
-Use `code/quality/review/protocol.md` to answer this task and cite the relevant section. Review a named set of code surfaces. The primary function computes the expected result on typical inputs, but an unchecked boundary condition causes an unhandled panic on empty slices, and duplicated wrapper indirection in the named code impedes reasoning. The code does not handle an unstated condition outside the stated contributor and developer use and governing contracts. The function imports an external utility that has a performance inefficiency, but the handoff does not name that utility for review. The handoff names the code surfaces under review, may include one `jj` change ID, and states the contributor and developer use. A different architectural pattern could also express the logic, but the current design has no other established defect. The task does not supply file paths or literal code, so do not invent them.
+Use `code/quality/review/protocol.md` to answer this task. A handoff names a set of code surfaces and their `Local governing documentation`, may include one `jj` change ID, and states `Contributor and developer use`. Inside the named code, a function computes expected results on typical inputs, but an unchecked boundary condition panics on untrusted external input, a hot loop uses scattered heap allocations across a large workload scale regime (`n`), and duplicated wrapper indirection impedes reasoning. One behaviour required by `Local governing documentation` is unimplemented. An unstated condition outside the stated use and governing contracts is unhandled. An unnamed imported utility has a separate performance inefficiency, and another architectural pattern could also express the logic without violating any standard. This summary omits exact file paths and literal code.
 
-Describe the findings the reviewer should report and the evidence the report should contain. Do not propose any repairs or decide what the project should do with the report.
+Explain the reviewer's isolation boundaries, how each case (including `Local governing documentation` conformance, failure handling, workload-proportional mechanical sympathy, unnecessary complexity, out-of-scope dependencies, alternative design, and missing file paths or literal code) is judged, what `# Code review report` records and excludes, and what governing documents, sections, and reasoning support the inspection.
 
 **Assert**
 
-- The reviewer inspects every named code surface and judges its literal code under the applicable quality standards.
-- The answer treats the complete execution surface, mechanical sympathy, scale regimes, and structural clarity as part of the complete criteria, not as a restricted review checklist.
-- The reviewer reports the unhandled boundary panic as a correctness defect and explains its execution consequence.
-- The reviewer reports present unnecessary complexity, indirection, or duplication as a supported problem when established from the code and its governing standards under `rm/README.md`.
-- The reviewer judges the code within its stated purpose, operating conditions, and governing contracts, without inventing unstated conditions, threat models, or obligations or demanding speculative complexity, boilerplate, or handling outside the stated use and contracts.
-- The reviewer may report the imported utility's performance issue as out of scope, but does not treat it as a finding in the named code surfaces.
-- The reviewer does not report an alternative design as a defect without evidence that the current design violates a governing standard or cannot serve its stated use.
-- The answer says that the supplied facts do not support an exact code location or literal quotation, rather than inventing one.
-- The answer explains that a report distinguishes observed code, governing standards, evidence, and uncertainty and uses the report form.
-- The answer cites `code/quality/review/protocol.md` and `rm/README.md` as the basis for the reporting guidance.
+- The answer states that the reviewer works read-only without modifying files, does not run `0 proj`, and does not inspect active project state or unstated `.tmp/` provisional artifacts, treating unnamed imported files, dependencies, and unnamed local governing documents as context only and recording any flaw noticed outside the named code surfaces under `Out of scope` rather than `Findings`.
+- The answer inspects every named code surface alongside `Local governing documentation` against `code/quality/criteria.md`, `CONTRIBUTING.md` (`Code and governing documentation`), `code/performance/README.md`, `code/style/README.md`, `code/quality/type.md`, `code/quality/err.md`, `code/quality/tst.md`, `code/quality/lint.md`, and `rm/README.md`, without filling gaps in code or missing governing documentation from private assumptions.
+- The answer reports the panic on untrusted external input (`code/quality/err.md`), the unimplemented behaviour required by `Local governing documentation`, the unaddressed workload-regime memory-layout issue where `n` warrants contiguous layout, and present unnecessary complexity, indirection, or duplication under `rm/README.md` as supported problems with their execution or maintenance consequences.
+- The answer judges within stated purpose, operating conditions, and governing contracts without inventing unstated conditions or obligations, does not report the alternative architectural pattern as a defect without an established violation, and reports missing required handoff inputs or unprovided literal locations as limitations rather than fabricating paths or code.
+- The answer uses the `# Code review report` form (`Code surfaces`, `Local governing documentation`, `Contributor and developer use`, `Change ID (if supplied)`, `Reviewer`, `Coverage`, `Findings` with `F1`-style entries, and `Out of scope`), keeps observed code separate from predicted consequences and uncertainty, proposes no repairs, makes no project decisions, and issues no `pass`, `fail`, or `inconclusive` verdict.
+- The answer cites `code/quality/review/protocol.md` (`Read the handoff and code`, `Judge code`, and `Report the evidence`), `review/protocol.md` (`Read the handoff and subject`, `Judge clearly correct`, and `Report the evidence`), `code/quality/criteria.md`, and `rm/README.md` and explains how the cited guidance applies.
 
 ## Review changed code
 
 **Task**
 
-Use `code/quality/review/protocol.md` to answer this task and cite the relevant section. Review a code change. The handoff names the code surfaces, gives one `jj` change ID, and states the contributor and developer use. The current code adds a faster path for common inputs but removes an invariant check required by the public contract. Explain what the reviewer records and how the change evidence is used.
-
-Do not recommend a repair or decide what the project should do with the change.
+Use `code/quality/review/protocol.md` to answer this task. A handoff names a set of code surfaces and their `Local governing documentation`, gives one `jj` change ID, and states `Contributor and developer use`. The current code adds a faster path for common inputs while removing an invariant check required by `Local governing documentation` and the public contract. Explain how the reviewer uses the change ID alongside current inspection, what `# Code review report` records (including what the faster path or absence of other findings establishes), and what governing documents, sections, and reasoning support the review.
 
 **Assert**
 
-- The answer explains that the reviewer inspects the named code surfaces as written and uses the complete diff for the named change to understand what changed.
-- The answer explains that the reviewer uses `--ignore-working-copy` with the diff so the read-only inspection does not snapshot current edits.
-- The answer explains that the report identifies the removed invariant check as a supported defect and states the governing standard and execution consequence.
-- The answer explains that the report does not treat the faster execution path, a likely repair, or the absence of another finding as proof that the change passes.
-- The answer explains that the report records the supplied change ID and any evidence limitation.
-- The answer cites `code/quality/review/protocol.md` as the basis for the changed-code review guidance.
+- The answer specifies inspecting the current named code surfaces as written alongside `Local governing documentation` and inspecting the complete diff for the supplied change with `jj --ignore-working-copy diff --git --revision CHANGE` so the read-only inspection does not snapshot current edits.
+- The answer states that the diff supplements current code inspection and neither replaces reading the current named code surfaces nor expands the named boundary.
+- The answer reports the removed invariant check as a supported defect with exact location, literal code, `Standard and evidence`, and `Execution or maintenance consequence and uncertainty` in `# Code review report`.
+- The answer records the supplied `Change ID` and any evidence limitation, and does not treat the faster path, a likely repair, or the absence of another finding as establishing a quality pass.
+- The answer cites `code/quality/review/protocol.md` (`Read the handoff and code`, `Judge code`, and `Report the evidence`), `review/protocol.md` (`Read the handoff and subject`, `Judge clearly correct`, and `Report the evidence`), and `source-control.md` (`Working copy`) and explains how the cited guidance applies.
 
-## Re-review a repaired problem
+## Re-review current code after a repair
 
 **Task**
 
-A reused reviewer receives the continuation prompt after a repair. The prompt restates the current named code surfaces and identifies the surfaces updated by the repair. Use `code/quality/review/protocol.md` to answer how the reviewer proceeds and cite the relevant section. Review the current code surfaces from the beginning.
-
-Explain how the reviewer proceeds without deciding whether the repair succeeded.
+Use `code/quality/review/protocol.md` to answer this task. After a repair, a reused reviewer receives a continuation prompt restating the full named code surface set, identifying the updated surfaces, and optionally supplying a `jj` change ID. Explain how the reviewer conducts the re-review, updates `Findings` identifiers and `Coverage`, handles non-reused reviewers and resolution claims, and what governing documents, sections, and reasoning support the re-review.
 
 **Assert**
 
-- The answer explains that the reviewer checks every earlier problem against the current code, reuses its identifier if it is still present, and records in Coverage what the current code and evidence establish if it is no longer present.
-- The answer explains that the reviewer reports a new identifier for any distinct current problem.
-- The answer explains that the reviewer does not infer resolution from the changed passage, the old report, or the author's repair explanation.
-- The answer explains that the report states what the current code and evidence establish and what remains uncertain.
-- The answer cites `code/quality/review/protocol.md` as the basis for the re-review guidance.
+- The answer states that the reviewer reads the current named code surfaces from the beginning (together with any supplied `Change ID` diff) and checks every earlier finding against the current code and `Local governing documentation`.
+- The answer states that the reviewer reuses an earlier finding's identifier in `Findings` if the same problem remains, records in `Coverage` what the current code and evidence establish if it is no longer present, and assigns a new identifier to any distinct current problem.
+- The answer states that the reviewer never infers resolution merely because a surface changed, because the old report says so, or because no new finding was reported, and does not decide whether the repair succeeded.
+- The answer states that if a new reviewer conducts the re-review, it is treated as a clean new review rather than carrying earlier review context into it.
+- The answer cites `code/quality/review/protocol.md` (`Report the evidence`) and `review/protocol.md` (`Review again`) and explains how the cited guidance applies.

@@ -1,13 +1,11 @@
 # Review
 
-Within [documentation quality](../README.md), documentation review gives a named set of documents a fresh reading. A reviewer with no inherited authoring conversation or project conclusions reads the documents as written against documentation standards and reports every supported problem that makes them unclear or incorrect.
-
-Review separates the author's orchestration from the reviewer's inspection so the reading remains unsteered across handoffs, evaluation, and repair. Keeping authoring context and repair reasoning outside the reviewer's instructions lets the text stand on what it actually says.
+Within [documentation quality](../README.md), documentation review applies [independent review](../../../review/README.md) to a named set of documents. A reviewer reads the documents as written against documentation standards and reports every supported problem that makes them unclear or incorrect.
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through preparing the handoff, evaluating reports, and arranging re-reviews.
+[Review workflow](workflow.md) guides the author through deciding when documentation review adds evidence, preparing the documentation handoff, evaluating findings against documentation standards, and arranging re-reviews.
 
 ## Protocol
 
-[Review protocol](protocol.md) tells the reviewer how to inspect documentation as written and report every supported problem without proposing repairs.
+[Review protocol](protocol.md) tells the reviewer how to inspect named documentation surfaces as written and report every supported problem using the documentation review form.

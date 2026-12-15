@@ -1,13 +1,11 @@
 # Review
 
-Within [quality](../README.md), code review gives a named set of code surfaces an independent, unsteered inspection. A reviewer with no inherited authoring conversation or project conclusions inspects the code as written against code criteria and reports every supported problem that keeps it from being clearly correct.
-
-Review separates the author's orchestration from the reviewer's inspection so that independence stays intact across handoffs, evaluation, and repair. Mixing author decisions or repair arguments into the reviewer's instructions would steer the inspection and weaken the resulting evidence.
+Within [quality](../README.md), code review applies [independent review](../../../review/README.md) to a named set of code surfaces and their local governing documentation. A reviewer inspects the code as written against code criteria and reports every supported problem that keeps it from being clearly correct.
 
 ## Workflow
 
-[Review workflow](workflow.md) guides the author through deciding when review adds evidence, preparing the handoff, evaluating findings, and arranging re-reviews.
+[Review workflow](workflow.md) guides the author through deciding when code review adds evidence, preparing the code handoff, evaluating findings against code standards and governing documentation, and arranging re-reviews.
 
 ## Protocol
 
-[Review protocol](protocol.md) tells the reviewer how to inspect named code surfaces as written and report every supported problem without proposing repairs.
+[Review protocol](protocol.md) tells the reviewer how to inspect named code surfaces against their local governing documentation and code criteria, reporting every supported problem using the code review form.
