@@ -2,12 +2,7 @@
 
 Thanks for reading about how to contribute to Pentagram!
 
-To get oriented with the language implementation, you can visit the [README](README.md) and follow the links there to any topic you need to know.
-
-This guide here will help you understand:
-
-1. [how to use the manifesto](#using-the-manifesto) when designing and building your contribution; and
-2. [what your contribution needs to be accepted](#acceptance-criteria).
+Start from the [root README](README.md) for orientation across the repository. This guide explains [how to use the manifesto](#using-the-manifesto) when designing and building a contribution and [what a contribution needs to be accepted](#acceptance-criteria).
 
 ## Using the manifesto
 
@@ -24,6 +19,8 @@ The goal is for every change to embody and support each aim, to the extent appli
 - **Embody.** Put the aim into practice in the system you are changing.
 - **Support.** Help realize the aim across Pentagram.
 
+Apply [subtractive design](rm/README.md) as the primary design discipline across code, documentation, configuration, manifests, and workspace hygiene: keep only what the current system requires, remove what is unused or outdated, and repair defects through bounded simplification rather than accreting workarounds.
+
 ## Acceptance criteria
 
 **Every contribution must be clearly correct: it must do what it is supposed to do, and be easy to understand.**
@@ -36,7 +33,7 @@ There is no substitute for clearly correct. Probably correct or barely correct i
 
 ### Why it matters
 
-Incorrect work adds defects or hazards to the repository, directly affecting Pentagram developers.
+Incorrect work adds defects or hazards to the repository, directly affecting contributors.
 
 Unclear work risks future defects and hazards, because difficulty in understanding makes all later changes more likely to be unclear or incorrect.
 
@@ -80,12 +77,12 @@ Match the repair to the problem. More explanation, more checks, or a different d
 
 ### Quality guidance
 
-What qualifies as clearly correct is not based just on intuition.
+What qualifies as clearly correct is grounded in repository standards, not intuition. Violating an applicable repository standard is a correctness defect, not optional polish; conforming to applicable standards is necessary for correctness, yet does not by itself establish clarity.
 
-Pentagram has specific quality guides that apply depending on what's included in a contribution:
+Pentagram has specific quality guides that apply depending on what a contribution includes:
 
-- [Documentation quality](doc/quality/README.md) judges whether documentation gives meaning a durable, navigable form.
-- [Code quality](code/quality/README.md) judges whether code is performant and maintainable, with practical assurance that it has no defects.
-- [Environment quality](env/quality/README.md) judges whether documentation and code work together to shape understanding, action, and system results.
+- [Documentation quality](doc/quality/README.md) judges whether a documentation surface accurately describes its subject and gives meaning a durable, navigable, usable form.
+- [Code quality](code/quality/README.md) judges whether code is a clearly correct, performant, maintainable expression of clearly correct governing documentation across its complete execution surface, with practical assurance against defects.
+- [Environment quality](env/quality/README.md) judges whether documentation and code work together as a clearly correct environment for its intended use, shaping what participants understand, do, and observe, including results that actual execution permits or produces.
 
-Other local documentation that intersects with the contribution also informs what is clearly correct.
+Other local documentation, including [subtractive design](rm/README.md), also informs what is clearly correct.
