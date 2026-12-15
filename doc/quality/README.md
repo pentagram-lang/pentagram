@@ -6,11 +6,11 @@ Quality works with the other documentation pillars. [Meaning](../meaning/README.
 
 Quality is the mechanism that demonstrates clear correctness. Satisfying an individual pillar in isolation does not guarantee that documentation works; an accurate statement fails when readers cannot locate it, a clean hierarchy fails when its content is inaccurate, and polished prose cannot rescue misleading claims. [Criteria](criteria.md) judges documentation across its complete surface and reading paths, using bounded evidence to establish that documentation faithfully describes its subject and serves its intended reader use.
 
-Quality must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md). Ergonomic quality provides immediate feedback during authoring and produces actionable inspection findings that pinpoint deficiencies without ambiguity. Deterministic quality makes verification repeatable through explicit lint rules, structured reader trial protocols, and transparent review checklists. Efficient quality bounds verification effort by applying automated mechanical checks before investing contributor time in reader trials and multi-party reviews.
+Quality must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md). Ergonomic quality gives authors timely mechanical feedback and actionable inspection findings. Deterministic quality makes verification repeatable through explicit lint rules, controlled trial contracts, and independent review protocols. Efficient quality bounds verification effort by running automated mechanical checks before investing time and compute in reader trials or independent review, without fixing one universal order between trials and review.
 
 ## Criteria
 
-[Criteria](criteria.md) explains what to judge across meaning, structure, style, and the complete surface, and how to report pass, fail, or inconclusive evidence.
+[Criteria](criteria.md) explains what to judge across meaning, structure, style, and the complete surface, and how to make pass, fail, or inconclusive quality judgements from bounded evidence.
 
 ## Lint
 

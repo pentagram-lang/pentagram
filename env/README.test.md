@@ -40,17 +40,17 @@ A proposed change affects shared repository guidance used across many subjects. 
 
 **Task**
 
-A change contains documentation and an executable command implemented in `command.rs`. A `.test.md` companion must accompany `command.rs` rather than a Markdown subject. You need evidence that readers understand and act from the documentation, that actual command execution produces its required outcome, and that an agent encounter with the complete environment produces an intended action and applicable system outcome. Explain which Pentagram test system covers each need, what each can assert, and where the durable test contracts belong. Cite the governing repository documentation.
+A change contains documentation and an executable command implemented in `command.rs`. A `.test.md` companion must accompany `command.rs` rather than a Markdown subject. You need evidence that readers understand and act from the documentation, that actual command execution produces its required outcome, and that an agent encounter with the complete environment produces an intended action and applicable system outcome. Explain which Pentagram test system covers each need, what each can assert, and where the durable test contracts belong (including which test kinds can share a `.test.md` companion). Cite the governing repository documentation.
 
 **Assert**
 
 - The answer says documentation tests assert reader understanding or action attributable to documentation and never assert a result of actual system execution.
 - The answer says implementation tests assert only results of actual execution and do not assert participant understanding or action.
-- The answer places implementation tests in the same-directory shadow test file required by `code/style/part.md`, not in a `.test.md` companion.
-- The answer says environment tests assert understanding or action from an encounter with the complete environment and may also assert an applicable system result. Each test has one evidence boundary, while documentation and environment tests can coexist as sibling tests in one companion.
-- The answer distinguishes participant action from a system result by the proposition asserted, even when one execution trace supplies evidence for both, and does not use one test to combine documentation and environment evidence boundaries.
-- The answer explains that documentation and environment tests share the `.test.md` companion schema, can accompany any file type, and are distinguished by their task, assertions, and causal boundary rather than by the subject's file type. It maps a companion for `command.rs` to `command.test.md`.
-- The answer cites `doc/quality/tst.md`, `code/style/part.md`, and `env/quality/tst.md`.
+- The answer places automated implementation tests in a same-directory `<stem>_test.<lang_ext>` shadow test file (such as `command_test.rs`), while recognizing that manual code tests belong in `.test.md` when automated tests are unsuitable.
+- The answer says environment tests assert understanding or action from an encounter with the complete environment and may also assert an applicable system result. Each test has one evidence boundary, while documentation tests, environment tests, and manual code tests can coexist as sibling tests in one companion.
+- The answer distinguishes participant action from a system result by the proposition asserted, even when one execution trace supplies evidence for both, and does not use one test to combine documentation, environment, and manual-code evidence boundaries.
+- The answer explains that documentation tests, environment tests, and manual code tests share the `.test.md` companion schema, can accompany any file type, and are distinguished by their task, assertions, and causal boundary rather than by the subject's file type. It maps a companion for `command.rs` to `command.test.md`.
+- The answer cites `doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst.md`, and `code/style/part.md`.
 
 ## Design one environment for a destructive command
 

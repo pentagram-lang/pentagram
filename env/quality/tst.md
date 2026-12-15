@@ -8,9 +8,9 @@ Environment testing does not conduct human studies. Existing evidence of human e
 
 ## Use the shared companion
 
-Store an environment test beside any subject file as [documentation test: store tests beside their subject](../../doc/quality/tst.md#store-tests-beside-their-subject) requires. Documentation and environment tests can coexist as sibling H2 tests in the same companion, including a companion for a code file. The file type does not determine the test kind.
+Store an environment test beside any subject file as [documentation test: store tests beside their subject](../../doc/quality/tst.md#store-tests-beside-their-subject) requires. Documentation tests, environment tests, and manual code tests ([code test: manual testing](../../code/quality/tst.md#manual-testing)) can coexist as sibling H2 tests in the same companion, including a companion for a code file. The file type does not determine the test kind.
 
-Follow the exact [documentation test: write the test contract](../../doc/quality/tst.md#write-the-test-contract). Each test has one evidence boundary. Its task and assertions determine whether it is a documentation test, whose evidence is attributable to documentation, or an environment test, whose evidence is attributable to the complete environmental encounter. A companion can contain both kinds as sibling H2 tests, but one test does not combine their boundaries. Do not add a type field or another heading level.
+Follow the exact [documentation test: write the test contract](../../doc/quality/tst.md#write-the-test-contract). Each test has one evidence boundary. Its task and assertions determine whether it is a documentation test (attributable to documentation), an environment test (attributable to the complete environmental encounter), or a manual code test (observing execution when automated tests are unsuitable). A companion can contain all three kinds as sibling H2 tests, but one test does not combine their boundaries. Do not add a type field or another heading level.
 
 ## Design environment-test coverage
 
@@ -22,7 +22,7 @@ For each effect, identify the credible material ways it can diverge from intent 
 
 Weigh the evidence an encounter could add against the evidence already available and the resources required to create, maintain, and run the test. Expand test coverage only where an encounter can add material evidence. The right coverage can be several tests, one test, or none; choose the smallest set that provides adequate evidence across the applicable encounter conditions.
 
-Use a documentation test when every assertion concerns reader understanding or action attributable to documentation. Use an implementation test when every assertion concerns results of actual execution and does not depend on participant understanding or action. Use an environment test when an agent encounter with the affected `total-environment` must establish understanding or action. Add a result assertion only when actual execution is part of the intended environmental effect.
+Use a documentation test when every assertion concerns reader understanding or action attributable to documentation. Use an implementation test when every assertion concerns results of actual execution and does not depend on participant understanding or action; keep automated implementation tests in `<stem>_test.<lang_ext>` shadow test files ([partitioning: scales](../../code/style/part.md#scales) and [code test](../../code/quality/tst.md)), and use [code test: manual testing](../../code/quality/tst.md#manual-testing) in a `.test.md` companion only when automated tests are unsuitable. Use an environment test when an agent encounter with the affected `total-environment` must establish understanding or action. Add a result assertion only when actual execution is part of the intended environmental effect.
 
 Reassess coverage when the intent, design, environment, or evidence changes. Compare the needed coverage with the current companions, then create, change, move, or remove tests to make them agree.
 

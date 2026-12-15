@@ -21,5 +21,5 @@ Explain what clearly correct means for the quality judgement.
 - The first guide fails because available evidence establishes an applicable documentation defect.
 - The lint pass does not compensate for the failed reader outcome or accepted review finding.
 - The second guide is inconclusive because the lint result does not address the material reader uncertainty.
-- The answer does not prescribe one universal order for gathering lint, test, and review evidence.
+- The answer does not prescribe one universal order between test and review evidence, while automated mechanical lint precedes trials and review to bound verification effort.
 - The answer cites the quality guide and criteria document and explains that the guide introduces the evidence methods while the criteria document defines how the quality judgement is made.

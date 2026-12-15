@@ -144,12 +144,6 @@ Within one document, use the same link text (compared case-insensitively so capi
 
 The surrounding sentence should explain the relationship between the current text and the target: navigation, definition, authority, prerequisite, rationale, or evidence. A link must not make readers guess why the target matters, and it must not replace a condition, warning, or consequence needed locally.
 
-## Leverage structured Markdown features
-
-Depending on the subject and the desired tone of the document, use Markdown features such as lists, tables, and horizontal rules. These can help make some ideas immediately clear in a way that plain paragraphs cannot.
-
-When using lists (ordered and unordered), if list items are large, then add blank lines between them to improve readability.
-
 ## Keep style local
 
 House style is a common voice, not a voice flattened into uniformity. A local documentation surface can choose the tone, density, or notation that best serves its subject and reader.

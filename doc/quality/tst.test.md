@@ -110,15 +110,15 @@ A contributor needs evidence for three cases:
 2. A reader uses a recovery guide to identify the safe action. The contributor needs to establish that the documentation enabled the reader's understanding and choice, not that a recovery system executed.
 3. An agent works with the complete repository documentation and recovery command. The intended environmental effect includes choosing the safe command and the command preserving the recorded state.
 
-For each case, choose a documentation test, environment test, or implementation test. State which assertion classes it permits and where any documentation or environment test companion can live. Explain the governing basis and keep the agent's action distinct from the system's result.
+For each case, choose a documentation test, environment test, or implementation test. State which assertion classes it permits, where the test contract belongs (including which test kinds can live in a `.test.md` companion), and what distinguishes automated implementation tests from manual code tests. Explain the governing basis and keep the agent's action distinct from the system's result.
 
 **Assert**
 
-- The parser case uses an implementation test and asserts only the result of actual execution.
+- The parser case uses an automated implementation test in a same-directory `<stem>_test.<lang_ext>` shadow test file (not a `.test.md` companion) and asserts only the result of actual execution.
 - The recovery-guide case uses a documentation test and asserts understanding or action attributable to documentation, never a system result.
 - The complete-repository case uses an environment test with an agent encounter and includes an action assertion for choosing or invoking the safe command.
 - The complete-repository case can include a result assertion because preserving the recorded state is part of the intended environmental effect.
 - The answer distinguishes the agent's choice or invocation from the command's effect on state.
-- Documentation and environment tests use the same `Tests`, `Task`, and `Assert` companion schema beside any subject file.
+- Documentation tests, environment tests, and manual code tests (when automated tests are unsuitable) share the `Tests`, `Task`, and `Assert` `.test.md` companion schema beside any subject file, while automated implementation tests remain in `<stem>_test.<lang_ext>` shadow test files.
 - The subject's file type, the observed output, and the companion path do not determine the test kind.
-- The answer identifies the documentation-test, environment-test, and coding-test contracts and explains how they govern the choices.
+- The answer identifies the documentation-test, environment-test, coding-test, and partitioning contracts (`doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst.md`, and `code/style/part.md`) and explains how they govern the choices.

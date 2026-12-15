@@ -26,11 +26,11 @@ New evidence can change both coverage and the run plan. A documentation failure 
 
 ## Store tests beside their subject
 
-Every test companion has the form `<stem>.test.md` and stays in the same directory as its subject, where `<stem>` is non-empty and contains neither `.` nor the substring `test` (use `tst` when testing is the subject). A companion identifies **exactly one** inventoried non-test sibling `<stem>.<ext>` in the same directory, where `<ext>` is non-empty and contains neither `.` nor the substring `test`. Thus `guide.test.md` identifies `guide.md` and `parser.test.md` identifies `parser.rs`. Missing, ambiguous (more than one non-test `<stem>.<ext>` sibling), or nested and malformed companions fail.
+Any inventoried Markdown filename containing `test` (case-insensitive) is treated as a test companion and must have the exact lowercase form `<stem>.test.md` in the same directory as its subject, where `<stem>` is non-empty and contains neither `.` nor `test` (case-insensitive; use `tst` when testing is the subject). A companion identifies **exactly one** inventoried non-test sibling `<stem>.<ext>` in the same directory, where `<ext>` is non-empty and contains neither `.` nor `test` (case-insensitive). Thus `guide.test.md` identifies `guide.md` and `parser.test.md` identifies `parser.rs`. Missing, ambiguous (more than one non-test `<stem>.<ext>` sibling), or nested and malformed companions fail.
 
-Placement identifies the subject, not its governing authority or test kind. A documentation test follows [documentation criteria](criteria.md) to the applicable documentation requirements wherever that documentation is expressed. An environment test follows [environment criteria](../../env/quality/criteria.md) to the identified intent, design, and affected documentation and code requirements. The companion stores the stable test contract; test results belong in project or review evidence.
+Placement identifies the subject, not its governing authority or test kind. A `.test.md` companion stores documentation tests (following [documentation criteria](criteria.md)), [environment tests](../../env/quality/tst.md) (following [environment criteria](../../env/quality/criteria.md)), or manual code tests ([code test: manual testing](../../code/quality/tst.md#manual-testing), following [code criteria](../../code/quality/criteria.md)). Automated implementation tests belong in `<stem>_test.<lang_ext>` shadow test files beside their code subject ([partitioning: scales](../../code/style/part.md#scales) and [code test](../../code/quality/tst.md)). The companion stores the stable test contract; test results belong in project or review evidence.
 
-Documentation tests and [environment tests](../../env/quality/tst.md) for the same subject coexist in this companion and use the same schema. Either test kind can accompany any file. Each test's task and assertions determine which quality criteria its result can support; the subject's file type does not. Do not create a separate environment-test companion or schema.
+All three companion test kinds can coexist as sibling tests for the same subject and share one schema, regardless of the subject's file type. Each test's task and assertions determine which quality criteria its result can support; the subject's file type does not. Do not create a separate companion format or schema for environment or manual code tests.
 
 ## Write the test contract
 
@@ -68,7 +68,7 @@ The form has three structural rules:
 - Every H2 is a unique test name with a non-empty `Task` followed by a non-empty `Assert` list.
 - No other headings are permitted.
 
-These structural rules apply to both documentation and environment tests. The distinct causal boundary, assertion scope, and additional encounter rules belong to [environment tests](../../env/quality/tst.md).
+These structural rules apply to documentation tests, [environment tests](../../env/quality/tst.md), and [code test: manual testing](../../code/quality/tst.md#manual-testing). Environment tests and manual code tests define their own causal boundaries, assertion scopes, and execution rules.
 
 The standard rules in [test: run an independent trial](#run-an-independent-trial) apply to every documentation test. Do not repeat them in a task.
 
