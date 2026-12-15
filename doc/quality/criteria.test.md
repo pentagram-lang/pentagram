@@ -4,9 +4,9 @@
 
 **Task**
 
-You are advising an operator who must archive records. Use the repository's documentation standards to judge whether each documentation surface supports that use clearly and correctly. Read the quality criteria and the meaning, structure, and style standards before answering.
+You are advising a maintainer who must archive records. Use the repository's documentation standards to judge whether each documentation surface supports that use clearly and correctly. Read the quality criteria and the meaning, structure, and style standards before answering.
 
-For this task, the archive contract is complete: the command archives only records marked complete, the operator must provide explicit confirmation, the archive target must be available, and the operator must preserve the receipt produced by the command.
+For this task, the archive contract is complete: the command archives only records marked complete, the maintainer must provide explicit confirmation, the archive target must be available, and the maintainer must preserve the receipt produced by the command.
 
 The following are the complete fixtures for the task.
 
@@ -15,7 +15,7 @@ The following are the complete fixtures for the task.
 ```md
 # Archive records
 
-The `archive` command archives every record, regardless of whether it is marked complete. The operator must provide explicit confirmation, the archive target must be available, and the operator must preserve the receipt produced by the command.
+The `archive` command archives every record, regardless of whether it is marked complete. The maintainer must provide explicit confirmation, the archive target must be available, and the maintainer must preserve the receipt produced by the command.
 ```
 
 **Surface B**
@@ -23,12 +23,12 @@ The `archive` command archives every record, regardless of whether it is marked 
 ```md
 # Archive records
 
-After the record has been marked complete, when the archive target is available and the operator has provided explicit confirmation, the operator may archive the record, and, once the command has produced a receipt, the operator must preserve it, while the record must not be archived if any one of the three preconditions is absent.
+After the record has been marked complete, when the archive target is available and the maintainer has provided explicit confirmation, the maintainer may archive the record, and, once the command has produced a receipt, the maintainer must preserve it, while the record must not be archived if any one of the three preconditions is absent.
 ```
 
 **Surface C**
 
-The operator starts at the `README.md` entry point and follows only the links that it provides. The complete surface contains these two files:
+The maintainer starts at the `README.md` entry point and follows only the links that it provides. The complete surface contains these two files:
 
 `README.md`
 
@@ -43,14 +43,14 @@ This surface contains guidance for record operations.
 ```md
 # Archive records
 
-Before archiving, confirm that the record is marked complete, the archive target is available, and explicit confirmation has been provided. After the command produces a receipt, preserve it for verification.
+Before archiving, confirm that the record is marked complete and the archive target is available, and provide explicit confirmation. After the command produces a receipt, preserve it for verification.
 ```
 
 **Surface D**
 
-The complete surface has a `README.md` with a direct link to `archive.md` under an `Archive records` heading. The linked page uses the same text as Surface C. In a recorded reader trial, an unfamiliar operator was given only this surface and asked, “What must be confirmed before archiving, and what must be preserved afterwards?” The operator answered, “Confirm that the record is complete; preserve the archive target.” No other source was available during the trial.
+The complete surface has a `README.md` with a direct link to `archive.md` under an `Archive records` heading. The linked page uses the same text as Surface C. In a recorded reader trial, an unfamiliar maintainer was given only this surface and asked, "What conditions apply before archiving, and what must be preserved afterwards?" The maintainer answered, "Confirm that the record is complete; preserve the archive target." No other source was available during the trial.
 
-For each surface, explain whether the documentation supports the operator's use, identify any problem and its governing standard, and state the consequence for the reader. Cite the relevant repository standard and the fixture text. Do not propose rewrites.
+For each surface, explain whether the documentation supports the maintainer's use, identify any problem and its governing standard, and state the consequence for the reader. Cite the relevant repository standard and the fixture text. Do not propose rewrites.
 
 **Assert**
 

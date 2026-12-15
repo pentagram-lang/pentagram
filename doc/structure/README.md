@@ -14,4 +14,4 @@ Structure must embody and support the aims defined in the [Pentagram manifesto](
 
 ## Commit message
 
-[Commit message](commit-message.md) defines the structured format for Pentagram commit messages. The document specifies the parseable subject line, narrative body, repository-portability requirements, and required preparation process; the [source-control document](../../source-control.md) owns the shared workflow, while the [Pentagram agent system](../../sys.md) adds agent-specific authority.
+[Commit message](commit-message.md) defines the structured format for Pentagram commit messages. The document specifies the parseable subject line, narrative body, repository-portability requirements, and required preparation process; the [source-control document](../../source-control.md) owns the shared workflow.

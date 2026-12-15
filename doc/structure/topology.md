@@ -22,7 +22,7 @@ Every level of the hierarchy must express a real relationship. A directory gathe
 
 Order siblings along the normal path of thought. Put prerequisites before dependent material, common paths before exceptional branches, and governing material before dependent detail. Links can provide other routes without weakening the hierarchy's default path.
 
-Documentation surfaces organize recursively by subject boundary (see [partitioning](../../code/style/part.md#scales) for code module and package layout): child directories extract subjects that earn their own surface and index, peer leaf files divide one directory's subject, and `.test.md` companions stay beside their subject. Reserve `test` in documentation filenames for those `.test.md` companions; when testing itself is the document's subject, name it `tst.md`.
+Documentation surfaces organize recursively by subject boundary (see [partitioning: scales](../../code/style/part.md#scales) for code module and package layout): child directories extract subjects that earn their own surface and index, peer leaf files divide one directory's subject, and `.test.md` companions stay beside their subject. Reserve `test` (case-insensitive) in documentation filenames strictly for those `.test.md` companions, and never use `test` in directory names; when testing itself is the subject, use `tst` (such as `tst.md` or `tst/`). See [lint: test companions](../quality/lint.md#test-companions) and [command plane: repository policy](../../zero/README.md#repository-policy).
 
 ## Keep every surface local
 
@@ -32,13 +32,13 @@ Use the smallest system that completely owns the subject. Move documentation upw
 
 A shared contract belongs with the interface or system that defines it; every consumer links to that owner. If no system clearly owns the contract, repair the design boundary before choosing a documentation location. Putting the contract at the repository root would hide the design problem rather than solve it.
 
-Keep documentation with its owner. Reuse does not change ownership, and consumers do not need their own copies.
+Keep documentation with its owner, and keep shared or foundational surfaces free of reverse dependencies. Reuse does not change ownership, and consumers do not need their own copies; likewise, a shared surface must not absorb consumer-specific vocabulary, modes, or workflows, which belong in each consumer's own surface.
 
 ## Build surfaces from indexes, leaves, and companions
 
 Once the owner is clear, the local surface has one entry point: `README.md`. The README identifies the subject, establishes the context needed to use the surface, and leads to more detailed documents when they exist.
 
-Make the introduction before the first H2 expressive rather than enumerative. Use connected prose to explain the subject, frame why it matters, and establish the relationships readers need before choosing a path. Do not summarize every child in the introduction; the child sections below own the inventory.
+Make the introduction before the first H2 expressive rather than enumerative. Use connected prose to explain the subject, frame why it matters, and establish the parent-level relationships readers need before choosing a path. Do not summarize every child in the introduction; the child sections below own the inventory. Keep the introduction to brief parent-level framing: because an index `README.md` permits only one H2 per direct child and no deeper headings ([lint: documentation indexes](../quality/lint.md#documentation-indexes)), normative contracts, shared definitions, and detailed specifications placed in an introduction cannot be anchored or cited independently and belong in leaves.
 
 A README with child documents is an index. An index owns orientation and navigation; it does not absorb content owned by its descendants. Give every child document an H2 heading, one direct link, and a short description of the child's job. These sections form the inventory, and the headings and child documents must correspond one to one.
 
@@ -46,9 +46,9 @@ A leaf owns the detailed content for its subject and does not organize child doc
 
 Index and leaf are exclusive roles: no document should attempt to be both. When a surface has child documents, its index provides the ergonomic and efficient mechanism for traversal and exploration. Move detailed content into leaves instead of mixing that content into the index.
 
-A small surface can remain entirely in its README. Add a leaf when a subject needs independent depth, a distinct path to use, or a stable target. Length alone is not a reason to split a document, and avoiding another file is not a reason to combine unrelated jobs.
+A small surface can remain entirely in its README. Add a leaf when a subject needs independent depth, a distinct path to use, or a stable target—or when keeping deep reference or internal detail in an always-loaded entry surface would burden every reader's context budget. Length alone is not a reason to split a document, and avoiding another file is not a reason to combine unrelated jobs.
 
-A structured format can define a **companion** whose exact path binds it to another repository file. A companion supports its owner without becoming another authority or ordinary navigation child. The format must define discovery, structure, and validation precisely; otherwise make the content a leaf with an index entry. For example, [test: store tests beside their subject](../quality/tst.md#store-tests-beside-their-subject) binds `guide.test.md` to `guide.md` and `parser.test.md` to `parser.rs` when each pair occupies the same directory.
+A structured format can define a **companion** whose exact path binds it to another repository file. A companion supports or validates its owner without becoming another authority or ordinary navigation child. The format must define discovery, structure, and validation precisely; otherwise make the content a leaf with an index entry. For example, [test: store tests beside their subject](../quality/tst.md#store-tests-beside-their-subject) binds `guide.test.md` to `guide.md` and `parser.test.md` to `parser.rs` when each pair occupies the same directory.
 
 ## Give each document one clear job
 
@@ -72,7 +72,7 @@ Reference, generation, and projection let several documents use one governing so
 
 Reference must leave enough context at the point of use. Generation must name a canonical input and use a reproducible transformation. Projection must preserve provenance, scope, and status. None of the three mechanisms creates a second authority.
 
-Purposeful repetition can make a document locally sufficient. Semantic duplication cannot: multiple apparently governing versions will eventually compete or drift.
+Purposeful repetition can make a document locally sufficient, including repeating essential rules on an operating surface so they remain in force before retrieval or after context compaction, provided the repetition links its governing owner and introduces no second authority. Semantic duplication cannot: multiple apparently governing versions will eventually compete or drift.
 
 ## Change the whole topology
 

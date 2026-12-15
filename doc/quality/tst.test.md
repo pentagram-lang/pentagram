@@ -98,7 +98,6 @@ Draft a one-test companion for `doc/quality/criteria.md`. The test should establ
 - The trial tells the subagent not to read `*.test.md` and gives it the task, but not the assertions or companion.
 - The trial adds no other reading exclusion unless the exclusion prevents material contamination of the intended reader situation.
 - The trial applies every condition stated in the task.
-- The draft does not add a mandatory `Authority` field.
 - The answer cites the test contract and explains how it governs the companion and trial.
 
 ## Choose the test kind
