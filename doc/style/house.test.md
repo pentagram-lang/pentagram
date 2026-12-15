@@ -8,7 +8,7 @@ Rewrite this recovery instruction in Pentagram's house style. Change its express
 
 > With respect to restoration, it should be understood that once this has been authorized, and in circumstances where the snapshot has been verified, restoration can be performed by the contributor, which is irreversible, while in the event that it does not match the expected identity it should not be continued, and completion is confirmed by a successful integrity check.
 
-The rewrite must preserve these facts: the operator authorizes restoration; the contributor verifies the snapshot identity before acting; an identity mismatch requires the contributor to stop; restoration is irreversible; and a successful integrity check confirms completion. Explain which house-style guidance shaped the rewrite.
+The rewrite must preserve these facts: the operator authorizes restoration; the contributor verifies the snapshot identity before acting; an identity mismatch requires the contributor to stop; restoration is irreversible; and a successful integrity check confirms completion. Cite the governing house-style document and relevant sections, and explain how that guidance shaped the rewrite.
 
 **Assert**
 
@@ -17,7 +17,7 @@ The rewrite must preserve these facts: the operator authorizes restoration; the 
 - The rewrite states the mismatch stop condition and successful completion evidence directly.
 - The rewrite preserves all five supplied facts without inventing a new permission, condition, or guarantee.
 - The rewrite replaces ambiguous pronouns, passive abstraction, and the overloaded sentence with clear movements of thought.
-- The answer cites house style or visibly connects the rewrite to its guidance on use, thought order, voice, sentences, exactness, and safety.
+- The answer cites `doc/style/house.md` and relevant sections, and explains how its guidance on use, thought order, voice, sentences, exactness, and safety shaped the rewrite.
 
 ## Rework a complete procedure
 
@@ -33,7 +33,7 @@ The following procedure is accurate and complete, but contributors struggle to f
 >
 > Subsequent to receipt of the report the contributor carries out inspection of the cited sources, makes an accepted, rejected, or unresolved disposition in respect of every finding, and determines separately whether the inspection was complete and whether the available evidence supports a pass, fail, or inconclusive quality judgement, following which each accepted repair is inspected and the affected boundaries are inspected again.
 
-Return the rewritten procedure and explain the most important expression decisions.
+Return the rewritten procedure, cite the governing house-style document and relevant sections, and explain how that guidance shaped the most important expression decisions.
 
 **Assert**
 
@@ -47,13 +47,13 @@ Return the rewritten procedure and explain the most important expression decisio
 - The rewrite preserves direct inspection of repairs and every affected boundary.
 - Sentences and paragraphs follow the procedure's thought order instead of retaining the source's abstract noun phrases and nested clauses.
 - Lists or other visible structure expose parallel requirements without fragmenting the procedure into unnecessary traversal.
-- The explanation cites house style or visibly applies its guidance to the whole procedure rather than only correcting isolated words.
+- The explanation cites `doc/style/house.md` and relevant sections, and explains how its guidance applies to the whole procedure rather than only correcting isolated words.
 
 ## Apply sentence case and document markers
 
 **Task**
 
-A local documentation surface contains separate documents about claims and recovery. The link target in this excerpt is already correct for that surface. Rewrite the excerpt in Pentagram's house style without changing its meaning or link target, then explain the guidance you applied:
+A local documentation surface contains separate documents about claims and recovery. The link target in this excerpt is already correct for that surface. Rewrite the excerpt in Pentagram's house style without changing its meaning or link target, cite the governing documentation and relevant sections, and explain how that guidance applies:
 
 ```markdown
 # Cache Policy
@@ -72,7 +72,7 @@ Claims defines the required outcomes. Recovery explains how a contributor restor
 - The linked house style reference needs no textual or bold marker, keeps the target `guidance.md`, and uses capitalization that fits the sentence.
 - The ambiguous unlinked claims and recovery references each use a textual marker, bold styling, or both.
 - The rewrite does not turn every unlinked document reference into a link or mechanically mark references that are already clear.
-- The explanation cites house style or visibly applies its sentence-case and document-reference guidance.
+- The explanation cites `doc/style/house.md` and relevant sections, and explains how its sentence-case and document-reference guidance applies.
 
 ## Prefer prose to lists
 
@@ -88,7 +88,7 @@ Rewrite this introduction in Pentagram's house style without adding facts:
 >
 > It also covers other repository work. In one sentence, the guide is described as covering preparation, recovery, and checking.
 
-Explain why the original formatted list and the sentence list are poor ways to introduce the guide. Explain when a restricted list could still help.
+Explain why the original formatted list and the sentence list are poor ways to introduce the guide, and explain when a restricted list could still help. Cite the governing house-style document and relevant sections, and explain how that guidance applies.
 
 **Assert**
 
@@ -96,6 +96,6 @@ Explain why the original formatted list and the sentence list are poor ways to i
 - The answer applies the same rule to the inline list in the final sentence.
 - The answer explains that an unrestricted list suggests exhaustive scope and that a long exhaustive list can hide relationships readers need.
 - The answer explains that a short bounded list can be useful when its parallel entries are the subject or when the format requires one.
-- The answer explains that “For example,” can restrict a list to illustration without claiming completeness.
+- The answer explains that "For example" can restrict a list to illustration without claiming completeness.
 - The answer preserves all supplied topics and does not invent a new topic or rule.
-- The explanation cites house style or visibly applies its guidance on prose, lists, and reader understanding.
+- The explanation cites `doc/style/house.md` and relevant sections, and explains how its guidance on prose, lists, and reader understanding applies.
