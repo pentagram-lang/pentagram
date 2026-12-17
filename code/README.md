@@ -10,7 +10,7 @@ Writing code that meets that standard depends on a good sense of taste expressed
 
 The `code/` directory defines the mechanics of that taste: how code runs fast, expresses intent, uses patterns, and is judged. Governing documentation for specific subsystems belongs beside those subsystems under the [documentation standards](../doc/README.md); the documents here govern code as a system whose properties emerge through relationships and interactions.
 
-The [manifesto's three aims](../manifesto.md) guide the standards for the code system:
+The three aims in the [Pentagram manifesto](../manifesto.md) guide the standards for the code system:
 
 - **Ergonomics:** make helpful software, and write code that is easy to work with.
 - **Determinism:** make dependable software, and write code that is immediately accessible to reasoning.
@@ -20,11 +20,11 @@ These aims improve the code as a system. They do not make unclear or incorrect c
 
 ## Performance
 
-[Performance](performance/README.md) introduces Pentagram's requirement to be very, very fast for real use cases, and explains how it is accomplished and established at multiple levels.
+[Performance](performance/README.md) defines Pentagram's performance standard: engineering speed through mechanical sympathy and structural work discipline, and verifying it across the software lifecycle with multiple measurement modes.
 
 ## Style
 
-[Style](style/README.md) describes how code expresses intent through useful patterns that make it easy to read, understand, reason about, and change.
+[Style](style/README.md) describes how code expresses intent through structural and textual patterns that keep it legible, predictable, and safe to change.
 
 ## Quality
 

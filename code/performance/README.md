@@ -2,17 +2,17 @@
 
 Within [coding standards](../README.md), this document defines Pentagram's performance standard: how contributors engineer extreme speed into the codebase through mechanical sympathy and structural discipline, and how the measurement mesh defends it across the software lifecycle. The engineering principles govern current work immediately, while the full multi-stage measurement architecture—spanning dedicated `post-merge` bare-metal labs and `field` telemetry—defines target infrastructure not yet built here ([modes of measurement](#modes-of-measurement)).
 
-For external developers, the transformative speed of the compiler and surrounding tooling must be a primary differentiator of the language. Once Pentagram has a self-compiling compiler—a target goal not yet implemented—compiling itself at extreme speed will give visceral proof of Pentagram's [efficiency aim](../../manifesto.md).
+For external developers, the speed of the compiler and surrounding tooling must be a primary differentiator of the language. Once Pentagram has a self-compiling compiler—a target goal not yet implemented—compiling itself at extreme speed will give concrete proof of the [Pentagram manifesto: efficiency](../../manifesto.md#efficiency) aim.
 
-The same high performance standard applies to internal repository tooling, scaled proportionally to each workload's dominant bottleneck. I/O- and subprocess-bound tooling (such as command-plane orchestration) prioritizes eliminating waste such as redundant invocations, duplicate filesystem scans, and startup overhead, whereas CPU- and memory-bound native cores (such as the compiler and runtime) focus on mechanics such as contiguous layouts, allocation discipline, and cache-friendly execution. Applying this discipline internally serves as an active forcing function for the core product while keeping contributor workflows responsive.
+The same performance standard applies to internal repository tooling, scaled to each workload's dominant bottleneck. I/O- and subprocess-bound tooling (for example, command-plane orchestration) prioritizes eliminating redundant invocations, duplicate filesystem scans, and startup overhead. CPU- and memory-bound native cores (for example, the compiler and runtime) prioritize contiguous layouts, allocation discipline, and cache-friendly execution. Applying this discipline internally serves as a forcing function for the core product while keeping contributor workflows responsive.
 
-Achieving extreme speed is essentially about managing work that computations need to perform. The fastest thing is to do nothing or do less work, and then the remaining work needs to be tackled with proper strategy and tactics.
+Achieving extreme speed depends on managing the work a computation performs. Eliminate or reduce unnecessary work first, then structure and execute the remaining work to match the hardware.
 
-Maintaining extreme speed is its own complex problem: it can't be done through a single benchmark or a wall-clock timer. Similar to how comprehensive software quality requires an array of techniques from unit tests to formal verification, performance requires multiple measurement methods working together, each with their own strengths and weaknesses.
+Maintaining extreme speed is its own complex problem: it can't be done through a single benchmark or a wall-clock timer. Similar to how comprehensive software quality requires an array of techniques from unit tests to formal verification, performance requires multiple measurement methods working together, each with its own strengths and weaknesses.
 
 ## Performance lifecycle (the evolutionary spiral)
 
-Treating optimization as something to defer will lead to systemic performance debt, while guessing bottlenecks in advance will just waste time and make a mess. Instead, engineering for speed follows an ongoing evolutionary spiral: **design**, **observe**, and **tune**.
+Deferring performance considerations accumulates systemic performance debt, while optimizing unmeasured bottlenecks wastes effort and adds accidental complexity. Instead, engineering for speed follows an ongoing evolutionary spiral: **design**, **observe**, and **tune**.
 
 **Design** establishes initial ownership boundaries, data structures, and algorithms chosen for deliberate mechanical sympathy. Good design is not premature optimization; it sets up a proactive foundation grounded in past empirical lessons. It favours contiguous memory layouts over pointer indirection, passes borrowed phase views across pipeline boundaries instead of erecting `O(N)` deep-clone walls, relies on immutable shared inputs and exclusive (unshared) mutable buffers or arenas ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)), accounts for data scale regimes, and avoids unconstrained allocations before a single line of code runs.
 
@@ -68,7 +68,7 @@ Managing work is the core of performance engineering. Optimization fails when ef
 
 ### Localize work (structure)
 
-- **Change:** Pack data contiguously in memory to match CPU cache lines and predictable access strides, separating frequently accessed hot fields from cold metadata—the primary aim of Data-Oriented Design (DOD). Pair contiguous storage with explicit ownership ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)): pass borrowed phase views across pipeline boundaries to avoid `O(N)` deep-clone walls, and reuse caller-owned exclusive (unshared) mutable buffers or arenas in place rather than reallocating per step.
+- **Change:** Pack data contiguously in memory to match CPU cache lines and predictable access strides, separating frequently accessed hot fields from cold metadata—the primary aim of data-oriented design. Pair contiguous storage with explicit ownership ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)): pass borrowed phase views across pipeline boundaries to avoid `O(N)` deep-clone walls, and reuse caller-owned exclusive (unshared) mutable buffers or arenas in place rather than reallocating per step.
 
 - **Benefit:** Overcomes the memory wall by keeping execution pipelines saturated from L1 and L2 caches rather than stalling on DRAM, while eliminating allocation churn and unnecessary cross-phase copies. Thoughtful memory layout is often unlocked by thoughtful data transformation and partition design ([partitioning](../style/part.md)).
 
@@ -154,7 +154,7 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 - **Target:** Wall-clock latency timers measure total elapsed physical duration for high-level operations—such as command-line invocations, per-step CLI subcommands, batch transformations, network requests, and frame render intervals.
 
-- **Strengths:** Wall-clock timers directly measure the perceptible latency experienced by developers and callers. They are straightforward to instrument, and ambient per-step CLI timers make slow steps visible immediately in local workflows and command logs without requiring a separate profiling run.
+- **Strengths:** Wall-clock timers directly measure the perceptible latency experienced by contributors, external developers, and callers. They are straightforward to instrument, and ambient per-step CLI timers make slow steps visible immediately in local workflows and command logs without requiring a separate profiling run.
 
 - **Weaknesses:** Elapsed physical time provides coarse aggregate measurements with no internal attribution. It is highly susceptible to host machine noise, operating system scheduling, background processes, and thermal throttling, making it too noisy for automated gating.
 
@@ -162,7 +162,7 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 ### System resource-utilization time series
 
-- **Target:** It samples machine-wide or container-wide resource consumption at regular intervals across a workload, recording time series of CPU core saturation, memory footprint, and disk or network I/O throughput.
+- **Target:** System resource-utilization time series sample machine-wide or container-wide resource consumption at regular intervals across a workload, recording CPU core saturation, memory footprint, and disk or network I/O throughput.
 
 - **Strengths:** Resource timelines expose macro-level hardware underutilization, memory pressure spikes, I/O bottlenecks, and parallelism contention across concurrent workloads. When correlated with other timeline events—such as [timeline traces and spans](#timeline-traces-and-spans)—they show which active operations drive resource spikes or contend for capacity, guiding hardware right-sizing and scheduler tuning.
 
@@ -182,9 +182,9 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 ### Statistical sampling profiling
 
-- **Target:** It periodically samples call stacks on unmodified production binaries to construct execution time and memory allocation profiles.
+- **Target:** Statistical sampling profiling periodically samples call stacks on unmodified production binaries to construct execution-time and memory-allocation profiles.
 
-- **Strengths:** Low runtime overhead, typically between one and three percent, allows profilers to run continuously in production and local developer loops. Sampling quickly identifies hot execution paths and areas of excessive allocation churn without distorting application behaviour.
+- **Strengths:** Low runtime overhead, typically between one and three percent, allows profilers to run continuously in production and local contributor loops. Sampling quickly identifies hot execution paths and areas of excessive allocation churn without distorting application behaviour.
 
 - **Weaknesses:** Sampling produces statistical approximations rather than exact event counts, leaving it vulnerable to sampling bias during short-lived bursts. It also remains blind to off-CPU wait time and thread sleep states without specialized kernel instrumentation.
 
@@ -212,9 +212,9 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 ### Statistical benchmark distributions
 
-- **Target:** It evaluates complete latency distributions (`p50`, `p95`, and `p99`) alongside interior time budgets for constituent phases, derived from controlled, repeated executions on dedicated bare-metal hardware.
+- **Target:** Statistical benchmark distributions capture complete latency percentiles (`p50`, `p95`, and `p99`) alongside interior time budgets for constituent phases, derived from controlled, repeated executions on dedicated bare-metal hardware.
 
-- **Strengths:** Controlled benchmarks measure true physical latency and tail behaviour under repeatable test conditions, establishing statistical confidence against regression thresholds. Tracking interior time budgets establishes explicit quality-of-service (QoS) levels across subsystems and immediately isolates the root cause when a latency target fails.
+- **Strengths:** Controlled benchmarks measure true physical latency and tail behaviour under repeatable test conditions, establishing statistical confidence against regression thresholds. Tracking interior time budgets establishes explicit quality-of-service levels across subsystems and immediately isolates the root cause when a latency target fails.
 
 - **Weaknesses:** Establishing statistical confidence is expensive in execution time and hardware resources. In addition, synthetic benchmark suites can miss latent algorithmic regressions if test inputs fail to represent production scale regimes or wild data distributions.
 
@@ -222,7 +222,7 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 ### Aggregate telemetry and flight recorders
 
-- **Target:** It captures population-wide metric distributions and circular-buffer flight recordings from live production deployments.
+- **Target:** Aggregate telemetry and flight recorders capture population-wide metric distributions and circular-buffer flight recordings from live production deployments.
 
 - **Strengths:** Telemetry exposes real-world unconstrained workloads, rare data shapes, and heterogeneous hardware environments that synthetic test suites fail to anticipate. Flight recorders preserve the causal history leading up to rare tail-latency spikes or failures.
 

@@ -18,7 +18,7 @@ Four structural commitments make partition boundaries hold as a system grows:
 
 - **Elevate effects through layering and abstraction:** A good API lets callers specify _what_ computation or domain operation they need through explicit input and output data, while the partition governs _how_ to achieve it. Stacking partitions turns lower-level effects and mechanics into simpler computation-based APIs (or narrower domain effects) for higher layers, keeping effectful code localized rather than scattered across the codebase.
 
-- **Keep dependencies acyclic and downward-clean:** Dependencies flow strictly from higher-level orchestrators toward lower-level capabilities. Lower layers remain freestanding and know nothing about higher-level concerns such as caller workflows, CLI presentation, or outer-layer effects, so outer effects never leak downward across a boundary.
+- **Keep dependencies acyclic and downward-clean:** Dependencies flow strictly from higher-level orchestrators towards lower-level capabilities. Lower layers remain freestanding and know nothing about higher-level concerns such as caller workflows, CLI presentation, or outer-layer effects, so outer effects never leak downward across a boundary.
 
 - **Choose sound boundary grain:** A partition must carry real conceptual weight. Avoid shallow pass-through wrappers that add indirection without owning a representation, invariant, or effect. Equally, avoid chatty micro-boundaries on hot paths that force per-item cross-boundary calls or defensive deep clones; design batch, slice, or borrowed-view interfaces so data stays contiguous across boundary crossings ([performance: schedule work (execution)](../performance/README.md#schedule-work-execution)).
 
@@ -28,7 +28,7 @@ Partitioning is a recursive discipline applied across every level of software st
 
 - **Expressions:** Partition intermediate evaluation and temporary state within a function using local blocks, statements, and assignments ([expression style](expr.md)). This keeps low-level code from causing confusion in surrounding logic, ensuring function bodies remain clean and readable.
 
-- **Data structures and functions:** Partition domain models across separate data structures, and partition computation across discrete functions ([functional programming](fn.md)). Coherent data and function design allows for easy and direct usage.
+- **Data structures and functions:** Partition domain models across separate data structures, and partition computation across discrete functions ([functional programming](fn.md)). Coherent data and function design makes call sites direct and predictable.
 
 - **Modules (files):** Partition cooperating data structures and functions into modules (represented on disk as separate files). A module enforces privacy rules to hide internal helpers and representation details, exposing only the exported symbols that form its public API.
 
@@ -64,7 +64,7 @@ Good partitioning is the deliberate result of designing an API from the outside 
 
 ## Heuristics
 
-To supplement the method outline above, these heuristics provide practical rules of thumb for evaluating boundaries and guiding code changes during design and maintenance:
+To supplement the method above, the heuristics below offer representative, non-exhaustive rules of thumb for evaluating boundaries and guiding code changes during design and maintenance:
 
 - **One canonical path:** An API must provide one canonical public path for each distinct caller intent. Offering multiple overlapping entry points for the same intent degrades ergonomics and conceals correctness defects. When caller intents diverge, provide separate operations rather than overloading one interface. This rule governs the public contract, not internal execution: a partition may still dispatch to specialized internal fast paths for dominant data shapes behind that single canonical API ([performance: specialize work (structure)](../performance/README.md#specialize-work-structure)), provided every internal path preserves identical semantics.
 

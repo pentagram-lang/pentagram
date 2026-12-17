@@ -85,7 +85,7 @@ Structural Markdown checks—heading hierarchy, unique heading identifiers, loca
 
 ## Nix
 
-Repository packages, developer environments, and toolchain dependencies live in `flake.nix` and `nix/*.nix`.
+Repository packages, development environments, and toolchain dependencies live in `flake.nix` and `nix/*.nix`.
 
 `nixfmt` formats all non-ignored `.nix` files discovered through the Git inventory (filtered to existing non-symlink regular files on disk) during `0 check fmt`, `0 fix fmt`, and `0 watch`.
 

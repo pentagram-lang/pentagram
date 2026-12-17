@@ -2,11 +2,11 @@
 
 Within [style](README.md), this document describes the expression of code at its smallest useful scale. It governs names, statements, local ordering, and other local decisions.
 
-Code must express its task directly so that a contributor can easily work with it line by line: read it, understand it, debug it, and change it.
+Code must express its task directly so that a contributor can read, understand, debug, and change it line by line.
 
 Good expression applies the [Pentagram manifesto](../../manifesto.md) aims in low-level code. Ergonomic expression follows machine execution clearly and remains accessible to edits. Deterministic expression makes interpretation follow predictably from explicit terms and context. Efficient expression carries every needed task without unnecessary programming abstraction or machine work.
 
-[Subtractive design](../../rm/README.md) is essential in all code expressions, because it will let the code state exactly what's needed and nothing else.
+[Subtractive design](../../rm/README.md) applies to every code expression so the code states what is needed and nothing else.
 
 The rules here are shared defaults, not a demand that every unit of code sound the same.
 
@@ -14,7 +14,7 @@ The rules here are shared defaults, not a demand that every unit of code sound t
 
 Begin with the task the code exists to perform. Let the first useful names and expressions establish what enters the computation, what changes, and what result leaves it. Do not make a reader pass through project setup, incidental machinery, or generic orchestration before they can see the task.
 
-A local sequence should make its next useful step apparent. If the result matters, let the path toward that result remain visible. If a condition controls a task, put the condition where the task can be understood. If an effect crosses a boundary, show that boundary rather than hiding it in a helper whose name says little.
+A local sequence should make its next useful step apparent. If the result matters, let the path towards that result remain visible. If a condition controls a task, put the condition where the task can be understood. If an effect crosses a boundary, show that boundary rather than hiding it in a helper whose name says little.
 
 Code should lead to use in the same way that a good document leads to its reader's next need. The reader should not have to begin with the author's history, the order in which the code was discovered, or everything the implementation happens to know.
 
@@ -34,11 +34,11 @@ A short name is efficient only when the reader already has the right meaning for
 
 ## Remove development residue
 
-Exploration is not a source feature. Remove temporary prints, trace variables, commented-out alternatives, diagnostic scaffolding, and branches that exist only to inspect a problem when the investigation is over.
+Exploration is not a source feature. When an investigation ends, remove temporary scaffolding—for example, debug prints, trace variables, commented-out alternatives, and diagnostic branches that exist only to inspect a problem.
 
 A diagnostic that belongs to the running system is not residue. Give it an ordinary name, a deliberate effect boundary, a documented contract where needed, and evidence that covers its behaviour. Do not preserve a temporary mechanism by disguising it as infrastructure.
 
-Project context must not leak into implementation. Do not make a current source file depend on a task, draft, session, conversation, or discovery story that is not part of the code's subject. A contributor who reads the source later must be able to understand its current task without private project records or author memory. And a machine running a clean repo without temporary files must be able to execute correctly.
+Project context must not leak into implementation. Do not make a current source file depend on a task, draft, session, conversation, or discovery story that is not part of the code's subject. A contributor who reads the source later must be able to understand its current task without private project records or author memory. A clean repository checkout without temporary files must execute correctly.
 
 ## Document contracts and justify comments
 

@@ -4,7 +4,7 @@ Within [coding standards](../README.md), style establishes structural and textua
 
 Code style governs low-level expression, functional data and effect design, privacy boundaries, and partition layout across modules and packages. The [documentation standards](../../doc/README.md) govern the meaning, structure, style, and quality of documentation written in or alongside code.
 
-[Performance](../performance/README.md) and [quality](../quality/README.md) own their own standards; clean style cannot rescue incorrect computation or substantiate a performance claim.
+[Performance](../performance/README.md) and [quality](../quality/README.md) define their own standards; clean style cannot rescue incorrect computation or substantiate a performance claim.
 
 ## Expression style
 

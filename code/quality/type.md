@@ -77,7 +77,7 @@ Sufficiently expressive languages also allow contributors to **raise the effecti
 
 Ergonomics is an integral aspect of type safety, not a competing goal. In [environment engineering](../../env/README.md), code and documentation together form the working environment that shapes how contributors understand, write, change, and test a system. When strong types are straightforward to understand, construct, compose, and inspect, the safe path is naturally the easiest path to follow.
 
-When contributors feel tempted to punch holes in strong types for convenience—such as widening private invariant-bearing fields to public, exposing unchecked constructors, weakening domain types back to raw primitives, or adding invalid dummy states to simplify setup or tests (see [unacceptable test practices](tst.md#unacceptable-test-practices))—treat that impulse as a signal that the type system as an environment is not working well. If legitimate call sites or tests struggle to assemble valid values or see how types fit together, that friction actively pressures contributors to bypass safety.
+When contributors feel tempted to punch holes in strong types for convenience—such as widening private invariant-bearing fields to public, exposing unchecked constructors, weakening domain types back to raw primitives, or adding invalid dummy states to simplify setup or tests (see [test: unacceptable test practices](tst.md#unacceptable-test-practices))—treat that impulse as a signal that the type system as an environment is not working well. If legitimate call sites or tests struggle to assemble valid values or see how types fit together, that friction actively pressures contributors to bypass safety.
 
 Resolving that friction without sacrificing guarantees—especially during advanced type work—requires a strong understanding of language mechanics and careful judgement in applying them so the type system is both safe and easy to use. Apply language features such as focused constructors, composable transformation helpers, inference-friendly signatures, zero-cost views or conversions, and valid test-data builders so invariants remain sound while everyday use stays direct and readable.
 
@@ -205,7 +205,7 @@ The tools below form a progression from foundational program wiring to advanced 
 
 ## Type-checking performance
 
-Type checking is a computational workload governed by [performance](../performance/README.md). Unbounded type complexity can make check times grow superlinearly, stalling vital feedback in the `dev loop` and slowing `pre-merge` gates (see [performance: modes of measurement](../performance/README.md#modes-of-measurement) and [test: testing lifecycle and combinable axes](tst.md#testing-lifecycle-and-combinable-axes)) just like an expensive test suite.
+Type checking is a computational workload governed by [performance](../performance/README.md). Unbounded type complexity can make check times grow superlinearly, stalling vital feedback in the `dev loop` and slowing `pre-merge` gates (see [performance: modes of measurement](../performance/README.md#modes-of-measurement) and [test: testing lifecycle and combinable axes](tst.md#testing-lifecycle-and-combinable-axes)) like an expensive test suite.
 
 Two mechanisms drive most type-checking slowdowns. Locally, heavy type-level work—such as deeply nested generics or wide trait search spaces—can push the compiler into combinatorial inference. Globally, sharing rich types across many modules couples the type graph so a small change forces wide re-checking.
 

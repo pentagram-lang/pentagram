@@ -68,7 +68,7 @@ How a test is written determines how effectively it catches and explains defects
 
 - **Assert whole, exact composite values in concrete-expectation tests:** Whenever a test verifies a known concrete outcome—for example, example-based unit, integration, system, or snapshot tests—assert equality against the complete expected composite value rather than isolated fields or loose predicates (such as checking only that a status succeeded or that an ID is non-zero). Use language features that provide structural equality on composed data structures (such as derived equality traits or value-equality records) so nested structures compare in a single assertion, and make generated values such as unique IDs, counters, and timestamps deterministic in tests so they appear verbatim in the expected value. When constructing large composite expectations, write the test initially with dummy expected data, run a characterization pass to observe the exact full output, and—after verifying that the output is genuinely correct—use it as the expected value or snapshot. Because a deterministic concrete-expectation test has only one valid expectation, write its assertion code in straight-line form—free of nested conditionals, branching, or error recovery—so any deviation across any field fails immediately. Relational and universal techniques—such as [property-based testing](#property-based-testing), [metamorphic testing](#metamorphic-testing), [differential testing](#differential-testing), and [fuzz testing](#fuzz-testing)—intentionally assert mathematical laws, structural invariants, or cross-implementation agreement rather than a single hardcoded composite value, while still keeping their assertion logic direct and free of error-hiding branches.
 
-- **Provide self-contained failure feedback:** When a test fails, its initial failure output should make the defect clear—or provide enough information to construct a minimal reproduction directly from that output—without requiring a contributor to add temporary instrumentation or re-run under a debugger just to see what went wrong. Whole-value equality diffs and clear input reporting support this directly.
+- **Provide self-contained failure feedback:** When a test fails, its initial failure output should make the defect clear—or provide enough information to construct a minimal reproduction directly from that output—without requiring a contributor to add temporary instrumentation or re-run under a debugger to see what went wrong. Whole-value equality diffs and clear input reporting support this directly.
 
 - **Factor test code as functional transformations:** Test code is first-class repository code and must follow [functional programming](../style/fn.md). Factor repetitive setup, execution, and comparison mechanics into clean, composable functions over explicit test data so that each individual test expresses only the essential inputs, transformation, and expected output that make that test meaningful. Make sure that factoring cooperates with the test infrastructure rather than degrading failure attribution: when extracting assertion helpers or structuring case-based tests, use the language's caller-tracking or parameterized-test mechanisms (or return values to assert at the top level) so that independent failures are reported clearly and point directly to the specific failing test case rather than an internal helper line.
 
@@ -104,11 +104,11 @@ The total value and total cost of the repository's test suite are the sum of the
 
 The following practices are forbidden in committed tests because they corrupt production design, hide concurrency or timing defects, or degrade suite performance:
 
-- **Source-code text audits:** Committed tests must not scan implementation source files for tokens, strings, or regular-expression patterns as a substitute for testing behaviour (though uncommitted run-once scripts in `.tmp/`, as described in [verify removals in subtractive design](../../rm/README.md#verify-removals), remain useful for verifying broad removals during refactoring).
+- **Source-code text audits:** Committed tests must not scan implementation source files for tokens, strings, or regular-expression patterns as a substitute for testing behaviour (though uncommitted run-once scripts in `.tmp/`, as described in [subtractive design: verify removals](../../rm/README.md#verify-removals), remain useful for verifying broad removals during refactoring).
 
 - **Testing dead code used only by tests:** Implementation code that has no production callers must not be kept alive solely because a test exercises it. Apply [subtractive design](../../rm/README.md) and delete both the dead implementation code and its tests.
 
-- **Weakening strong types for testing:** Never loosen type invariants, widen field visibility, make required fields optional, or replace [type](type.md)-safe representations with raw primitives just to make test construction easier.
+- **Weakening strong types for testing:** Never loosen type invariants, widen field visibility, make required fields optional, or replace [type](type.md)-safe representations with raw primitives to simplify test construction.
 
 - **Compromising API design for tests:** Do not distort module boundaries, export private internals, or pollute production function signatures with test-only parameters to accommodate a test. If a boundary is genuinely awkward to test, repair the data and function design using [functional programming](../style/fn.md) and [partitioning](../style/part.md) so the real interface is clean for all callers.
 
@@ -126,15 +126,15 @@ The following practices are forbidden in committed tests because they corrupt pr
 
 ## Test performance and codebase scaling
 
-Because the test suite executes continuously across every contributor iteration and CI pipeline, managing test cost is a performance problem. Every principle in [performance](../performance/README.md)—the evolutionary spiral of design, observe, and tune, along with the disciplines of eliminating, reducing, bounding, localizing, moving, specializing, scheduling, overlapping, and parallelizing work—applies directly to the test suite itself.
+Because the test suite executes continuously across every contributor iteration and CI pipeline, managing test cost is a performance problem. Every principle in [performance](../performance/README.md)—the evolutionary spiral of design, observe, and tune, along with [performance: disciplines of work](../performance/README.md#disciplines-of-work)—applies directly to the test suite itself.
 
-In fact, test performance operates at a severe structural disadvantage compared to the performance of the main software:
+Test performance operates at a structural disadvantage compared to the performance of the main software:
 
 - **Main software executes finite task paths.** Regular execution traverses only the specific code paths required for a single task and input. Even in a large codebase, this can be designed to run a small fraction of the system and complete quickly.
 
 - **Tests must traverse the entire codebase.** To maintain coverage, the test suite must exercise every subsystem, every feature, every invariant, and every error path across the whole repository. There is no way to skip coverage across the codebase without leaving defects unguarded.
 
-As a software project grows toward its peak codebase size—which software design and [subtractive design](../../rm/README.md) must keep bounded rather than growing without limit, even as active development continues—the total work required of the test suite scales with the entire codebase. Consequently, test costs must be acceptable both while the project is ramping up and once it reaches peak size. Scaling up with zero or negative headroom on test performance is fatal: a suite that barely meets latency budgets when the codebase is small will grind development to a halt long before the project reaches maturity.
+As a software project grows towards its peak codebase size—which software design and [subtractive design](../../rm/README.md) must keep bounded rather than growing without limit, even as active development continues—the total work required of the test suite scales with the entire codebase. Consequently, test costs must be acceptable both while the project is ramping up and once it reaches peak size. Scaling up with zero or negative headroom on test performance is fatal: a suite that barely meets latency budgets when the codebase is small will grind development to a halt long before the project reaches maturity.
 
 To defend that headroom, test performance must be productionized immediately rather than deferred:
 
@@ -162,7 +162,7 @@ The automated CI mechanisms specified below—the append-only test-result databa
 
 In the target CI architecture, all `pre-merge` and `post-merge` test runs record their observations in a bounded, append-only database keyed by source revision and the fully-qualified name of each test, alongside each test's start and end timestamps and the run's resource-utilization time series. Two signals are derived from this history:
 
-- **Definitive flaky test set (`post-merge` only):** From the append-only history of non-`inconclusive` `post-merge` runs on `main` (see [infrastructure failure escape hatches](#infrastructure-failure-escape-hatches)), any test still present in the repository whose recorded outcomes both pass and fail on the same `main` source revision belongs to the computed flaky test set. Bounded truncation of older database records is suspended whenever this set is non-empty, ensuring that flake evidence cannot age out before the flake is resolved.
+- **Definitive flaky test set (`post-merge` only):** From the append-only history of non-`inconclusive` `post-merge` runs on `main` (see [infrastructure failure escape hatches](#infrastructure-failure-escape-hatches)), any test still present in the repository whose recorded outcomes both pass and fail on the same `main` source revision belongs to the **flaky test set**. Bounded truncation of older database records is suspended whenever the flaky test set is non-empty, ensuring that flake evidence cannot age out before the flake is resolved.
 
 - **Per-test error rates (`pre-merge` and `post-merge`):** Across all `pre-merge` and `post-merge` runs, the database computes per-test failure rates to provide a broader heuristic picture of test health. A high error rate surfaces unproven flakiness (such as seed-dependent or environment-sensitive failures that did not flip on a single `main` revision) as well as high susceptibility to churn (brittle tests that repeatedly break during normal branch development and warrant redesign or removal).
 
@@ -174,17 +174,17 @@ In this target architecture, automated flake detection and enforcement anchor on
 
 - **Timeout flakes:** Per-test time limits exist both to catch wedges and to enforce test performance goals. Every test must maintain substantial headroom below its time limit so that normal execution variance never triggers a timeout. If a test flips between passing and exceeding its per-test time limit on the same `main` revision, that is a legitimate test flake.
 
-- **Hard `pre-merge` stop:** While the definitive flaky test set is non-empty, no `pre-merge` check will pass if any test in that set exists in the branch under test (or, if blocking all unrelated changes proves too onerous at scale, rules may scope the `pre-merge` block to changes related to the fully-qualified names of the flaky tests). Unblocking `pre-merge` requires [flake resolution](#flake-resolution).
+- **Hard `pre-merge` stop:** While the flaky test set is non-empty, no `pre-merge` check will pass if any test in that set exists in the branch under test (or, if blocking all unrelated changes proves too onerous at scale, rules may scope the `pre-merge` block to changes related to the fully-qualified names of the flaky tests). Unblocking `pre-merge` requires [flake resolution](#flake-resolution).
 
 ### Flake handling in the dev loop and pre-merge
 
 While working on a branch, contributors run targeted subject-matter tests manually in the `dev loop` and run the full suite automatically in `pre-merge`. Neither stage retries failing tests automatically—both because unmerged branches undergo constant history rewrites, forks, and joins, and because automatic retries on a branch would mask newly introduced flakes right when they should be caught.
 
-When a test fails in the `dev loop` or `pre-merge` and then passes on a manual re-run without a relevant code change, never brush the failure off just because the re-run turned green:
+When a test fails in the `dev loop` or `pre-merge` and then passes on a manual re-run without a relevant code change, never dismiss the failure because the re-run turned green:
 
 - **If the branch introduced the flake:** Apply [flake resolution](#flake-resolution) directly on the branch before merging.
 
-- **If the flake appears unrelated to the branch (or its origin is unclear):** Validate and escalate it outside the branch by re-running that specific test repeatedly in `post-merge` on `main`. If the test flips on `main`, it enters the definitive flaky test set automatically—making the flake visible to all contributors and blocking `pre-merge` so contributors can coordinate on [flake resolution](#flake-resolution) rather than silently absorbing random failures across separate branches. If the test holds steady on `main`, treat the non-determinism as introduced or exposed by the branch and resolve it before merging.
+- **If the flake appears unrelated to the branch (or its origin is unclear):** Validate and escalate it outside the branch by re-running that specific test repeatedly in `post-merge` on `main`. If the test flips on `main`, it enters the flaky test set automatically—making the flake visible to all contributors and blocking `pre-merge` so contributors can coordinate on [flake resolution](#flake-resolution) rather than silently absorbing random failures across separate branches. If the test holds steady on `main`, treat the non-determinism as introduced or exposed by the branch and resolve it before merging.
 
 ### Flake resolution
 
@@ -192,7 +192,7 @@ Whether a flake is caught in the `dev loop`, spotted during `pre-merge`, or prov
 
 - **Evaluate whether the test is worth keeping:** A flaky test may not be worth maintaining at all, or may not be worth keeping in its current form. Apply [engineering judgement](#engineering-judgement) and [subtractive design](../../rm/README.md): if the test's value does not justify its cost, or if a simpler, higher-signal check can replace it, delete or simplify the test.
 
-- **Investigate suspected implementation non-determinism:** Independently of whether the test is kept, simplified, or deleted, sufficient suspicion of implementation non-determinism—such as a concurrency race, unseeded randomness, or ordering bug in production code—triggers a root-cause investigation and fix within the practical limits of the subject matter and available resources (as established in [acceptance criteria in the contribution guide](../../CONTRIBUTING.md#acceptance-criteria)).
+- **Investigate suspected implementation non-determinism:** Independently of whether the test is kept, simplified, or deleted, sufficient suspicion of implementation non-determinism—such as a concurrency race, unseeded randomness, or ordering bug in production code—triggers a root-cause investigation and fix within the practical limits of the subject matter and available resources (as established in [contributing: acceptance criteria](../../CONTRIBUTING.md#acceptance-criteria)).
 
 - **Fix poorly written test code:** A flake can also stem from poorly written test code, such as violated hermeticity, timing assumptions, or shared mutable state. When the test is kept, fix the defect in the test. Even when the individual test is deleted or simplified, investigate and fix the defect if suspicion points to shared test helpers, fixtures, or harness code that other tests rely on.
 
@@ -200,11 +200,11 @@ Whether a flake is caught in the `dev loop`, spotted during `pre-merge`, or prov
 
 ### Infrastructure failure escape hatches
 
-Most infrastructure failures—such as a runner losing network connectivity during setup or crashing entirely—render an entire test run obviously incomplete. However, localized or transient infrastructure failures can break specific tests during a run and recover for a retry, making healthy tests appear to flake on that source revision.
+Most infrastructure failures—such as a runner losing network connectivity during setup or crashing entirely—leave the entire test run incomplete. However, localized or transient infrastructure failures can break specific tests during a run and recover for a retry, making healthy tests appear to flake on that source revision.
 
-To prevent infrastructure faults from poisoning the computed flaky set without ever allowing a broken run to pass as green, the target CI system provides two run-level escape hatches that classify an entire test run as `inconclusive` (matching the outcome model for [weighing adequate evidence in criteria](criteria.md#weigh-adequate-evidence)):
+To prevent infrastructure faults from poisoning the flaky test set without ever allowing a broken run to pass as green, the target CI system provides two run-level escape hatches that classify an entire test run as `inconclusive` (matching the outcome model in [criteria: weigh adequate evidence](criteria.md#weigh-adequate-evidence)):
 
-- **Audited post-hoc run override:** An operator or contributor can append an audited override record that reclassifies a completed test run as `inconclusive` when investigation confirms an underlying infrastructure failure. Because the flaky tests set is computed only over non-`inconclusive` runs, excluding the overridden run removes a test from the computed flaky set unless other valid runs independently establish that the test flaked.
+- **Audited post-hoc run override:** An operator or contributor can append an audited override record that reclassifies a completed test run as `inconclusive` when investigation confirms an underlying infrastructure failure. Because the flaky test set is computed only over non-`inconclusive` runs, excluding the overridden run removes a test from the flaky test set unless other valid runs independently establish that the test flaked.
 
 - **Programmatic run cancellation:** When a test interacts with a legitimate external or host test dependency—such as a test object store service, kernel subsystem, or hardware device—and detects that the dependency itself is unavailable or unhealthy, the test can programmatically cancel the entire test run and record the run as `inconclusive`. This prevents an infrastructure outage from being recorded as an owned test failure or flake while refusing to silently skip the test.
 
@@ -248,13 +248,13 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 - **Strengths:** Integration tests catch interface mismatches, broken assumptions across boundaries, and composition bugs that isolated unit tests miss. Because they interact with modules as an external caller does, writing an integration test serves as an immediate local test of public API design, revealing whether interfaces compose ergonomically or force awkward plumbing on callers.
 
-- **Weaknesses:** They carry higher setup and runtime cost than unit tests, and a failure requires narrowing down which step in the composed chain broke the contract.
+- **Weaknesses:** Integration tests carry higher setup and runtime cost than unit tests, and a failure requires narrowing down which step in the composed chain broke the contract.
 
 - **Ideal stages:** Integration tests belong in the `dev loop` and `pre-merge` gates.
 
 ### System testing
 
-- **Target:** It drives the complete system from full external inputs to full external outputs with no code-level mocks (using only system-level mocks when necessary).
+- **Target:** System testing drives the complete system from full external inputs to full external outputs with no code-level mocks (using only system-level mocks when necessary).
 
 - **Strengths:** System tests verify exact external expectations end-to-end. Because they couple exclusively to the public external surface, they survive all forms of internal refactoring without requiring test rewrites.
 
@@ -266,17 +266,17 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Input partitioning
 
-- **Target:** It divides an input domain into equivalence classes where behaviour should be uniform, testing representative interior values, exact boundary values between classes (`0`, `1`, `-1`, empty, single-element, capacity limits), and covering combinations of parameters (chosen directly, generated as combinatorial covering arrays, or used to stratify generators).
+- **Target:** Input partitioning divides an input domain into equivalence classes where behaviour should be uniform, testing representative interior values, exact boundary values between classes (`0`, `1`, `-1`, empty, single-element, capacity limits), and covering combinations of parameters (chosen directly, generated as combinatorial covering arrays, or used to stratify generators).
 
 - **Strengths:** Partitioning maximizes defect detection per test case with minimal runtime cost, directly targeting the off-by-one, boundary, and parameter-interaction errors where logic most frequently fails.
 
-- **Weaknesses:** It relies on the partition model matching the implementation's actual control flow; if an unexpected branch or hidden state interaction splits an assumed equivalence class so that behaviour inside the class is not uniform, testing only representative values from each partition can miss it.
+- **Weaknesses:** Input partitioning relies on the partition model matching the implementation's actual control flow; if an unexpected branch or hidden state interaction splits an assumed equivalence class so that behaviour inside the class is not uniform, testing only representative values from each partition can miss it.
 
-- **Ideal stages:** This technique belongs in the `dev loop` and `pre-merge` gates as the primary discipline for structuring test cases.
+- **Ideal stages:** Input partitioning belongs in the `dev loop` and `pre-merge` gates as the primary discipline for structuring test cases.
 
 ### Snapshot testing
 
-- **Target:** It compares complete, complex structured outputs—such as abstract syntax trees, intermediate representations, formatted source code, or compiler diagnostics—against recorded reference snapshots.
+- **Target:** Snapshot testing compares complete, complex structured outputs—such as abstract syntax trees, intermediate representations, formatted source code, or compiler diagnostics—against recorded reference snapshots.
 
 - **Strengths:** Snapshot tests capture rich structural output in full detail without requiring hundreds of brittle, hand-written field assertions, making unexpected changes across complex outputs immediately visible in diffs.
 
@@ -286,7 +286,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Property-based testing
 
-- **Target:** It asserts universal invariants—such as round-trip invertibility, idempotence, algebraic laws, or structural preservation—across structured inputs generated randomly from a seeded distribution.
+- **Target:** Property-based testing asserts universal invariants—such as round-trip invertibility, idempotence, algebraic laws, or structural preservation—across structured inputs generated randomly from a seeded distribution.
 
 - **Strengths:** Property-based tests explore input combinations that contributors rarely think to write by hand, uncovering edge cases across wide input spaces while keeping test code concise.
 
@@ -296,7 +296,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Exhaustive small-scope testing
 
-- **Target:** It deterministically enumerates and tests every possible valid input up to a small structural size bound—such as all expression trees up to depth three, all small control-flow graphs, or all bit-width boundary combinations.
+- **Target:** Exhaustive small-scope testing deterministically enumerates and tests every possible valid input up to a small structural size bound—such as all expression trees up to depth three, all small control-flow graphs, or all bit-width boundary combinations.
 
 - **Strengths:** Because most defects that do not depend on scale already manifest on small inputs, exhaustive small-scope testing provides complete certainty within that bound, requires no randomness, and never flakes.
 
@@ -306,17 +306,17 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Metamorphic testing
 
-- **Target:** It verifies systems where computing the exact expected output for an arbitrary complex input is impractical, by applying a known domain transformation to an input (such as renaming local variables, permuting independent declarations, or inserting dead code) and asserting the known mathematical relationship between the original and transformed outputs.
+- **Target:** Metamorphic testing verifies systems where computing the exact expected output for an arbitrary complex input is impractical, by applying a known domain transformation to an input (such as renaming local variables, permuting independent declarations, or inserting dead code) and asserting the known mathematical relationship between the original and transformed outputs.
 
 - **Strengths:** Metamorphic testing enables automated verification of complex pipelines like compiler optimizations and type inference across vast corpora of programs without needing precalculated expected outputs for each input.
 
-- **Weaknesses:** It checks only the relative consistency required by the chosen transformation relation; a defect that affects both the original and transformed inputs identically will go undetected.
+- **Weaknesses:** Metamorphic testing checks only the relative consistency required by the chosen transformation relation; a defect that affects both the original and transformed inputs identically will go undetected.
 
 - **Ideal stages:** Lightweight metamorphic checks fit `pre-merge`, while large-scale metamorphic campaigns across generated corpora belong in `post-merge`.
 
 ### Model-based stateful testing
 
-- **Target:** It generates coherent sequences of operations against a stateful system and compares the real implementation's state transitions and return values after every step against a simplified, trusted reference state machine.
+- **Target:** Model-based stateful testing generates coherent sequences of operations against a stateful system and compares the real implementation's state transitions and return values after every step against a simplified, trusted reference state machine.
 
 - **Strengths:** Stateful sequences uncover deep bugs caused by temporal ordering, resource lifecycle transitions, cache invalidation, and interleaved mutation that single-call input-output tests cannot reach.
 
@@ -326,7 +326,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Differential testing
 
-- **Target:** It feeds identical inputs into two or more implementations of the same contract—such as a bootstrap compiler and a self-hosted compiler, an unoptimized reference implementation and an optimized fast path, or a previous version and a candidate change—and asserts that their observable outputs agree.
+- **Target:** Differential testing feeds identical inputs into two or more implementations of the same contract—such as a bootstrap compiler and a self-hosted compiler, an unoptimized reference implementation and an optimized fast path, or a previous version and a candidate change—and asserts that their observable outputs agree.
 
 - **Strengths:** Differential testing uses one implementation to check another across arbitrarily complex inputs without manual expectation writing, catching subtle semantic divergences immediately.
 
@@ -336,9 +336,9 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Fuzz testing
 
-- **Target:** It feeds mutated or generated inputs into a target entry point—using instrumented coverage guidance to observe which branches and state transitions each input reaches, and retaining inputs that discover new execution paths for further mutation—to uncover panics, crashes, memory safety violations, infinite loops, and pathological resource spikes. Raw byte fuzzing targets boundary decoders, lexers, and parsers, while domain-guided (structure-aware or grammar-guided) fuzzing mutates valid syntax trees or typed programs to penetrate deep compiler and runtime phases.
+- **Target:** Fuzz testing feeds mutated or generated inputs into a target entry point—using instrumented coverage guidance to observe which branches and state transitions each input reaches, and retaining inputs that discover new execution paths for further mutation—to uncover panics, crashes, memory safety violations, infinite loops, and pathological resource spikes. Raw byte fuzzing targets boundary decoders, lexers, and parsers, while domain-guided (structure-aware or grammar-guided) fuzzing mutates valid syntax trees or typed programs to penetrate deep compiler and runtime phases.
 
-- **Strengths:** Coverage-guided mutation and domain-aware generators steer exploration directly toward unvisited branches rather than sampling blindly, relentlessly discovering dark corners of the state space that contributors overlook and producing concrete, reproducible counterexample inputs whenever a crash or assertion failure is found.
+- **Strengths:** Coverage-guided mutation and domain-aware generators steer exploration directly towards unvisited branches rather than sampling blindly, relentlessly discovering dark corners of the state space that contributors overlook and producing concrete, reproducible counterexample inputs whenever a crash or assertion failure is found.
 
 - **Weaknesses:** Fuzzing is an open-ended search that consumes substantial CPU time to reach deep paths, and without strong internal assertions or differential comparisons across implementations it primarily detects crashes and hangs rather than silent semantic miscomputations.
 
@@ -348,7 +348,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Deterministic simulation testing
 
-- **Target:** It replaces the nondeterministic operating environment beneath the code—clocks, timers, asynchronous I/O completions, network packet delivery, disk faults, and thread or atomic interleavings—with a deterministic, seed-controlled simulator or stateless model checker.
+- **Target:** Deterministic simulation testing replaces the nondeterministic operating environment beneath the code—clocks, timers, asynchronous I/O completions, network packet delivery, disk faults, and thread or atomic interleavings—with a deterministic, seed-controlled simulator or stateless model checker.
 
 - **Strengths:** Simulation and schedule exploration systematically expose invalid dependencies on system timing, message ordering, partial I/O failure, and thread interleaving that normal mocks never model and that otherwise manifest only as rare, irreproducible production flakes.
 
@@ -368,7 +368,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Dynamic sanitizer testing
 
-- **Target:** It executes existing test suites under compiler-instrumented runtimes or abstract machine interpreters (such as AddressSanitizer, ThreadSanitizer, UndefinedBehaviorSanitizer, and Miri) to check memory safety, pointer provenance, aliasing rules, uninitialized reads, arithmetic overflow, and data races at the instruction level.
+- **Target:** Dynamic sanitizer testing executes existing test suites under compiler-instrumented runtimes or abstract machine interpreters (such as AddressSanitizer, ThreadSanitizer, UndefinedBehaviorSanitizer, and Miri) to check memory safety, pointer provenance, aliasing rules, uninitialized reads, arithmetic overflow, and data races at the instruction level.
 
 - **Strengths:** Sanitizers and machine-model interpreters detect undefined behaviour and subtle memory or concurrency bugs the exact moment they occur, even when the corrupted operation happens to produce the expected high-level test output on a given machine.
 
@@ -378,7 +378,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Formal verification testing
 
-- **Target:** It uses SMT solvers, symbolic execution engines, bounded model checkers, or theorem provers to mechanically test whether core algorithms, type-system rules, or memory invariants hold across all symbolic paths or mathematical states within a specification.
+- **Target:** Formal verification testing uses satisfiability modulo theories (SMT) solvers, symbolic execution engines, bounded model checkers, or theorem provers to mechanically test whether core algorithms, type-system rules, or memory invariants hold across all symbolic paths or mathematical states within a specification.
 
 - **Strengths:** Formal verification tests examine every path within their verification boundary simultaneously, uncovering subtle corner cases in critical algorithms, reference-counting protocols, or compiler invariants that random sampling can miss.
 
@@ -388,7 +388,7 @@ For example, a contributor might combine an `integration` scope with `property-b
 
 ### Mutation testing
 
-- **Target:** It tests the quality of the test suite itself by systematically injecting small syntactic faults (mutants)—such as flipping relational operators, removing statements, or altering return values—into the implementation source code and verifying that at least one test fails for each mutant.
+- **Target:** Mutation testing evaluates the quality of the test suite itself by systematically injecting small syntactic faults (mutants)—such as flipping relational operators, removing statements, or altering return values—into the implementation source code and verifying that at least one test fails for each mutant.
 
 - **Strengths:** Mutation testing directly measures test falsifiability rather than mere line execution coverage, exposing dead code and weak tests that execute code paths without actually asserting their results.
 

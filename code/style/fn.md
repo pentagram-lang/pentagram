@@ -1,14 +1,14 @@
 # Functional programming
 
-Within [style](README.md), this guide applies the [lead-to-use rule in expression style](expr.md#lead-to-use) to the design of data structures and functions. Lead with the data task the program exists to perform. Understand the input and output data meaning, valid cases, and relationships before choosing representation. The task gives the functions their purpose; the data makes their obligations precise.
+Within [style](README.md), this guide applies the [expression style: lead to use](expr.md#lead-to-use) rule to the design of data structures and functions. Lead with the data task the program exists to perform. Understand the input and output data meaning, valid cases, and relationships before choosing representation. The task gives the functions their purpose; the data makes their obligations precise.
 
 Composition connects data and functions along the task's path. Each result becomes input to the next useful step, carrying the data towards the required result. Subproblems become local data and functions, which readers can follow along the full task path. This is the pattern for composing clearly correct programs and changing them with confidence.
 
-To achieve clearly correct data structure and function design, the principles of [subtractive design](../../rm/README.md) need to be applied at all levels. This removes accidental complexity, leaving the exact data and computations required, all plainly legible.
+Apply [subtractive design](../../rm/README.md) at every level of data-structure and function design. Pruning everything extraneous removes accidental complexity and leaves the exact data and computations required, all plainly legible.
 
 ## What is a function?
 
-Before data and functions can be properly designed, precise definitions of a few core terms are needed:
+Sound data and function design depends on five core terms:
 
 - A **program** is executable code that performs a task.
 
@@ -16,7 +16,7 @@ Before data and functions can be properly designed, precise definitions of a few
 
 - Relative to a given layer's boundary, a **computation** transforms explicit **input** data into explicit **output** data without observable interaction outside that contract, while an **effect** reads, mutates, or interacts with state or systems beyond those explicit inputs and outputs. What counts as an effect at a lower layer—such as exclusive local mutation, a storage transaction, or bounded I/O—can be encapsulated inside a [partitioning](part.md) boundary so higher layers see a computation-based API.
 
-- A **function** is a computation unit that can be called with explicit input data and produces explicit output data. Its meaning is determined by the transformation it represents, and so it can be analysed and manipulated using mathematical laws.
+- A **function** is a computation unit called with explicit input data to produce explicit output data. Because the transformation it represents defines its meaning, contributors can analyze and manipulate a function using mathematical laws.
 
 - In contrast, a **subroutine** is a procedural unit of code for executing arbitrary instructions, which does not necessarily encode a genuine function (even if a language uses syntax like `fn`).
 
@@ -46,7 +46,7 @@ Follow this six-step recipe to design each function:
 
 When a task is too large for a single function, divide it into distinct data transformations, design each function with this recipe, and compose them. When the full problem is complex, design the core computation first and add requirements through iterative refinement.
 
-By subtractive design with this method, the resulting data structures and functions will be defined to match exactly what the task requires, and nothing extra.
+Following this recipe with subtractive design produces data structures and functions that match what the task requires and nothing extra.
 
 ## Compose transformations through data and functions
 
@@ -58,9 +58,9 @@ Then assemble the data and function composition together along distinct, complem
 
 - **Compose data structures to build more complex meaning.** Combine values into compound types to represent related facts, or use sum types to represent distinct alternatives. A data structure should never take on extra fields or incidental containers that add no useful meaning to the task.
 
-- **Compose functions to execute more complex computations.** Connect functions into a direct chain that moves the data from its initial inputs to the final result. Do not take unnecessary detours in the dataflow: every function in the chain should advance the computation toward its outcome, without ceremonial wrapper layers or pointless indirection.
+- **Compose functions to execute more complex computations.** Connect functions into a direct chain that moves the data from its initial inputs to the final result. Do not take unnecessary detours in the dataflow: every function in the chain should advance the computation towards its outcome, without ceremonial wrapper layers or pointless indirection.
 
-Data structures and functions fit together so that every function consumes only the data it needs for its computation, and produces only what the next step expects. A narrow interface is not an attempt at future reuse; it bounds what the function can depend on and keeps each step easy to make clearly correct.
+Data structures and functions fit together so that every function consumes only the data it needs for its computation, and produces only what the next step expects. A narrow interface is not an attempt at future reuse; it bounds what the function can depend on and keeps each step small enough to verify directly.
 
 The order of composition and dataflow should build a clear story of the program's execution. When data moves directly through explicit transformations, readers can follow the logic from input to result without having to track ambient state or unravel hidden execution paths.
 
@@ -86,13 +86,13 @@ Use language ownership, immutability, and reference rules where available to enf
 
 ### Building state machines
 
-One useful technique for dealing with shared mutable state is to introduce an explicit state machine that operates as a computation on state data with old state and an event as input, and new state as output.
+To manage evolving state without shared mutation, model it as an explicit state machine: a transition function that takes the previous state and an event as input and returns the next state as output.
 
-When written like this, all code is protected from external mutation, leaving state change to specific state transition functions. And the normal data and function design process applies, allowing all of its tools like building examples and testing boundary cases.
+This structure isolates state changes inside explicit transition functions and protects the rest of the codebase from external mutation. Because each transition is an ordinary computation, the six-step design recipe—including worked examples and boundary-case tests—applies directly.
 
 ## Make effects explicit
 
-Most real tasks cannot be expressed solely as computations at a single level: they also interact with effects such as external systems, persistent storage, clocks, or shared state.
+Most real tasks go beyond single-level computation: they also interact with effects such as external systems, persistent storage, clocks, or shared state.
 
 Design code so that the large majority consists of functions transforming explicit input data into output data, because computations are the most direct code to read, reason about, and verify. Contain the remaining effects behind deliberate layer boundaries so those effects stay visible, narrow, and straightforward to audit.
 
@@ -102,7 +102,7 @@ The pattern known as **functional core, imperative shell** is the simplest two-l
 
 ### Interpreting effect programs
 
-One technique for turning effect orchestration into inspectable computation is to represent effects as explicit data values that callers compose and hand to an interpreter. Production code runs the composed effect data through a real shell interpreter that executes actual effects, while targeted unit checks can inspect the data or run it through a small domain-level interpreter.
+To turn effect orchestration into inspectable computation, represent effects as explicit data values that callers compose and pass to an interpreter. Production code runs the composed effect data through a shell interpreter that executes real effects, while targeted unit checks inspect the data directly or run it through a small domain-level interpreter.
 
 When a later effect depends on the outcome of an earlier one, the composed representation typically chains closures for deferred execution—a form of monadic composition executed by a **monadic interpreter**.
 
@@ -118,10 +118,10 @@ Reject popular Object-Oriented Programming (OOP) doctrine as toxic "goop" that w
 
 Encapsulation, the central virtue of OOP, actually conflates two separate engineering needs: data composition and strong privacy. Data composition groups related facts into larger types, which belongs entirely to functional data design. Strong privacy bounds visibility and protects internal invariants, which belongs entirely to module boundaries.
 
-With functional programming (this guide) handling data composition and [partitioning](part.md) handling strong privacy, what remains of OOP is just goop: rigid class hierarchies that do not compose, state trapped inside opaque instances, and artificial noun-objects invented to manage other objects.
+With functional programming (this guide) handling data composition and [partitioning](part.md) handling strong privacy, what remains of OOP is goop: rigid class hierarchies that do not compose, state trapped inside opaque instances, and artificial noun-objects invented to manage other objects.
 
-Do not confuse a data API with OOP. Methods associated with a data type—such as constructors, inspectors, or functional transformations—are simply ergonomic syntax for functions operating on that data. They provide readable call chains without adopting OOP's object model or introducing inheritance hierarchies.
+Do not confuse a data API with OOP. Methods associated with a data type—such as constructors, inspectors, or functional transformations—are ergonomic syntax for functions operating on that data. They provide readable call chains without adopting OOP's object model or introducing inheritance hierarchies.
 
-Also, language features like traits and dynamic dispatch are not OOP doctrine. Even when the syntax looks object-oriented, they are simply other tools that can be used for designing data and functions.
+Also, language features like traits and dynamic dispatch are not OOP doctrine. Even when the syntax looks object-oriented, they are tools for designing data and functions.
 
 Stick to the data and functions that match exactly what the task requires, and there will be no need for the mutable object graphs that OOP devolves into.
