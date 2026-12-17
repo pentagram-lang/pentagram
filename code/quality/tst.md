@@ -8,6 +8,8 @@ Before reaching for runtime tests, consider whether a claim belongs in the type 
 
 Tests exist to make the implementation's correctness clear: a contributor reading a test—and seeing how different tests fit together—should be able to clearly understand what the implementation does and why it is correct. For tests to serve that purpose, the tests themselves must also be clearly correct, doing their job accurately while remaining easy to read, reason about, and maintain.
 
+The test-design standards and placement conventions in this document govern repository code today. In contrast, the CI telemetry in [test performance and codebase scaling](#test-performance-and-codebase-scaling) and the automated flake-enforcement architecture in [flake detection, enforcement, and infrastructure isolation](#flake-detection-enforcement-and-infrastructure-isolation) define Pentagram's target test infrastructure rather than current tooling. Today, [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)) runs `0 check` as the repository's single automated gate, and contributors run local automated suites through the [command plane](../../zero/README.md).
+
 ## Contents
 
 - [Test design and judgement](#test-design-and-judgement)
@@ -86,7 +88,7 @@ Satisfying these design rules makes an individual test sound and usable, but doe
 
    - **Committed tests (permanent-for-now):** Committing a test into the repository means accepting its recurring execution and maintenance cost across future changes. Treat committed tests as **permanent-for-now**, not sacred: as the codebase evolves, invariants shift into the type system, or better tests supersede older ones, it is always valid to re-evaluate committed tests and change or remove them.
 
-Place committed automated implementation tests beside their `<stem>.<subj_ext>` subject in `<stem>_test.<lang_ext>` shadow test files (for example, `shell_test.rs` beside `shell.rs` and `cli_test.py` beside `cli.py`), matching [partitioning: scales](../style/part.md#scales) and enforced mechanically by [lint: repository policy](lint.md#repository-policy). Place manual code tests—alongside documentation and environment tests—in `<stem>.test.md` companions as governed by [manual testing](#manual-testing). First-class `.penta` language tests live directly in `.penta` source files.
+Place committed automated implementation tests beside their `<stem>.<subj_ext>` subject in `<stem>_test.<lang_ext>` shadow test files (for example, `shell_test.rs` beside `shell.rs` and `cli_test.py` beside `cli.py`), matching [partitioning: scales](../style/part.md#scales) and enforced mechanically by [lint: repository policy](lint.md#repository-policy). Place manual code tests—alongside documentation and environment tests—in `<stem>.test.md` companions as governed by [manual testing](#manual-testing). First-class `.penta` language tests live directly in `.penta` source files. Run committed automated suites through the [command plane](../../zero/README.md): `0 check test` for `.penta` language tests, `0 check btest` for Rust bootstrap tests, `0 check ztest` for `zero/` Python tests, and `0 check ptest` for `proj/` Python tests.
 
 Storage, filesystem, database, watcher, and subprocess boundaries require matching the isolated test substrate to the boundary actually under test across recursive partition layers (see [partitioning: principles](../style/part.md#principles)):
 
@@ -146,15 +148,19 @@ To defend that headroom, test performance must be productionized immediately rat
 
 Tracking start and end timestamps identifies slow tests and reveals the exact set of tests active at any instant during a run. Correlating those active test intervals against the run's resource-utilization timeline is critical for right-sizing and allocating CI hardware, diagnosing scheduling stragglers, and fixing parallelism bugs where concurrent tests contend for machine resources.
 
+Today, the bootstrap engine (`boot/`) already runs incremental `.penta` tests by content-hashed dependency invalidation, and the [command plane](../../zero/README.md) provides `dev loop` step timings and filtered-versus-full Python parallelism; automated CI timestamp and resource-utilization telemetry remain target architecture not yet built in [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)).
+
 ## Flake detection, enforcement, and infrastructure isolation
 
 Even with strict standards for hermetic and deterministic design, flawed tests will occasionally pass `pre-merge` checks and merge to `main`. Allowing flaky tests to linger on `main` destroys determinism: contributors habituate to re-running failed builds, real regressions are dismissed as noise, and engineering velocity collapses.
 
-At the same time, flake enforcement must not confound true test non-determinism with changing source code on development branches or with underlying infrastructure outages. Development branches undergo constant history rewrites (rebases, squashes, splits, and amends), branch forks and joins, and legitimate work-in-progress failures, whereas `main` has a linear, immutable history. The system therefore records all `pre-merge` and `post-merge` runs for heuristic analysis, while using only `post-merge` runs on `main` to establish proven flakes.
+At the same time, flake enforcement must not confound true test non-determinism with changing source code on development branches or with underlying infrastructure outages. Development branches undergo constant history rewrites (rebases, squashes, splits, and amends), branch forks and joins, and legitimate work-in-progress failures, whereas `main` has a linear, immutable history. The target CI architecture therefore records all `pre-merge` and `post-merge` runs for heuristic analysis, while using only `post-merge` runs on `main` to establish proven flakes.
+
+The automated CI mechanisms specified below—the append-only test-result database, `post-merge` flake detection and retry-to-detect runs, hard `pre-merge` flake stops, and run-level `inconclusive` escape hatches—are target standard architecture not yet built in this repository. Today, [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)) runs only `0 check`; contributors still apply the local flake-handling and [flake resolution](#flake-resolution) rules immediately whenever non-determinism appears in the `dev loop` or CI.
 
 ### Test result database
 
-All `pre-merge` and `post-merge` test runs record their observations in a bounded, append-only database keyed by source revision and the fully-qualified name of each test, alongside each test's start and end timestamps and the run's resource-utilization time series. Two signals are derived from this history:
+In the target CI architecture, all `pre-merge` and `post-merge` test runs record their observations in a bounded, append-only database keyed by source revision and the fully-qualified name of each test, alongside each test's start and end timestamps and the run's resource-utilization time series. Two signals are derived from this history:
 
 - **Definitive flaky test set (`post-merge` only):** From the append-only history of non-`inconclusive` `post-merge` runs on `main` (see [infrastructure failure escape hatches](#infrastructure-failure-escape-hatches)), any test still present in the repository whose recorded outcomes both pass and fail on the same `main` source revision belongs to the computed flaky test set. Bounded truncation of older database records is suspended whenever this set is non-empty, ensuring that flake evidence cannot age out before the flake is resolved.
 
@@ -162,7 +168,7 @@ All `pre-merge` and `post-merge` test runs record their observations in a bounde
 
 ### Post-merge detection and pre-merge enforcement
 
-Automated flake detection and enforcement anchor on `main` and gate future merges:
+In this target architecture, automated flake detection and enforcement anchor on `main` and gate future merges:
 
 - **Automatic retry-to-detect and re-runs in `post-merge`:** In addition to heavier `post-merge`-only checks, `post-merge` always runs all `pre-merge` tests on `main` for linear-history and flake verification. `post-merge` runs use the source revision as the default pseudorandom seed, ensuring that tests with intentional randomness execute the exact same cases on every run of that revision while still varying across new commits. When a test fails during a `post-merge` run, the runner retries that test automatically on the exact same source revision and seed. This retry is never used to turn a red build green; its sole purpose is to detect whether the test outcome flips. In addition, `post-merge` tests on `main` can be re-run manually or on a schedule, appending further observations for that revision to the database.
 
@@ -190,13 +196,13 @@ Whether a flake is caught in the `dev loop`, spotted during `pre-merge`, or prov
 
 - **Fix poorly written test code:** A flake can also stem from poorly written test code, such as violated hermeticity, timing assumptions, or shared mutable state. When the test is kept, fix the defect in the test. Even when the individual test is deleted or simplified, investigate and fix the defect if suspicion points to shared test helpers, fixtures, or harness code that other tests rely on.
 
-- **Rename any kept test after a flake fix:** Because the test result database is append-only and has no mechanism to mark a test name as "un-flaked," any previously recorded flaky test that is kept—**even when the fix is purely in the implementation code or shared test helpers and the test body itself is unchanged**—must be **renamed** so it enters the suite under a clean identity.
+- **Rename any kept test after a flake fix:** Because the test result database is append-only and has no mechanism to mark a test name as "un-flaked", any previously recorded flaky test that is kept—**even when the fix is purely in the implementation code or shared test helpers and the test body itself is unchanged**—must be **renamed** so it enters the suite under a clean identity.
 
 ### Infrastructure failure escape hatches
 
 Most infrastructure failures—such as a runner losing network connectivity during setup or crashing entirely—render an entire test run obviously incomplete. However, localized or transient infrastructure failures can break specific tests during a run and recover for a retry, making healthy tests appear to flake on that source revision.
 
-To prevent infrastructure faults from poisoning the computed flaky set without ever allowing a broken run to pass as green, the system provides two run-level escape hatches that classify an entire test run as `inconclusive` (matching the outcome model for [weighing adequate evidence in criteria](criteria.md#weigh-adequate-evidence)):
+To prevent infrastructure faults from poisoning the computed flaky set without ever allowing a broken run to pass as green, the target CI system provides two run-level escape hatches that classify an entire test run as `inconclusive` (matching the outcome model for [weighing adequate evidence in criteria](criteria.md#weigh-adequate-evidence)):
 
 - **Audited post-hoc run override:** An operator or contributor can append an audited override record that reclassifies a completed test run as `inconclusive` when investigation confirms an underlying infrastructure failure. Because the flaky tests set is computed only over non-`inconclusive` runs, excluding the overridden run removes a test from the computed flaky set unless other valid runs independently establish that the test flaked.
 
@@ -204,7 +210,7 @@ To prevent infrastructure faults from poisoning the computed flaky set without e
 
 ## Testing lifecycle and combinable axes
 
-Just as [modes of measurement in performance](../performance/README.md#modes-of-measurement) span four canonical lifecycle stages, tests are distributed across the same four stages according to their execution cost and feedback role:
+Just as [performance: modes of measurement](../performance/README.md#modes-of-measurement) defines four canonical lifecycle stages, Pentagram's target testing lifecycle distributes tests across the same four stages according to their execution cost and feedback role:
 
 - **`dev loop`:** Local runs of targeted subject-matter tests while editing code. Unlike heavy performance profiling where contributors expect to spend extra time, tests form the core of the `dev loop` and must not break cognitive flow, targeting completion within **100 ms**.
 

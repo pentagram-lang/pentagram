@@ -1,8 +1,8 @@
 # Performance
 
-Within [coding standards](../README.md), this document establishes the performance standard for Pentagram: how extreme speed is engineered into the codebase through mechanical sympathy and structural discipline, and how it is defended across the software lifecycle.
+Within [coding standards](../README.md), this document defines Pentagram's performance standard: how contributors engineer extreme speed into the codebase through mechanical sympathy and structural discipline, and how the measurement mesh defends it across the software lifecycle. The engineering principles govern current work immediately, while the full multi-stage measurement architecture—spanning dedicated `post-merge` bare-metal labs and `field` telemetry—defines target infrastructure not yet built here ([modes of measurement](#modes-of-measurement)).
 
-For external developers, the transformative speed of the compiler (and all other tooling) must be a primary differentiator of the language. Self-compiling an exceptionally fast compiler also provides visceral proof of Pentagram's [efficiency aim](../../manifesto.md).
+For external developers, the transformative speed of the compiler and surrounding tooling must be a primary differentiator of the language. Once Pentagram has a self-compiling compiler—a target goal not yet implemented—compiling itself at extreme speed will give visceral proof of Pentagram's [efficiency aim](../../manifesto.md).
 
 The same high performance standard applies to internal repository tooling, scaled proportionally to each workload's dominant bottleneck. I/O- and subprocess-bound tooling (such as command-plane orchestration) prioritizes eliminating waste such as redundant invocations, duplicate filesystem scans, and startup overhead, whereas CPU- and memory-bound native cores (such as the compiler and runtime) focus on mechanics such as contiguous layouts, allocation discipline, and cache-friendly execution. Applying this discipline internally serves as an active forcing function for the core product while keeping contributor workflows responsive.
 
@@ -136,7 +136,9 @@ Comprehensive performance coverage requires a complementary measurement mesh tha
 
 - **`field`:** Live production deployments executing on diverse client environments. It observes unconstrained workloads, real data distributions, and tail latencies to uncover unexpected bottlenecks and feed the next design cycle.
 
-Each measurement mode targets a distinct layer of execution, carrying specific strengths and trade-offs that determine where it fits within these four stages.
+This four-stage mesh defines Pentagram's target measurement architecture rather than current repository tooling. Today, this repository emits local `dev loop` step timings through the [command plane](../../zero/README.md) and runs `0 check` as its `pre-merge` gate in [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)); automated `post-merge` bare-metal performance labs and `field` telemetry or flight recorders do not exist yet.
+
+Within that target mesh, each measurement mode observes a distinct execution layer, carrying specific strengths and trade-offs that determine where it fits across the four stages.
 
 ### Deterministic cost accounting
 
@@ -226,4 +228,4 @@ Each measurement mode targets a distinct layer of execution, carrying specific s
 
 - **Weaknesses:** Telemetry provides delayed feedback and coarse aggregate signals across diverse client environments. Data collection is strictly constrained by privacy boundaries and data confidentiality, requiring reproducible local test cases to diagnose root causes.
 
-- **Ideal stages:** This mode operates exclusively in the `field`, providing the empirical workload distributions that feed the next design cycle.
+- **Ideal stages:** This target mode belongs exclusively in the `field`, where it will supply the empirical workload distributions that feed the next design cycle.
