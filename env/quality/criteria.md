@@ -6,15 +6,15 @@ Within [quality](README.md), environment quality is one judgement over the affec
 
 Use intent for the desirable environmental effects and important undesirable environmental effects and their applicable `participant`, `situation`, and `encounter-noise` conditions. Use the [theory: environmental encounter model](../theory.md#environmental-encounter) to identify the affected `total-environment`. Use the design hypothesis for the environmental causes and predicted path to each effect.
 
-Apply the requirements owned by the affected documentation, code, interfaces, and systems. Environment quality judges their combined effects; it does not replace their local authority.
+Apply the requirements owned by the affected documentation, code, interfaces, and systems, together with [subtractive design](../../rm/README.md) so the environment stays limited to what its intended effects require rather than retaining unnecessary complexity, indirection, or duplication. Environment quality judges their combined effects; it does not replace their local authority.
 
 ## Require the whole environment
 
 The complete environment must produce or preserve every desirable environmental effect and avoid every important undesirable environmental effect across the applicable encounter conditions. The design hypothesis identifies a causal path to examine; it is not an additional outcome that the environment must realize. Conceptual and actual execution must agree where their relationship affects the result.
 
-Human and agent paths may differ, but they must preserve the same governing meaning and remain compatible. The complete environment must produce or preserve at least one desirable environmental effect for each participant class and correct every material frame distortion identified by intent and design.
+Human and agent paths may differ, provided they preserve the same governing meaning and remain compatible as required by [shared design: keep participant paths compatible](../design/shared.md#keep-participant-paths-compatible). The complete environment must produce or preserve at least one desirable environmental effect for each participant class ([shared design: benefit both participant classes](../design/shared.md#benefit-both-participant-classes)) and correct every material frame distortion identified by intent and design.
 
-Every applicable effect and requirement must be satisfied. A clear explanation cannot compensate for an unsafe action surface. A benefit for one participant class cannot compensate for an important undesirable environmental effect on the other.
+Every applicable effect and requirement must be satisfied. A clear explanation cannot compensate for an unsafe action surface, and under [shared design: prevent cross-participant compensation](../design/shared.md#prevent-cross-participant-compensation), a benefit for one participant class cannot compensate for an important undesirable environmental effect on the other.
 
 ## Require adequate evidence
 

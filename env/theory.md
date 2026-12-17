@@ -4,7 +4,7 @@ Within [environment engineering](README.md), theory explains why documentation a
 
 Documentation and code express meanings and systems as text. Those systems can shape cognition through conceptual execution and produce consequences through actual execution. The combined environment can therefore produce effects that the local quality of either documentation or code does not predict.
 
-This document adopts a design model for Pentagram environment engineering. It does not claim universal empirical laws for every human, model, or encounter. The mechanisms below support causal hypotheses; whether a particular environment produces a particular effect remains an evidence question under the applicable `participant`, `situation`, and `encounter-noise` conditions.
+This document adopts a design model for Pentagram environment engineering. It does not claim universal empirical laws for every human, model, or encounter. The mechanisms below support causal hypotheses; whether a particular environment produces a particular effect remains an evidence question under the applicable participant, situation, and encounter conditions.
 
 > **Conceptual and actual execution**
 >
@@ -30,36 +30,21 @@ The environment does not determine every behaviour by itself. Human prior experi
 
 ## Environmental encounter
 
-The **total environment** is the complete environment created by documentation and code for one subject in one state. It includes readable text and the action surfaces, constraints, responses, and persistent state expressed by its systems. A participant acts from an **observed environment**: the part of those environmental conditions available in the applicable situation.
+The **total environment** (`total-environment`) is the complete environment created by documentation and code for one subject in one state. It includes readable text and the action surfaces, constraints, responses, and persistent state expressed by its systems.
+
+A participant acts from an **observed environment** (`observed-environment`): the part of those environmental conditions available in a given encounter. Three inputs and one mapping govern that encounter. `participant` ranges over applicable humans and agents. A **`situation`** contains the participant's task, location, and other conditions that change which parts of the total environment they encounter, while **`encounter-noise`** ranges over conditions that omit, substitute, or distort environmental information before it becomes available to the participant. The **`environment-channel`** maps a `total-environment` together with `participant`, `situation`, and `encounter-noise` conditions to an `observed-environment` by selecting, ordering, transforming, and exposing information and actions.
 
 The subject boundary is the smallest coherent scope in which the environmental effects being considered and every documentation or code cause that can materially change them can be accounted for. It follows causal reach rather than edited files or artifact ownership. A dependency owned by another subject remains part of the total environment when its environmental effects cross the boundary, while its meaning and artifacts remain with their local owner.
 
 The total environment's state identifies the versions, configuration, and persistent system or project facts that documentation and code create or preserve. Project state that records project decisions or evidence is separate from the total environment unless the subject's documentation or code creates or preserves it. A review or test handoff names the part of that state under consideration; it does not determine what belongs to the total environment. `situation` can select or refer to total-environment state, but it does not supply an independent copy of it. Conditions not created by documentation or code remain external and enter the model through `participant`, `situation`, or `encounter-noise`.
 
-For the equation in this section, `participant` ranges over applicable humans and agents. `situation` contains the participant's task, location, and other conditions that change which parts of the total environment they encounter. `encounter-noise` ranges over conditions that omit, substitute, or distort environmental information before it becomes available to the participant. `environment-channel` is the mapping that produces an observed environment by selecting, ordering, transforming, and exposing information and actions from a total environment under those conditions. For every applicable `total-environment`, `participant`, `situation`, and `encounter-noise`, this root equation defines the observation:
-
-```text
-observed-environment(
-  total-environment,
-  participant,
-  situation,
-  encounter-noise
-)
-= environment-channel(
-    total-environment,
-    participant,
-    situation,
-    encounter-noise
-  )
-```
-
-The observed environment can contain the complete environment when the channel exposes it without noise. Otherwise, it is a projection rather than necessarily a literal subset. Retrieval can select text, a summary can transform it, a diagnostic can derive new information, and a tool can expose an action without exposing its implementation.
+The observed environment can contain the complete total environment when the `environment-channel` exposes it without noise. Otherwise, it is a projection rather than necessarily a literal subset: for example, retrieval can select text, a summary can transform it, a diagnostic can derive new information, and a tool can expose an action without exposing its implementation.
 
 ## LLM probability conditioning
 
 For an autoregressive LLM, observed environmental text affects behaviour when it is serialized into the model context. The model assigns each possible next token a conditional probability from its parameters, that context, and the response prefix already generated. Each generated token extends the prefix and conditions the next choice. Environment engineering can therefore change a direct input to the probabilities from which a response is generated.
 
-For the equations in this section, `model` is fixed. `context` is the serialized token sequence available before generation. `empty-response` is the empty token sequence, and `append-token(response, token)` adds `token` to the end of `response`; together they build every finite `response`. `token` ranges over tokens supported by the model. `next-token-probability(model, context, response, token)` is the probability assigned to `token` after `context` and the existing `response` prefix. A completed response includes a terminal token when the model uses one. These root equations define its model-assigned probability:
+For the equations in this section, `model` is fixed and `context` is the serialized token sequence available before generation. The empty token sequence `empty-response` and `append-token(response, token)`, which appends a model-supported `token` to `response`, generate every finite `response` prefix. `next-token-probability(model, context, response, token)` is the probability assigned to `token` after `context` and `response`, and `model-response-probability(model, context, response)` is the model-assigned probability of generating that finite `response` prefix; a completed response ends with a terminal token when the model uses one. For every finite `response` prefix and model-supported `token`, these root equations define `model-response-probability`:
 
 ```text
 model-response-probability(model, context, empty-response) = 1
@@ -95,13 +80,13 @@ Each participant works from a temporary, situation-specific reconstruction. An a
 
 Compatible cues can make reconstruction easier and more reliable. One surface can state a concept, another instantiate it, another constrain incompatible action, and another expose divergence. Their overlap can establish a frame too complex to express as one prompt or introductory explanation. The cues need compatible meaning, not identical wording or duplicated authority.
 
-## Error correction
+## Frame distortion correction
 
-Within environment engineering, an **error** is specifically a frame distortion that makes a participant's reconstruction inadequate for the situation. A participant mistake and a system failure are different operational conditions. Either can cause or result from a frame distortion, but they retain their own names when the distinction affects design or evidence. Frame distortions can arise from prior tendencies, incomplete information, incorrect interpretation, minor conflicts within the environment, or outside influence. Each can change which relationships the participant perceives and relies on.
+A **frame distortion** is a defect in a participant's reconstruction that makes that reconstruction inadequate for the situation. A participant mistake and a system failure are different operational conditions: either can cause or result from a frame distortion, and each retains its own name when the distinction affects design or evidence. Frame distortions can arise, for example, from prior tendencies, incomplete information, incorrect interpretation, minor conflicts within the environment, or outside influence, and each can change which relationships the participant perceives and relies on.
 
-Errors can remove, distort, or give undue weight to parts of the frame. A small gap or conflict need not remain local: it can let a competing prior supply a relationship, change how other cues are interpreted, and redirect conceptual execution and behaviour. Documentation can therefore describe its subject accurately and code can satisfy its own contract while the combined environment establishes a frame that prevents desirable environmental effects or produces important undesirable environmental effects.
+A frame distortion can omit, alter, or overweight parts of the frame. A small gap or conflict need not remain local: it can let a competing prior supply a relationship, change how other cues are interpreted, and redirect conceptual execution and behaviour. Documentation can therefore describe its subject accurately and code can satisfy its own contract while the combined environment establishes a frame that prevents desirable environmental effects or produces important undesirable environmental effects.
 
-Good error correction is a robustness property of that combined environment. Despite such errors, the environment still produces or preserves the desirable environmental effects and avoids the important undesirable environmental effects. It can do so by helping the participant recover an adequate frame, by preventing or containing an important undesirable environmental effect during actual execution, or by combining both forms of correction. The results of actual execution can also supply environmental information that corrects conception.
+Correction of frame distortions is a robustness property of that combined environment: despite such distortions, the environment still produces or preserves the desirable environmental effects and avoids the important undesirable environmental effects. It can do so by helping the participant recover an adequate frame, by preventing or containing an important undesirable environmental effect during actual execution, or by combining both forms of correction. The results of actual execution can also supply environmental information that corrects conception.
 
 Text and actual system behaviour can express the same relationships in different ways, so one can correct a distorted understanding of the other. Canonical authority prevents these complementary expressions from becoming several governing versions of the same meaning.
 
@@ -109,9 +94,9 @@ Internal consistency strengthens this property. A well-engineered environment mi
 
 ## Intervention theory
 
-The environmental effects described above can occur whether or not anyone designed them deliberately. Under the adopted models, text conditions LLM probabilities and can activate human schemas. Systems support conceptual execution, produce actual effects, and can help the combined environment remain robust against error. Changing the environment can alter one or more of these causal conditions.
+The environmental effects described above can occur whether or not anyone designed them deliberately. Under the adopted models, text conditions LLM probabilities and can activate human schemas. Systems support conceptual execution, produce actual effects, and can help the combined environment remain robust against frame distortion. Changing the environment can alter one or more of these causal conditions.
 
-An **environmental intervention** is a deliberate change to documentation or code made to produce, preserve, or avoid an environmental effect. The intervention need not express the entire intended frame as a direct instruction. It can instead change what a participant encounters, how they reconstruct or conceptually execute a system, what actual execution permits or produces, or how well the combined environment corrects error.
+An **environmental intervention** is a deliberate change to documentation or code made to produce, preserve, or avoid an environmental effect. The intervention need not express the entire intended frame as a direct instruction. It can instead change what a participant encounters, how they reconstruct or conceptually execute a system, what actual execution permits or produces, or how well the combined environment corrects frame distortion.
 
 The author's intent identifies the desirable environmental effects the intervention should produce or preserve and the important undesirable environmental effects it should avoid. Intervention theory turns that intent into a causal hypothesis: changing an environmental cause should change the relevant cognition, behaviour, or actual effect. [Design](design/README.md) uses the hypothesis to choose an intervention, and [quality](quality/README.md) compares the resulting effects with the author's intent. The intervention points therefore follow from the preceding mechanisms, not from a generic preference for more documentation or automation.
 
@@ -122,8 +107,8 @@ The author's intent identifies the desirable environmental effects the intervent
 | Action surface              | Interfaces, affordances, and defaults change which actions appear available or normal.                                                                                          |
 | Actual execution            | Execution by humans, agents, or machines realizes constraints, checks, transformations, and other consequences.                                                                 |
 | System response and state   | Diagnostics and output change conception; persistent state preserves conditions needed for later reasoning and action.                                                          |
-| Cross-surface reinforcement | Compatible expressions provide several cues and make frame reconstruction robust against error.                                                                                 |
+| Cross-surface reinforcement | Compatible expressions provide several cues and make frame reconstruction robust against frame distortion.                                                                      |
 
 An intervention can act through several points at once. Source code can supply textual cues, define an action surface, enforce a constraint, and produce feedback. Changing a system's expression can alter conceptual execution even when its actual operation remains constant. Changing actual execution can alter conception through the resulting observations. The points identify distinct causal reasons for expecting effects; they do not require separate artifacts.
 
-A plausible mechanism supports a prediction; it does not establish that the intervention works. Evidence must address the predicted direction, coverage, and robustness against error.
+A plausible mechanism supports a prediction; it does not establish that the intervention works. Evidence must address the predicted direction, coverage, and robustness against frame distortion.

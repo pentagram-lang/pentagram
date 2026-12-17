@@ -36,7 +36,7 @@ Make the consequence apparent before commitment. Let the human stop, correct, or
 
 ## Design for every applicable human
 
-Accessibility is a condition of successful design, not a repair for a nominal design that already excludes people. The environment must remain perceivable, operable, understandable, and robust for the range of humans and access methods covered by the intent.
+Accessibility is a condition of successful design, not a repair for a nominal design that already excludes humans. The environment must remain perceivable, operable, understandable, and robust for the range of humans and access methods covered by the intent.
 
 Begin with the barriers faced by humans who would otherwise be excluded. Preserve the same governed system across different means of access, but do not force uniform presentation or interaction when a different path removes a barrier. Familiarity and consistency should reduce learning work without freezing a design that evidence shows is inadequate.
 
@@ -48,4 +48,4 @@ Begin with the barriers faced by humans who would otherwise be excluded. Preserv
 
 State the intended effect the intervention serves, the environmental cause it changes, the resulting path through the whole experience, and the effects predicted under the applicable `participant`, `situation`, and `encounter-noise` conditions. When the effect depends on correcting a frame distortion, state the material distortion and how the path corrects it. Mark unsupported beliefs about humans as assumptions.
 
-[Environment quality](../quality/README.md) uses that hypothesis to select proportionate evidence and judge the implemented result. Use [agent design](agent.md) to examine the same proposed environment for agent effects. A human benefit cannot excuse an important undesirable environmental effect on agents.
+[Environment quality](../quality/README.md) uses that hypothesis to select proportionate evidence and judge the implemented result. Use [agent design](agent.md) to examine the same proposed environment for agent effects; under [shared design: prevent cross-participant compensation](shared.md#prevent-cross-participant-compensation), a human benefit cannot excuse an important undesirable environmental effect on agents.
