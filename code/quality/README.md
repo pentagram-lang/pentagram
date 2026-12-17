@@ -6,7 +6,7 @@ Quality works alongside the other code pillars. [Performance](../performance/REA
 
 Quality is the mechanism that demonstrates clear correctness. Neither fast execution nor clean presentation alone establishes correctness; a fast routine can return wrong results, and a tidy module can conceal unhandled failures or scaling cliffs. [Criteria](criteria.md) judges code across its complete execution surface, combining compile-time design guarantees with tiered evidence to show with high certainty that code meets its governing contracts.
 
-Quality must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md). Ergonomic quality gives contributors immediate feedback in local loops and clear diagnostics when invariants fail. Deterministic quality depends on static type checking, hermetic and reproducible tests, explicit failure contracts, and noise-free verification gates that yield identical results across identical runs. Efficient quality stages verification into tiered evidence, catching defects with inexpensive static type checking (`0 check type`) and mechanical lint before committing time and compute to test suites, performance measurement, or independent review.
+Quality must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md). Ergonomic quality gives contributors immediate feedback in local loops and clear diagnostics when invariants fail. Deterministic quality depends on static type checking, hermetic and reproducible tests, explicit failure contracts, and noise-free verification gates that yield identical results across identical runs. Efficient quality stages verification into tiered evidence, catching defects with inexpensive static type checking—`0 check type` across first-party Python (`zero/` and `proj/`) alongside compiler type checking in Rust (`rustc` and `cargo clippy`)—and mechanical lint before committing time and compute to test suites, performance measurement, or independent review.
 
 ## Criteria
 
@@ -22,7 +22,7 @@ Quality must embody and support the aims defined in the [Pentagram manifesto](..
 
 ## Lint
 
-[Lint](lint.md) defines mechanical checks for formatting, static compiler and linter rules, static type checking (`0 check type`), and automated repository policies.
+[Lint](lint.md) defines mechanical checks for formatting, static compiler and linter rules, first-party Python static type checking (`0 check type` across `zero/` and `proj/`), documentation lint (`0 check doc`), and automated repository policies.
 
 ## Test
 

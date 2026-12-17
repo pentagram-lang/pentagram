@@ -1,6 +1,6 @@
 # Performance
 
-Within [coding standards](../README.md), this document defines Pentagram's performance standard: how contributors engineer extreme speed into the codebase through mechanical sympathy and structural discipline, and how the measurement mesh defends it across the software lifecycle. The engineering principles govern current work immediately, while the full multi-stage measurement architecture—spanning dedicated `post-merge` bare-metal labs and `field` telemetry—defines target infrastructure not yet built here ([modes of measurement](#modes-of-measurement)).
+Within [coding standards](../README.md), this document defines Pentagram's performance standard: how contributors engineer extreme speed into the codebase through mechanical sympathy and structural discipline, and how the measurement mesh defends it across the software lifecycle. The engineering principles govern current work immediately, while the multi-stage measurement architecture—including dedicated `pre-merge` performance gates and telemetry, `post-merge` bare-metal labs, and `field` telemetry—defines target infrastructure not yet built here ([modes of measurement](#modes-of-measurement)).
 
 For external developers, the speed of the compiler and surrounding tooling must be a primary differentiator of the language. Once Pentagram has a self-compiling compiler—a target goal not yet implemented—compiling itself at extreme speed will give concrete proof of the [Pentagram manifesto: efficiency](../../manifesto.md#efficiency) aim.
 
@@ -132,11 +132,11 @@ Comprehensive performance coverage requires a complementary measurement mesh tha
 
 - **`pre-merge`:** The automated integration gate that validates pull requests. It requires fast, noise-free verification to block regressions without false alarms or flaky failures.
 
-- **`post-merge`:** Asynchronous verification pipelines running on dedicated hardware. It accommodates compute-intensive benchmarks, hardware counters, and deep simulations that are too slow for pre-merge gates.
+- **`post-merge`:** Asynchronous verification pipelines running on dedicated hardware. They accommodate compute-intensive benchmarks, hardware counters, and deep simulations that are too slow for pre-merge gates.
 
-- **`field`:** Live production deployments executing on diverse client environments. It observes unconstrained workloads, real data distributions, and tail latencies to uncover unexpected bottlenecks and feed the next design cycle.
+- **`field`:** Live production deployments executing on diverse client environments. They observe unconstrained workloads, real data distributions, and tail latencies to uncover unexpected bottlenecks and feed the next design cycle.
 
-This four-stage mesh defines Pentagram's target measurement architecture rather than current repository tooling. Today, this repository emits local `dev loop` step timings through the [command plane](../../zero/README.md) and runs `0 check` as its `pre-merge` gate in [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)); automated `post-merge` bare-metal performance labs and `field` telemetry or flight recorders do not exist yet.
+This four-stage mesh defines Pentagram's target measurement architecture rather than current repository tooling. Today, `0 check` emits command-plane step timings both locally in the `dev loop` ([command plane](../../zero/README.md)) and as the `pre-merge` gate in [Buildkite CI](../../.buildkite/README.md) ([`pipeline.yml`](../../.buildkite/pipeline.yml)); dedicated `pre-merge` performance measurement modes (deterministic cost-accounting gates, system resource-utilization time series, and timeline traces), automated `post-merge` bare-metal performance labs, and `field` telemetry or flight recorders do not exist yet.
 
 Within that target mesh, each measurement mode observes a distinct execution layer, carrying specific strengths and trade-offs that determine where it fits across the four stages.
 

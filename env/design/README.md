@@ -4,12 +4,12 @@ Within [environment engineering](../README.md), design chooses environmental int
 
 ## Shared design
 
-[Shared design](shared.md) establishes default human-and-agent synergy, cross-participant contracts, universal design principles, and the unified causal hypothesis for designing one `total-environment`.
+[Shared design](shared.md) is the starting point for designing one `total-environment` around default human-and-agent synergy. It establishes the mandatory contracts and shared principles that guide interventions, then brings them together in one unified causal hypothesis.
 
 ## Human design
 
-[Human design](human.md) applies human schema activation, working-memory ergonomics, and actual execution to the mechanisms specific to human encounters.
+[Human design](human.md) extends shared design where human encounters diverge. It accounts for how humans activate schemas within bounded working memory, keeps interactive work controllable, and ensures the environment remains accessible across how humans perceive and interact with it.
 
 ## Agent design
 
-[Agent design](agent.md) applies LLM probability conditioning, context-window mechanics, and actual execution to agents in their harnessed encounters.
+[Agent design](agent.md) extends shared design where harnessed agent encounters diverge. It addresses LLM probability conditioning, context-window mechanics, and actual execution across representative encounters.

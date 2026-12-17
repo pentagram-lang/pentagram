@@ -6,7 +6,7 @@ Within [review](README.md), environment review inspects a named environmental su
 
 Follow [shared review protocol: read the handoff and subject](../../../review/protocol.md#read-the-handoff-and-subject), inspecting active project state only when the handoff explicitly names it as part of the environment or evidence. Inspect every named document, code path, interface, state boundary, and dependency as it currently exists; unnamed linked or dependent surfaces remain context only.
 
-Use the [theory: environmental encounter model](../../theory.md#environmental-encounter) to distinguish state created or preserved by documentation or code in the `total-environment` from external conditions supplied by `participant`, `situation`, or `encounter-noise`.
+Use the [theory: environmental encounter](../../theory.md#environmental-encounter) model to distinguish state created or preserved by documentation or code in the `total-environment` from external conditions supplied by `participant`, `situation`, or `encounter-noise`.
 
 ## Judge the environment
 

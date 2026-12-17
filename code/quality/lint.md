@@ -4,7 +4,7 @@ Within [quality](README.md), lint enforces mechanical formatting, static compile
 
 Passing lint establishes that files satisfy mechanical formatting rules, static checks, and baseline compiler invariants. It does not establish that code satisfies its runtime contracts, handles unexpected inputs, or remains easy to reason about and change safely. [Criteria](criteria.md) governs the complete quality judgement; lint provides the initial, least expensive tier of evidence.
 
-Check commands read the working tree through Git's inventory. In a colocated Jujutsu checkout, running `jj status` under [source control: working copy](../../source-control.md#working-copy) before executing Git-backed checks snapshots the working copy and updates exported Git state.
+Not every check inspects the working tree the same way: `0 check policy`, `0 check doc`, and the Nix formatting step in `0 check fmt` and `0 fix fmt` discover files through Git's inventory, and `0 check commit` and `0 check history` read exported Git state, whereas `0 check lint`, `0 check type`, `cargo fmt`, `ruff format`, `dprint`, and the test suites inspect the working tree directly. In a colocated Jujutsu checkout, run `jj status` under [source control: working copy](../../source-control.md#working-copy) before grouped `0 check` or any Git-backed check so Jujutsu snapshots the working copy and updates exported Git state.
 
 ## Command plane integration
 
@@ -21,7 +21,7 @@ The [command plane](../../zero/README.md) provides automated commands to format 
 - `0 check --skip-commit` runs `fmt`, `lint`, `type`, `policy`, `doc`, and all four test suites (`ztest`, `ptest`, `btest`, and `test`) without validating commit messages or history.
 - `0 check` runs the complete verification suite, adding `0 check commit` and `0 check history` (`cog check`).
 
-Contributors use `0 fix` for routine authoring, `0 watch` for incremental validation on saved files (which runs formatting, `ruff`, `ty`, `dprint`, `doc-lint`, `nixfmt`, and `cargo clippy --all-targets --all-features -- -D warnings`, while omitting `0 check policy`), and `0 check --skip-commit` before sharing work.
+Contributors use `0 fix` for routine authoring, `0 watch` for incremental validation on saved files, and `0 check --skip-commit` before sharing work. `0 watch` triggers formatters, linters, type checks, documentation lint, and test suites selectively by changed file extension, while omitting `0 check policy` and not re-running language, lint, type, or documentation checks for tool-configuration changes (such as `pyproject.toml`, `rustfmt.toml`, or `.gitignore`) or non-Markdown link or companion targets (see the [command plane](../../zero/README.md) for full watch rules).
 
 ## Follow lint rules
 
@@ -41,7 +41,7 @@ Rust code structure follows [functional programming](../style/fn.md), [partition
 
 - **Numeric and conversion checks:** `trivial-casts`, `trivial-numeric-casts`, and `pedantic` cast lints (for example, `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss`, `cast_lossless`, and `cast_precision_loss`) flag many redundant or lossy conversions. `Cargo.toml` does not enable `clippy::as_conversions` or `clippy::arithmetic_side_effects`; checked arithmetic and broader lossless conversion contracts remain governed by [type: strict primitives and explicit conversions](type.md#strict-primitives-and-explicit-conversions) and review.
 
-- **Mechanical sympathy:** `variant-size-differences` and `pedantic` lints (for example, `redundant_clone`, `unnecessary_to_owned`, and `trivially_copy_pass_by_ref`) catch selected layout bloat and avoidable copies, while broader memory layout and allocation discipline belongs to [performance](../performance/README.md).
+- **Mechanical sympathy:** `variant-size-differences`, default `clippy::perf` lints (for example, `unnecessary_to_owned`), and `clippy::pedantic` lints (for example, `trivially_copy_pass_by_ref`) catch selected layout bloat and avoidable copies, while broader memory layout and allocation discipline belongs to [performance](../performance/README.md).
 
 - **Explicit failure contracts and crash boundaries:** Under [error handling: data, errors, and crashes](err.md#data-errors-and-crashes), operational failures and untrusted external inputs return domain data or typed `Result` errors, whereas violated internal invariants must crash immediately so corrupted state cannot propagate. `Cargo.toml` enables `clippy::exit`, `clippy::try_err`, `clippy::panic_in_result_fn`, and `clippy::unwrap_in_result` to catch accidental panics, unwraps, and process exits in fallible code. That configuration carries two practical limits: when a `Result`-returning function intentionally asserts an internal invariant, justify the crash with a narrow `#[expect(...)]` attribute; conversely, because `panic_in_result_fn` and `unwrap_in_result` inspect direct calls inside the function body without looking into nested closures (including immediately invoked closures) or called helpers, review remains necessary to catch unguarded `.unwrap()` or `.expect()` calls on operational errors hidden inside closures.
 
@@ -53,7 +53,7 @@ Rust code structure follows [functional programming](../style/fn.md), [partition
 
 Import practices combine mechanical checks with review conventions. `rustfmt` enforces single-block item-level imports, `rustc` (`absolute-paths-not-starting-with-crate`) enforces `crate::`-rooted absolute paths, and `clippy::absolute_paths` flags long inline qualified paths inside bodies. Because `clippy::absolute_paths` uses Clippy's default `max_segments = 2`, two-segment inline paths (for example, `std::mem` or `crate::foo`) pass mechanically without triggering a lint. Importing specific items rather than intermediate modules, preferring `use crate::...` over relative navigation, and reserving `use super::*;` strictly for shadow test modules remain review conventions.
 
-Shadow-test placement is governed by [partitioning: scales](../style/part.md#scales) and [test: engineering judgement](tst.md#engineering-judgement) rather than a blanket mandate on every implementation file. When a Rust or Python module has automated shadow tests, place them beside `<stem>.<subj_ext>` as `<stem>_test.<lang_ext>` (for example, `shell_test.rs` beside `shell.rs`, declared with `#[cfg(test)] #[path = "shell_test.rs"] mod shell_test;`, or `cli_test.py` beside `cli.py`).
+When a Rust module has automated shadow tests (placed beside `<stem>.rs` as `<stem>_test.rs` under [repository policy](#repository-policy)), declare them from the subject module with `#[cfg(test)] #[path = "shell_test.rs"] mod shell_test;`.
 
 ## Python
 
@@ -75,6 +75,8 @@ The command plane (`zero/`) and project subsystem (`proj/`) target Python 3.13 (
 
 Run `0 fix lint` to apply safe automated `ruff check --fix` corrections, including import ordering.
 
+Automated Python shadow tests live beside `<stem>.py` as `<stem>_test.py` under [repository policy](#repository-policy). `[tool.pytest.ini_options]` in `pyproject.toml` configures function-based test discovery across `zero/` and `proj/` with `python_files = ["*_test.py"]` and `python_classes = []`.
+
 ## Markdown, JSON, and TOML
 
 [`dprint.json`](../../dprint.json) governs formatting for Markdown, JSON, and TOML through `dprint check` (`0 check fmt` and `0 watch`) and `dprint fmt` (`0 fix fmt`).
@@ -87,7 +89,7 @@ Structural Markdown checks—heading hierarchy, unique heading identifiers, loca
 
 Repository packages, development environments, and toolchain dependencies live in `flake.nix` and `nix/*.nix`.
 
-`nixfmt` formats all non-ignored `.nix` files discovered through the Git inventory (filtered to existing non-symlink regular files on disk) during `0 check fmt`, `0 fix fmt`, and `0 watch`.
+Across all non-ignored `.nix` files discovered through the Git inventory (filtered to existing non-symlink regular files on disk), `nixfmt --check` validates formatting without modifying files during `0 check fmt` and `0 watch`, while `0 fix fmt` runs `nixfmt` to format them.
 
 ## Repository policy
 
@@ -99,5 +101,7 @@ The policy scanner inspects repository files using Git's inventory (tracked file
 - **Banned directory names:** `.agents`, `.claude`, `.codex`, and `.gemini`.
 - **Test directory names:** Any directory component containing `test` (case-insensitive; use `tst` when testing is the subject, per [partitioning: scales](../style/part.md#scales)).
 - **Test filenames:** Any file basename containing `test` (case-insensitive) must have the form `<stem>_test.<comp_ext>` or `<stem>.test.<comp_ext>` alongside a non-test sibling `<stem>.<subj_ext>` in the same directory, with non-empty `<stem>`, `<comp_ext>`, and `<subj_ext>` containing neither `.` nor case-insensitive `test`.
+
+Shadow-test placement is governed by [partitioning: scales](../style/part.md#scales) and [test: engineering judgement](tst.md#engineering-judgement) rather than a blanket mandate on every implementation file: when a Rust or Python module has automated shadow tests, place them beside `<stem>.<subj_ext>` as `<stem>_test.<lang_ext>` (for example, `shell_test.rs` beside `shell.rs` or `cli_test.py` beside `cli.py`).
 
 Ambient instruction files and agent-specific scratch directories must not exist in the working tree. Contributors must keep agent configuration in approved repository locations or operator-level configuration.

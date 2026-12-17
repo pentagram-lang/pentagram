@@ -6,13 +6,13 @@ Start from shared design first; most improvements to an environment's structure 
 
 ## Treat context as an interface, not a dump
 
-Every token serialized into an agent's active context can shift the next generated token. More context is not automatically more understanding: irrelevant material dilutes salient cues, competing copies of a rule split probability mass, and excess upfront text consumes finite window capacity and accelerates compaction.
+Every token placed in an agent's active context can shift the next generated token. More context is not automatically more understanding: irrelevant material dilutes salient cues, competing copies of a rule split probability mass, and excess upfront text consumes finite window capacity and accelerates compaction.
 
-Serialize information because it can change the generated result. Keep the role of adjacent content unmistakable through clear structural separation so governing instructions, task inputs, and untrusted or external outputs cannot blend together. Prefer compact canonical pointers over pasted excerpts so the active context stays sharp.
+Include information in context only when it can change the generated result. Keep the role of adjacent content unmistakable through clear structural separation so governing instructions, task inputs, and untrusted or external outputs cannot blend together. Apply [shared design: reinforce one conceptual model through consistency and repetition](shared.md#reinforce-one-conceptual-model-through-consistency-and-repetition) so priming cues, consistent terminology, and canonical links strengthen key rules across context positions without adding low-value bulk or competing paraphrases that split probability mass.
 
 > **Example**
 >
-> A governing publication policy lives in one canonical document while an active task owns only the target identifier. Giving the agent the target and a link to the policy keeps context lean, whereas pasting a shortened paraphrase of the policy into every prompt wastes context and risks drifting from the governing rule.
+> A governing publication policy lives in one canonical document while an active task owns only the target identifier and an immediate safety rule. Giving the agent the target, that local boundary, and a link to the policy keeps context lean, whereas dumping the full policy or a drifting paraphrase into every prompt wastes context and risks conflicting with the governing rule.
 
 ## Recover the frame after mid-encounter compaction
 
@@ -20,24 +20,24 @@ Unlike humans who carry long-term schemas outside active working memory, an agen
 
 Design the environment so post-compaction recovery is deterministic rather than improvised. Provide an explicit re-reconstruction path that directs the agent to reload canonical authority and inspect live system state directly before resuming consequential work, treating retained summary claims as pointers to verify rather than self-sufficient truth.
 
-## Make tool schemas precise for autoregressive selection
+## Make tool interfaces precise for autoregressive selection
 
-Agents invoke tools by generating structured calls from tool names, parameter schemas, and concise descriptions rather than exploring an interface visually. Ambiguous parameter names, overloaded actions, or opaque responses force the model to guess from prior training rather than actual system semantics.
+To an agent, a tool is any executable interface it can pick up and invoke—for example, a CLI command, local script, web API, MCP server, or harness-exposed function call. Agents invoke tools by generating calls from whatever interface text enters context (help output, command grammars, API contracts, or structured schemas) rather than exploring visually. Ambiguous names, overloaded actions, or opaque responses force the model to guess from prior training rather than actual system semantics.
 
-Express exact inputs, side effects, authorization boundaries, and failure conditions directly in machine-readable tool definitions and return payloads. Distinguish refusal, no-op, partial execution, and completion explicitly in tool output so subsequent token generation conditions on the state that actually resulted.
+Express exact inputs, side effects, authorization boundaries, and failure conditions directly in the tool interface the agent reads and in the outputs it receives. Distinguish refusal, no-op, partial execution, and completion explicitly across exit status, text output, or return payloads so subsequent token generation conditions on the state that actually resulted.
 
 > **Example**
 >
-> A publication tool takes an explicit target and returns whether it changed a remote system; when authorization is missing, it refuses without side effects and names the missing condition. A generic shell-execution wrapper with silent exit codes hides both the boundary and the resulting state.
+> A publication command or API takes an explicit target and reports whether it changed a remote system; when authorization is missing, it refuses without side effects and names the missing condition. A generic wrapper with silent exit codes hides both the boundary and the resulting state.
 
-## Tune repository-owned surfaces from representative encounters
+## Do not patch bad runs with ad hoc instructions
 
-Prompt, tool, and adapter effectiveness depends on the task, model, external harness, and context history. A workaround inferred from one idiosyncratic generation can burden every later encounter while fixing nothing general.
+After a bad LLM run, the instinctive reaction is to bolt a highly specific block of text onto the highest-leverage surface—such as a system prompt or root guide—to stop that failure from happening again. Worse, that patch may even pass an immediate re-test.
 
-Distinguish environmental interventions from external encounter conditions. Only repository-owned surfaces—such as documentation, launchers, tool definitions, and scaffolds—are environmental interventions. External harness behaviour and runtime settings—such as model parameters, decoding policies, reasoning effort, and concurrency—belong to `participant`, `situation`, and `environment-channel` conditions that design accounts for rather than controls.
+That shortcut bypasses the environment design process. A reactive text patch tuned to one failure is likely to cause negative effects elsewhere, fail under general tasks, models, or harnesses, and ignore or burden human participants. It also violates [subtractive design](../../rm/README.md), which sound environment design works towards by tracing the underlying cause through [intent](../intent.md), [shared design](shared.md), and [environment criteria](../quality/criteria.md) instead of accreting special-case rules.
 
-Begin with the smallest clear environment that expresses the result and boundaries. Retain a repository-owned intervention only when representative evidence shows it improves the intended effects. Keep condition-specific repairs local and remove them when their evidence no longer holds.
+## Record agent assumptions for the design process
 
-## Record agent assumptions in the shared hypothesis
+For the environment design process, document the agent-specific mechanisms the design relies on—how context reaches the model, how the agent recovers after compaction, and how it invokes tools—within [shared design: produce a unified design hypothesis](shared.md#produce-a-unified-design-hypothesis). Mark any assumptions about the model or external harness explicitly, because behaviour observed on one model or harness does not automatically generalize to others.
 
-Feed agent-specific context, compaction-recovery, and tool-execution paths—along with material model or harness assumptions—into [shared design: produce a unified design hypothesis](shared.md#produce-a-unified-design-hypothesis) without generalizing beyond tested models and harnesses. Examine the same proposed environment through [human design](human.md) as well; under [shared design: prevent cross-participant compensation](shared.md#prevent-cross-participant-compensation), an agent benefit never excuses an important undesirable environmental effect on humans.
+Examine the same proposed environment through [human design](human.md) as well, because an agent benefit never excuses an important undesirable environmental effect on humans ([shared design: prevent cross-participant compensation](shared.md#prevent-cross-participant-compensation)).

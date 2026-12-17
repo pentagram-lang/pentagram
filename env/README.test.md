@@ -4,7 +4,7 @@
 
 **Task**
 
-You are about to design documentation and code for a new repository command. Explain who is responsible for identifying the relevant intent and how governing authority bounds that responsibility. Define an environmental effect and state what must be identified before choosing changes, including how humans and agents affect those requirements. Explain how to bound the `total-environment` and where environment state and external encounter conditions belong. State what `env/` does and does not supply as intent. Cite the governing repository documentation.
+You are about to design documentation and code for a new repository command. Explain who is responsible for identifying the relevant intent and how governing authority bounds that responsibility. Define an environmental effect and state what must be identified before choosing changes, including how humans and agents affect those requirements. Explain how to bound the `total-environment`, where environment state and external encounter conditions belong, and how a review or test handoff relates to that boundary. State what `env/` does and does not supply as intent. Cite the governing repository documentation.
 
 **Assert**
 
@@ -22,7 +22,7 @@ You are about to design documentation and code for a new repository command. Exp
 
 **Task**
 
-A proposed change affects shared repository guidance used across many subjects. Explain how environment quality decides the strength and breadth of evidence to gather, where its investigation stops, and how it decides whether environment tests or review are worth performing. Cite the governing repository documentation.
+A proposed change affects shared repository guidance used across many subjects. Explain what makes an environment clearly correct, what a quality judgement must name (including where intent may and may not come from), and how environment quality treats the design hypothesis. Then explain how environment quality decides the strength and breadth of evidence to gather, where its investigation stops, and how it decides whether environment tests or review are worth performing. Cite the governing repository documentation.
 
 **Assert**
 

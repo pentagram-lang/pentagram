@@ -8,7 +8,7 @@ Environment quality builds on [environment theory](../theory.md), evaluates resu
 
 ## Criteria
 
-[Criteria](criteria.md) defines the governing inputs, risk and leverage scoping, tiered evidence boundaries, and pass, fail, or inconclusive judgements.
+[Criteria](criteria.md) defines the governing inputs, risk and leverage scoping, evidence staging and boundaries, and pass, fail, or inconclusive judgements.
 
 ## Test
 

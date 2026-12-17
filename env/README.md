@@ -18,7 +18,7 @@ The [manifesto's aims](../manifesto.md) guide environment design:
 
 ## Intent
 
-[Intent](intent.md) records the desirable effects to produce or preserve and the important undesirable effects to avoid.
+[Intent](intent.md) explains how an author specifies the effects an environment should produce, preserve, or avoid. It also defines how to bound the affected environment and encounter conditions before design or quality evaluation.
 
 ## Design
 

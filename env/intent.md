@@ -4,7 +4,7 @@ Within [environment engineering](README.md), an author identifies how they inten
 
 Within the authority governing the work, the author is responsible for identifying and applying that judgement. This responsibility does not authorize the author to replace operator instructions, project decisions, or the subject's existing contract. The environment can state the intent when it must be recorded, but it does not own another kind of intent. Call the judgement **intent**, not `environment intent`, `environmental intent`, or `local intent`.
 
-The [theory's environment and behaviour model](theory.md#environment-and-behaviour) explains how documentation and code can cause or preserve environmental effects. The author's intent identifies which of those effects the environment should produce or preserve and which important effects it should avoid.
+[Theory: environment and behaviour](theory.md#environment-and-behaviour) explains how documentation and code can cause or preserve environmental effects. The author's intent identifies which of those effects the environment should produce or preserve and which important effects it should avoid.
 
 ## Identify the intended effects
 
@@ -15,7 +15,7 @@ The author must identify their intent before designing the environment or evalua
 
 State each effect as the outcome, invariant, or transition that matters. For a system effect, distinguish a result that execution may permit from one it must produce. Because [shared design](design/shared.md) treats high-quality design for humans and agents as synergistic by default, one effect often serves both classes when its conditions genuinely apply to both. Every intent must still ensure at least one desirable effect for humans and one for agents under [shared design: benefit both participant classes](design/shared.md#benefit-both-participant-classes), separating participant-specific effects only where human and agent mechanisms or encounter conditions genuinely diverge.
 
-Name the subject and the effects under consideration, then bound the subject as the [theory: environmental encounter model](theory.md#environmental-encounter) defines it. Name the affected `total-environment`, its relevant state and cross-boundary dependencies, and any material conditions that remain external. Refine the boundary when identifying an effect or cause reveals another material part of the environment. The boundary follows the effects and their environmental causes, not only the artifacts being edited.
+Name the subject and the effects under consideration, then bound the subject as the [theory: environmental encounter](theory.md#environmental-encounter) model defines it. Name the affected `total-environment`, its relevant state and cross-boundary dependencies, and any material conditions that remain external. Refine the boundary when identifying an effect or cause reveals another material part of the environment. The boundary follows the effects and their environmental causes, not only the artifacts being edited.
 
 The environmental encounter model also explains why an effect depends on what reaches a participant in a situation. For each effect, identify:
 
