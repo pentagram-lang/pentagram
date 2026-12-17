@@ -14,7 +14,7 @@ Before data and functions can be properly designed, precise definitions of a few
 
 - **Information** is a problem-domain concept of the facts that a task works with, while **data** is the concrete representation of information that code can process in a principled manner.
 
-- Some programs perform **computations** that transform **input** data into **output** data, while other programs cause **effects** beyond pure computation.
+- Relative to a given layer's boundary, a **computation** transforms explicit **input** data into explicit **output** data without observable interaction outside that contract, while an **effect** reads, mutates, or interacts with state or systems beyond those explicit inputs and outputs. What counts as an effect at a lower layer—such as exclusive local mutation, a storage transaction, or bounded I/O—can be encapsulated inside a [partitioning](part.md) boundary so higher layers see a computation-based API.
 
 - A **function** is a computation unit that can be called with explicit input data and produces explicit output data. Its meaning is determined by the transformation it represents, and so it can be analysed and manipulated using mathematical laws.
 
@@ -32,17 +32,17 @@ Designing clearly correct data and functions reverses that habit. Instead of wri
 
 Follow this six-step recipe to design each function:
 
-1. **Define the computation and the data.** Many tasks are not stated as obvious computations. Identify the exact computation the task requires: what domain information it must consume and what result it must produce. Map that information to explicit data representations, and write examples of valid data. If the data cannot represent a necessary distinction, correct the data definition before writing code.
+1. **Define the computation and the data.** Many tasks are not stated as obvious computations. Identify the exact computation the task requires: what domain information it must consume and what result it must produce. Map that information to explicit data representations, and write examples of valid data. Apply [type: leveraging types across functions and dataflow](../quality/type.md#leveraging-types-across-functions-and-dataflow) so the chosen types exclude invalid domain states before writing runtime checks; if the data cannot represent a necessary distinction, correct the data definition before writing code.
 
-2. **Specify the function.** State the signature—the input and output data types, plus any declared error contract—and write a concise purpose statement defining the transformation and its preconditions. Declare the interface with a placeholder body.
+2. **Specify the function.** State the signature—the input and output data types, plus any declared error contract—and write a concise purpose statement defining the transformation and any preconditions that the type system cannot enforce statically (see [type: eliminating unneeded code through types](../quality/type.md#eliminating-unneeded-code-through-types)). Declare the interface with a placeholder body.
 
 3. **Work out examples.** Calculate expected outcomes—outputs, errors, or crashes—for representative inputs before writing the body. Cover typical, boundary, and failure cases to establish expected behaviour independently of the implementation.
 
-4. **Derive the template from the data shape.** Let the shape of the input data dictate the outline of the function body. For example, sum types require branches for each case, compound types require field extraction, and recursive data structures require recursive calls.
+4. **Derive the template from the data shape.** Let the shape of the input data dictate the outline of the function body. For example, sum types require branches for each case, compound types require field extraction, and recursive data structures require recursive calls. When input depth is unbounded, enforce an explicit depth bound ([performance: bound work (quantity)](../performance/README.md#bound-work-quantity)) or replace call-stack recursion with an iterative or arena-backed traversal so deep inputs cannot overflow the host stack.
 
-5. **Complete the function.** Fill in the template to transform inputs into outputs, enforce preconditions, and propagate or raise declared errors, guided by the purpose statement and worked examples.
+5. **Complete the function.** Fill in the template to transform inputs into outputs, enforce any remaining runtime preconditions, and propagate or raise declared errors, guided by the purpose statement and worked examples.
 
-6. **Test the function.** Turn the worked examples into executable tests. When a test fails, trace the defect back to the earlier step: fix the implementation, revise the template, correct the examples, or repair the data definition.
+6. **Test the function.** Verify the worked examples against the implementation, then use [test: engineering judgement](../quality/tst.md#engineering-judgement) to select which cases belong in committed tests and at which isolation boundary. When a test fails, trace the defect back to the earlier step: fix the implementation, revise the template, correct the examples, or repair the data definition.
 
 When a task is too large for a single function, divide it into distinct data transformations, design each function with this recipe, and compose them. When the full problem is complex, design the core computation first and add requirements through iterative refinement.
 
@@ -66,17 +66,23 @@ The order of composition and dataflow should build a clear story of the program'
 
 ## Avoid shared mutation hazards
 
-Remember: functions are computations with direct inputs and outputs. Shared mutable state needs to be avoided because it breaks this contract.
+Functions are computations with explicit inputs and outputs. Shared mutable state breaks that contract because hidden writes can alter a function's behaviour without appearing in its dataflow.
 
-Sharing immutable data is safe, and so is mutating local, unshared data. The hazard is introduced when an external mutation can change the output of a function, or a function's internal mutation changes any externally-owned data.
+Separate data access along two axes: **shared versus exclusive (unshared)** and **immutable versus mutable**.
 
-(Mutations like this are effects, and they are important, like other effects, in limited areas, but they are not suitable for functional code.)
+- **Shared and immutable is safe:** Any number of readers—including concurrent cores—can read immutable data without interference.
 
-- **Protect functions from external mutation**: Analyze the declared and undeclared inputs of a function, and make sure that function behaviour cannot depend on external changes.
+- **Exclusive (unshared) and mutable is safe:** Mutating data that no other code can observe preserves computational meaning while supporting hardware-sympathetic layouts ([performance: localize work (structure)](../performance/README.md#localize-work-structure) and [performance: parallelize work (execution)](../performance/README.md#parallelize-work-execution)). For example, mutating local state inside a function, transforming an owned value in place, writing into an explicit caller-provided exclusive mutable buffer or arena, or filling disjoint mutable output slices in parallel all preserve a computation's contract.
 
-- **Prevent functions from performing external mutation**: Analyze all mutation within a function, and make sure that it only affects locally-owned data.
+- **Shared and mutable is the hazard:** When outside code can mutate data that a function reads, or a function mutates data visible to other readers outside its explicit output contract, hidden coupling replaces explicit dataflow.
 
-Use language features where practical for eliminating shared mutable state.
+Shared mutable state is an effect: keep it behind an explicit partition boundary when a subsystem genuinely requires it rather than letting it leak through computation code.
+
+- **Protect functions from external mutation:** Analyze every declared and implicit input so no external write can change a function's observable behaviour while it runs.
+
+- **Keep mutation exclusive and explicit:** Restrict mutation to locally owned values or to exclusive mutable buffers, arenas, or disjoint slices passed explicitly as part of the function's contract.
+
+Use language ownership, immutability, and reference rules where available to enforce exclusive mutation statically (see [type: immutability, ownership, and reference types](../quality/type.md#immutability-ownership-and-reference-types)).
 
 ### Building state machines
 
@@ -86,23 +92,25 @@ When written like this, all code is protected from external mutation, leaving st
 
 ## Make effects explicit
 
-There will be a limit to how much of a task can be designed as a computation, because most tasks will also include effects, potentially system interactions, shared mutation, or other operations that can't be fully accomplished as a pure data transformation.
+Most real tasks cannot be expressed solely as computations at a single level: they also interact with effects such as external systems, persistent storage, clocks, or shared state.
 
-Code should be designed so that the large majority is functions computing data into outputs. This is the most effective way to have the majority of code be clearly correct.
+Design code so that the large majority consists of functions transforming explicit input data into output data, because computations are the most direct code to read, reason about, and verify. Contain the remaining effects behind deliberate layer boundaries so those effects stay visible, narrow, and straightforward to audit.
 
-The remaining minority can also be made clearly correct by making sure that effects are only present in boundary code and making sure that they are highly visible and easy to understand.
+Functional programming and [partitioning](part.md) reinforce each other directly. Functional computation design gives every partition clean internal transformations, which makes local analysis and refactoring safe. Conversely, partition layering is itself a fundamental tool for functional programming: each partition can encapsulate a lower-level effect—such as exclusive in-place mutation, a database transaction, incremental state, or bounded I/O—and present a simpler computation-based API (or narrower domain effect) to the layer above it.
 
-This setup can be referred to as **functional core, imperative shell**. The functional core is easy to read and test because there are no effects, and the imperative shell is easy to maintain because it is very thin.
+The pattern known as **functional core, imperative shell** is the simplest two-layer instance of that principle: a thin outer shell owns external I/O and orchestration while delegating core logic to computations underneath. Deeper systems apply the same boundary discipline recursively across as many layers as the domain warrants, keeping outer effects from leaking downward into lower layers ([partitioning: principles](part.md#principles)).
 
 ### Interpreting effect programs
 
-One useful technique for partly converting effects into computation is to represent effects as data that can be composed. Then the composed effect data is run through one interpreter for a real imperative shell that triggers real effects, and one or more test interpreters that often include some level of simulation or playback.
+One technique for turning effect orchestration into inspectable computation is to represent effects as explicit data values that callers compose and hand to an interpreter. Production code runs the composed effect data through a real shell interpreter that executes actual effects, while targeted unit checks can inspect the data or run it through a small domain-level interpreter.
 
-When the choice of one effect depends on the result of a previous effect, the composed effect data structure will often include a closure for delayed code execution. Technically this is a form of monadic composition, and the result can be run using a **monadic interpreter**.
+When a later effect depends on the outcome of an earlier one, the composed representation typically chains closures for deferred execution—a form of monadic composition executed by a **monadic interpreter**.
 
-Whether combining effects needs the full power of a monad or can be something simpler (like list concatenation), ideally all of the pure effect coordination code should be restricted to a glue layer, so that most other functions can continue working with normal, non-effect data.
+Restrict effect-program assembly to a thin orchestration layer so most functions continue working on ordinary domain data rather than effect wrappers. Apply this pattern selectively, because it carries two concrete trade-offs:
 
-The benefit of a setup like this is that the glue code and the code that it integrates with can be written and tested as basic data composition, instead of requiring more complex integration tests that would be needed for working with real effects.
+- **Runtime overhead:** Chaining closures and boxing deferred effect nodes introduces heap allocation and indirect dispatch, making monadic interpreters unsuitable for tight inner loops or latency-critical hot paths ([performance](../performance/README.md)).
+
+- **Verification blind spots:** A simulated or fake interpreter checks only orchestration logic against its own simplified model; it cannot verify real substrate behaviour such as operating-system, filesystem, subprocess, or storage semantics. Choose between real execution on `tmpfs`, real in-memory engines, and minimal domain-primitive doubles using [test: engineering judgement](../quality/tst.md#engineering-judgement).
 
 ## Leave OOP goop behind
 

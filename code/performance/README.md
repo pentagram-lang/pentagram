@@ -4,7 +4,7 @@ Within [coding standards](../README.md), this document establishes the performan
 
 For external developers, the transformative speed of the compiler (and all other tooling) must be a primary differentiator of the language. Self-compiling an exceptionally fast compiler also provides visceral proof of Pentagram's [efficiency aim](../../manifesto.md).
 
-The same high performance standard applies to internal repo tooling. This serves as an active forcing function for the core product, and it's highly beneficial for how contributors get work done.
+The same high performance standard applies to internal repository tooling, scaled proportionally to each workload's dominant bottleneck. I/O- and subprocess-bound tooling (such as command-plane orchestration) prioritizes eliminating waste such as redundant invocations, duplicate filesystem scans, and startup overhead, whereas CPU- and memory-bound native cores (such as the compiler and runtime) focus on mechanics such as contiguous layouts, allocation discipline, and cache-friendly execution. Applying this discipline internally serves as an active forcing function for the core product while keeping contributor workflows responsive.
 
 Achieving extreme speed is essentially about managing work that computations need to perform. The fastest thing is to do nothing or do less work, and then the remaining work needs to be tackled with proper strategy and tactics.
 
@@ -14,7 +14,7 @@ Maintaining extreme speed is its own complex problem: it can't be done through a
 
 Treating optimization as something to defer will lead to systemic performance debt, while guessing bottlenecks in advance will just waste time and make a mess. Instead, engineering for speed follows an ongoing evolutionary spiral: **design**, **observe**, and **tune**.
 
-**Design** establishes initial ownership boundaries, data structures, and algorithms chosen for deliberate mechanical sympathy. Good design is not premature optimization; it is setting up a proactive foundation that's grounded in past empirical lessons. It chooses contiguous memory layouts over pointer indirection, accounts for data scale regimes, and avoids unconstrained allocations before a single line of code runs.
+**Design** establishes initial ownership boundaries, data structures, and algorithms chosen for deliberate mechanical sympathy. Good design is not premature optimization; it sets up a proactive foundation grounded in past empirical lessons. It favours contiguous memory layouts over pointer indirection, passes borrowed phase views across pipeline boundaries instead of erecting `O(N)` deep-clone walls, relies on immutable shared inputs and exclusive (unshared) mutable buffers or arenas ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)), accounts for data scale regimes, and avoids unconstrained allocations before a single line of code runs.
 
 **Observe** gathers empirical evidence across real workloads. Performance cannot be managed without continuous measurement, spanning both external program execution and internal contributor loops. Observation combines ambient push feedback—such as automated pre-merge gates and build duration timers—with on-demand pull analysis through profilers, timeline traces, and hardware counters to reveal how code actually behaves against physical hardware.
 
@@ -60,19 +60,19 @@ Managing work is the core of performance engineering. Optimization fails when ef
 
 ### Bound work (quantity)
 
-- **Change:** Enforce explicit upper limits on worst-case resource consumption, such as maximum recursion depth, queue capacities, or execution timeouts.
+- **Change:** Enforce explicit upper limits on worst-case resource consumption, separating deterministic core work budgets—such as maximum recursion depth, iteration counts, allocation caps, or queue capacities—from wall-clock I/O timeouts enforced at outer effect boundaries. Keep wall-clock timeouts out of deterministic core computations so identical inputs produce identical outcomes regardless of host load.
 
-- **Benefit:** Guaranteed operational stability, preventing runaway operations from exhausting memory or causing catastrophic latency spikes.
+- **Benefit:** Guarantees operational stability, preventing runaway inputs from overflowing the host stack, exhausting memory, or stalling external calls indefinitely.
 
-- **Risk:** The system must implement explicit policies for rejection, shedding, or backpressure when bounds are reached, accepting bounded service over uncontrolled failure.
+- **Risk:** Every bound requires an explicit breach policy—such as rejection, load shedding, backpressure, or cancellation—expressed as domain data or a declared operational error at the boundary rather than silent truncation or an uncontrolled crash ([error handling: data, errors, and crashes](../quality/err.md#data-errors-and-crashes) and [error handling: partitioning and recovery](../quality/err.md#partitioning-and-recovery)).
 
 ### Localize work (structure)
 
-- **Change:** Pack data contiguously in memory to match CPU cache lines and predictable access strides, separating frequently accessed hot fields from cold metadata. This is the primary aim of Data-Oriented Design (DOD).
+- **Change:** Pack data contiguously in memory to match CPU cache lines and predictable access strides, separating frequently accessed hot fields from cold metadata—the primary aim of Data-Oriented Design (DOD). Pair contiguous storage with explicit ownership ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)): pass borrowed phase views across pipeline boundaries to avoid `O(N)` deep-clone walls, and reuse caller-owned exclusive (unshared) mutable buffers or arenas in place rather than reallocating per step.
 
-- **Benefit:** Overcomes the memory wall by keeping execution pipelines saturated from L1 and L2 caches rather than stalling on DRAM. Also, thoughtful memory layout is often unlocked by thoughtful data transformation design.
+- **Benefit:** Overcomes the memory wall by keeping execution pipelines saturated from L1 and L2 caches rather than stalling on DRAM, while eliminating allocation churn and unnecessary cross-phase copies. Thoughtful memory layout is often unlocked by thoughtful data transformation and partition design ([partitioning](../style/part.md)).
 
-- **Risk:** Packed layouts make structural mutations expensive, and their complexity can make them less maintainable.
+- **Risk:** Packed layouts make ad hoc structural mutations expensive, borrowed views tighten lifetime coupling between phases, and representation discipline adds maintenance complexity if applied outside genuine hot paths.
 
 ### Move work (structure)
 
@@ -108,11 +108,11 @@ Managing work is the core of performance engineering. Optimization fails when ef
 
 ### Parallelize work (execution)
 
-- **Change:** Divide independent computations across multiple processor cores to execute concurrently, relying on pure transformations over immutable data.
+- **Change:** Divide independent computations across multiple processor cores to execute concurrently over immutable shared inputs, writing into exclusive (unshared) local buffers or disjoint mutable output slices ([functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)). Gate default concurrency by workload scale so small inputs stay sequential until the work exceeds dispatch overhead.
 
-- **Benefit:** Scales computational throughput linearly with available hardware cores for data-independent workloads without locking or data races.
+- **Benefit:** Scales computational throughput linearly with available hardware cores for data-independent workloads without locking or data races, while scale-gated defaults keep small workloads free of thread-pool or process-spawn tax.
 
-- **Risk:** Thread dispatch and data coordination carry overhead; if work units are too fine-grained, coordination costs exceed execution time, running slower than sequential code.
+- **Risk:** Thread dispatch, work splitting, and result gathering carry overhead; if work units are too fine-grained or concurrency runs unconditionally on small inputs, coordination costs exceed execution time, running slower than sequential code.
 
 ### Vectorize work (execution)
 
@@ -140,23 +140,23 @@ Each measurement mode targets a distinct layer of execution, carrying specific s
 
 ### Deterministic cost accounting
 
-- **Target:** It measures invariant execution counts that remain identical across identical runs, tracking retired instructions, heap allocations, allocated bytes, and loop or traversal iterations.
+- **Target:** Deterministic cost accounting measures fast, portable, in-process work counts that remain identical across identical runs—such as heap allocations, allocated bytes, loop or traversal iterations, and query or pass counts. Machine-level retired instruction counts belong under [dynamic binary instrumentation](#dynamic-binary-instrumentation) or [hardware performance counters](#hardware-performance-counters), matching their execution cost and hardware requirements.
 
-- **Strengths:** Cost accounting is completely deterministic and immune to host environment noise. It provides a reliable regression gate that detects regressions immediately without producing false alarms or flaky CI failures.
+- **Strengths:** In-process work accounting is fast, portable across hosts, and immune to machine noise. It provides a reliable regression gate that detects algorithmic or allocation regressions immediately without producing false alarms or flaky CI failures.
 
-- **Weaknesses:** Work counters are disconnected from physical silicon realities, remaining blind to cache misses, pipeline stalls, branch mispredictions, and memory bus latency. Reducing the number of retired instructions or allocations does not guarantee faster elapsed time on real hardware.
+- **Weaknesses:** In-process work counters are disconnected from physical silicon realities, remaining blind to instruction selection, cache misses, pipeline stalls, branch mispredictions, and memory bus latency. Reducing allocation or iteration counts does not by itself guarantee faster elapsed time on real hardware.
 
-- **Ideal stages:** This mode is best suited for the `dev loop` and `pre-merge` CI gates because its noise-free determinism guarantees that checks never flake or block contributors with false regressions. When deterministic cost accounting is used as a pass/fail gate, it is treated as a performance-oriented test governed by all testing and flake rules in [test](../quality/tst.md).
+- **Ideal stages:** This mode is best suited for the `dev loop` and `pre-merge` CI gates because its speed and noise-free determinism let checks run on every change without flaking. When deterministic cost accounting is used as a pass/fail gate, it is treated as a performance-oriented test governed by all testing and flake rules in [test](../quality/tst.md).
 
 ### Wall-clock latency timers
 
-- **Target:** It measures total elapsed physical duration for high-level operations, capturing command-line invocations, batch transformations, network requests, and frame render intervals.
+- **Target:** Wall-clock latency timers measure total elapsed physical duration for high-level operations—such as command-line invocations, per-step CLI subcommands, batch transformations, network requests, and frame render intervals.
 
-- **Strengths:** Wall-clock timers directly measure the perceptible latency experienced by developers and callers. They are straightforward to instrument and provide natural ambient feedback in local workflows and command logs.
+- **Strengths:** Wall-clock timers directly measure the perceptible latency experienced by developers and callers. They are straightforward to instrument, and ambient per-step CLI timers make slow steps visible immediately in local workflows and command logs without requiring a separate profiling run.
 
 - **Weaknesses:** Elapsed physical time provides coarse aggregate measurements with no internal attribution. It is highly susceptible to host machine noise, operating system scheduling, background processes, and thermal throttling, making it too noisy for automated gating.
 
-- **Ideal stages:** Timers are essential in the `dev loop` for immediate developer feedback and in the `field` to monitor end-to-end operation durations across production deployments.
+- **Ideal stages:** Timers are essential in the `dev loop`—where ambient per-step CLI timings keep contributor latency regressions immediately visible—and in the `field` to monitor end-to-end operation durations across production deployments.
 
 ### System resource-utilization time series
 
@@ -170,13 +170,13 @@ Each measurement mode targets a distinct layer of execution, carrying specific s
 
 ### Timeline traces and spans
 
-- **Target:** It records causal event timelines, scheduling intervals, thread dependencies, and concurrency overlap between computation and external I/O.
+- **Target:** Timeline traces and spans record causal event timelines, scheduling intervals, thread dependencies, and concurrency overlap between computation and external I/O.
 
 - **Strengths:** Traces reveal concurrency bottlenecks, thread contention, idle scheduling gaps, and pipeline stalls. They provide an exact structural explanation for single-run latency spikes and asynchronous delays.
 
 - **Weaknesses:** Tracing generates substantial data volume and requires purposeful instrumentation boundaries. It captures individual execution instances rather than aggregate statistical distributions, requiring targeted reproduction to analyze issues.
 
-- **Ideal stages:** Tracing is ideal in the `dev loop` for diagnosing specific concurrency bugs and in the `field` to capture diagnostic traces of pathological production requests.
+- **Ideal stages:** Tracing is ideal in the `dev loop` for diagnosing specific concurrency or pipeline bottlenecks, in `pre-merge` and `post-merge` CI pipelines when correlated with [system resource-utilization time series](#system-resource-utilization-time-series) to pinpoint scheduling stragglers and resource contention, and in the `field` to capture diagnostic traces of pathological production requests.
 
 ### Statistical sampling profiling
 
@@ -190,7 +190,7 @@ Each measurement mode targets a distinct layer of execution, carrying specific s
 
 ### Dynamic binary instrumentation
 
-- **Target:** It simulates processor execution at the machine-instruction level, tracking cache hierarchy misses, detailed call graphs, and heap memory lifetimes.
+- **Target:** Dynamic binary instrumentation simulates processor execution at the machine-instruction level, tracking retired instructions, cache hierarchy misses, detailed call graphs, and heap memory lifetimes.
 
 - **Strengths:** Instrumentation provides comprehensive, noise-free attribution down to individual lines of code and branch decisions. It pinpoints structural cache misses and memory layout inefficiencies without host machine jitter.
 
@@ -200,7 +200,7 @@ Each measurement mode targets a distinct layer of execution, carrying specific s
 
 ### Hardware performance counters
 
-- **Target:** It queries physical processor execution events directly from silicon registers, tracking instructions per cycle, cache hit ratios, branch mispredictions, memory bus saturation, and accelerator execution unit occupancy.
+- **Target:** Hardware performance counters query physical processor execution events directly from silicon registers, tracking retired instructions, instructions per cycle, cache hit ratios, branch mispredictions, memory bus saturation, and accelerator execution unit occupancy.
 
 - **Strengths:** Performance counters expose true mechanical sympathy with the target silicon, uncovering microarchitectural bottlenecks that instruction counters and high-level timers miss. On accelerators, occupancy metrics and pipeline stall counters provide an exhaustive view of kernel efficiency.
 
