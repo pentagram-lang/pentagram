@@ -13,7 +13,7 @@ The author must identify their intent before designing the environment or evalua
 - the desirable environmental effects; and
 - the important undesirable environmental effects.
 
-State each effect as the outcome, invariant, or transition that matters. For a system effect, distinguish a result that execution may permit from one it must produce. Every intent must include at least one desirable effect for humans and one for agents because [shared design: benefit both participant classes](design/shared.md#benefit-both-participant-classes) requires the complete environment to benefit both classes. One effect can serve both classes when its conditions genuinely apply to both.
+State each effect as the outcome, invariant, or transition that matters. For a system effect, distinguish a result that execution may permit from one it must produce. Because [shared design](design/shared.md) treats high-quality design for humans and agents as synergistic by default, one effect often serves both classes when its conditions genuinely apply to both. Every intent must still ensure at least one desirable effect for humans and one for agents under [shared design: benefit both participant classes](design/shared.md#benefit-both-participant-classes), separating participant-specific effects only where human and agent mechanisms or encounter conditions genuinely diverge.
 
 Name the subject and the effects under consideration, then bound the subject as the [theory: environmental encounter model](theory.md#environmental-encounter) defines it. Name the affected `total-environment`, its relevant state and cross-boundary dependencies, and any material conditions that remain external. Refine the boundary when identifying an effect or cause reveals another material part of the environment. The boundary follows the effects and their environmental causes, not only the artifacts being edited.
 
@@ -31,7 +31,7 @@ When an effect depends on correcting a material frame distortion, identify the d
 
 ## Give design a target
 
-State the intended effects rather than an intervention. For example, “an unsafe change does not reach publication” states an intent; “add a pre-push check” selects a design.
+State the intended effects rather than an intervention. For example, "an unsafe change does not reach publication" states an intent; "add a pre-push check" selects a design.
 
 Design uses the effects and their `participant`, `situation`, and `encounter-noise` inputs with theory to form a causal hypothesis: changing an environmental cause should produce or preserve the desirable environmental effects and avoid the important undesirable environmental effects. It then chooses documentation and code interventions that can realize that hypothesis.
 

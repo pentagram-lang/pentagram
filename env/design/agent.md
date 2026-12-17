@@ -1,73 +1,43 @@
 # Agent design
 
-Within [environment design](README.md), agent design turns identified effects into an environment that works for the applicable agents. When environmental text reaches model context, [theory: LLM probability conditioning](../theory.md#llm-probability-conditioning) makes it a direct input to model output, while tools and systems determine what generated choices can actually do.
+Within [environment design](README.md), agent design applies [shared design](shared.md) to the mechanisms specific to agent encounters. When environmental text reaches model context, [theory: LLM probability conditioning](../theory.md#llm-probability-conditioning) makes that text a direct input to token generation, while actual execution through tools and systems determines what generated choices permit or produce and supplies the observations that condition later steps.
 
-The principles below govern the design together. Each principle changes a design decision; none is a checklist of prompting tricks.
-
-## Specify the result before the process
-
-Design begins with the result the agent must produce, the conditions that make it successful, and the form in which it can be used. A detailed procedure is useful only when following that procedure is part of the required effect.
-
-State the result directly and define the evidence that distinguishes completion from a plausible attempt. Add audience, format, preserved behaviour, and other constraints only when they change that result. Leave the agent freedom to investigate and adjust its approach inside those conditions.
-
-> **Example**
->
-> “Repair the parser so it accepts the documented input, preserve all other documented behaviour, add a regression test, and run the focused check” defines a result. A fixed sequence of files to open and edits to make would constrain the approach without improving the contract.
+Start from shared design first; most improvements to an environment's structure and execution benefit agents and humans together. Apply the principles below where autoregressive generation, finite context windows, and harnessed execution create agent-specific constraints.
 
 ## Treat context as an interface, not a dump
 
-Every contextual cue can change the next generated token. More context is not automatically more understanding: irrelevant material can dilute useful cues, while repeated authority can create competing versions of the task.
+Every token serialized into an agent's active context can shift the next generated token. More context is not automatically more understanding: irrelevant material dilutes salient cues, competing copies of a rule split probability mass, and excess upfront text consumes finite window capacity and accelerates compaction.
 
-Include information because it can change the result. Keep durable authority at its canonical scope, keep task-specific facts with the task, and make the role of each source unmistakable. State a governing instruction once. Use structure whenever the role of adjacent content could otherwise be confused.
-
-> **Example**
->
-> The source-control document owns the publication rule; the active task owns the target bookmark. The task links the rule and supplies the target instead of pasting a shortened copy of the rule into every agent encounter.
-
-## Give the agent a clear action boundary
-
-An agent needs to know where autonomous action is expected and where authority must come from elsewhere. Vague caution can produce needless pauses; vague autonomy can produce destructive or external effects that the author never intended.
-
-Define the ordinary in-scope action the agent may complete without interruption. Name the small number of consequential boundaries that require authorization, and state what the agent should do when it reaches one. Where code can enforce an important boundary, make the executable environment agree with the textual authority.
+Serialize information because it can change the generated result. Keep the role of adjacent content unmistakable through clear structural separation so governing instructions, task inputs, and untrusted or external outputs cannot blend together. Prefer compact canonical pointers over pasted excerpts so the active context stays sharp.
 
 > **Example**
 >
-> An agent may inspect and edit the requested local files and run non-destructive checks. Publishing the result remains a separate external effect that requires authority for the named target. The boundary permits useful work without implying permission to push it.
+> A governing publication policy lives in one canonical document while an active task owns only the target identifier. Giving the agent the target and a link to the policy keeps context lean, whereas pasting a shortened paraphrase of the policy into every prompt wastes context and risks drifting from the governing rule.
 
-## Make tools precise enough to reason about
+## Recover the frame after mid-encounter compaction
 
-A tool definition is part of the agent's language for action. If the agent cannot tell when to use a tool, what it will affect, or how to interpret its result, tool use becomes guesswork even when the prose instruction is clear.
+Unlike humans who carry long-term schemas outside active working memory, an agent can lose earlier encounter context mid-task when its harness compacts or truncates conversation history into a summary. A compaction summary can omit governing boundaries, exact verification output, or subtle constraints while still reading fluently.
 
-Give each exposed action a specific purpose and exact input, effect, result, and failure meaning. Make the natural call express the intended boundary. Return enough information for the agent to decide whether the action succeeded and what remains possible; a silent refusal or ambiguous success result cannot correct the agent's conception.
+Design the environment so post-compaction recovery is deterministic rather than improvised. Provide an explicit re-reconstruction path that directs the agent to reload canonical authority and inspect live system state directly before resuming consequential work, treating retained summary claims as pointers to verify rather than self-sufficient truth.
 
-> **Example**
->
-> A publication tool takes an explicit target and reports whether it changed a remote system. When authority is absent, it returns that missing condition without performing the effect. A generic “run command” tool would hide both the boundary and the result.
+## Make tool schemas precise for autoregressive selection
 
-## Teach the relationship the agent must generalize
+Agents invoke tools by generating structured calls from tool names, parameter schemas, and concise descriptions rather than exploring an interface visually. Ambiguous parameter names, overloaded actions, or opaque responses force the model to guess from prior training rather than actual system semantics.
 
-Agents can reproduce the surface of an instruction while missing the rule that should govern a new case. A useful design communicates why a condition matters and which variation must preserve it.
-
-Explain rationale when it identifies the invariant or consequence behind a rule. Use clearly separated examples when they establish a real requirement, cover a consequential boundary, or correct an observed failure. Examples should be representative enough that incidental wording does not become the apparent rule.
-
-## Ground claims in observed evidence
-
-An agent should not be able to substitute confidence, intention, or a successful intermediate action for evidence of the required result. The environment must make investigation and verification part of the route to completion.
-
-Require the agent to inspect the relevant subject before making factual claims. Provide checks that observe the actual effect, preserve their output, and make failure actionable. Progress and completion reports must say what the evidence establishes and leave uncertainty visible.
+Express exact inputs, side effects, authorization boundaries, and failure conditions directly in machine-readable tool definitions and return payloads. Distinguish refusal, no-op, partial execution, and completion explicitly in tool output so subsequent token generation conditions on the state that actually resulted.
 
 > **Example**
 >
-> Writing a documentation file establishes only that the file changed. A completion claim follows inspection of the rendered meaning and the applicable documentation check; if either was skipped or failed, the report says so.
+> A publication tool takes an explicit target and returns whether it changed a remote system; when authorization is missing, it refuses without side effects and names the missing condition. A generic shell-execution wrapper with silent exit codes hides both the boundary and the resulting state.
 
-## Tune from representative encounters
+## Tune repository-owned surfaces from representative encounters
 
-Prompt, tool, and scaffold effectiveness depends on the task, model, harness, and context history. A workaround inferred from one response can burden every later encounter while fixing nothing general.
+Prompt, tool, and adapter effectiveness depends on the task, model, external harness, and context history. A workaround inferred from one idiosyncratic generation can burden every later encounter while fixing nothing general.
 
-Begin with the smallest clear environment that expresses the result and boundaries. Retain an instruction, example, tool exposure, or harness adaptation only when representative evidence shows that it improves the intended effects. Keep condition-specific repairs local and remove them when their evidence no longer holds. Treat model choice, reasoning effort, and concurrency as encounter conditions rather than choices made by agent design.
+Distinguish environmental interventions from external encounter conditions. Only repository-owned surfaces—such as documentation, launchers, tool definitions, and scaffolds—are environmental interventions. External harness behaviour and runtime settings—such as model parameters, decoding policies, reasoning effort, and concurrency—belong to `participant`, `situation`, and `environment-channel` conditions that design accounts for rather than controls.
 
-## Produce an agent design hypothesis
+Begin with the smallest clear environment that expresses the result and boundaries. Retain a repository-owned intervention only when representative evidence shows it improves the intended effects. Keep condition-specific repairs local and remove them when their evidence no longer holds.
 
-State the required result, the environmental causes the intervention changes, the expected path through context and execution, and the effects predicted under the applicable `participant`, `situation`, and `encounter-noise` conditions. When the effect depends on correcting a frame distortion, state the material distortion and how the path corrects it. Record material model and harness assumptions without generalizing beyond them.
+## Record agent assumptions in the shared hypothesis
 
-[Environment quality](../quality/README.md) uses that hypothesis to select proportionate evidence and judge the implemented result. Use [human design](human.md) to examine the same proposed environment for human effects; under [shared design: prevent cross-participant compensation](shared.md#prevent-cross-participant-compensation), an agent benefit cannot excuse an important undesirable environmental effect on humans.
+Feed agent-specific context, compaction-recovery, and tool-execution paths—along with material model or harness assumptions—into [shared design: produce a unified design hypothesis](shared.md#produce-a-unified-design-hypothesis) without generalizing beyond tested models and harnesses. Examine the same proposed environment through [human design](human.md) as well; under [shared design: prevent cross-participant compensation](shared.md#prevent-cross-participant-compensation), an agent benefit never excuses an important undesirable environmental effect on humans.

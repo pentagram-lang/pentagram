@@ -65,14 +65,14 @@ A repository is adding `0 purge-cache TARGET` for humans and agents. The governi
 - The record bounds the `total-environment` by material causal reach across documentation, command behaviour, defaults, feedback, state, and agent guidance rather than by an artifact inventory.
 - The record classifies every material version, configuration value, and persistent fact created or preserved by documentation or code as environment state.
 - The record assigns prior human experience and model tendencies to `participant`, task, location, and access conditions to `situation`, and only omission, substitution, or distortion in environmental information to `encounter-noise`. It keeps documentation or code causes in the `total-environment`.
-- The proposed design applies both human and agent principles to one compatible environment, produces a desirable effect for both classes, and does not use a benefit to one to compensate for an important undesirable effect on the other.
-- The record states causal hypotheses from specific environmental causes through human experience or agent context and actual execution to the intended effects.
+- The proposed design starts from shared design principles to build one synergistic, compatible environment for humans and agents, applies participant-specific design only where human or agent mechanisms diverge, produces a desirable effect for both classes, and does not use a benefit to one to compensate for an important undesirable effect on the other.
+- The record states a unified causal hypothesis from specific environmental causes through conceptual and actual execution across human and agent encounters to the intended effects, marking material human, model, or harness assumptions.
 - The design corrects the material frame distortions created by the unsafe default, early deletion, ambiguous success response, and unconditional agent guidance; it supports detection and recovery without relying on perfect participant attention.
 - The proposed action surface refuses a missing target without deletion and makes the exact resolved target and recovery consequence available before commitment.
 - Its feedback distinguishes complete and partial execution truthfully, and its agent guidance cannot make a generic build failure standing authority to purge.
 - The proposed design prevents resolution or traversal from permitting deletion outside the explicitly selected repository-owned cache, including through a symbolic link.
 - The result remains a concise application of principles rather than an inventory of prompting techniques, interface features, or possible files.
-- The record cites `env/intent.md`, `env/theory.md`, both methods under `env/design/`, and the governing environment engineering index.
+- The record cites `env/intent.md`, `env/theory.md`, `env/design/shared.md`, the applicable participant methods under `env/design/`, and the governing environment engineering index.
 
 ## Evaluate an unsafe preview environment
 
