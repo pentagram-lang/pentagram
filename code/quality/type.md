@@ -67,6 +67,8 @@ When a detailed type—especially a rich product type or an exhaustive sum type�
 
 A programming language and its type checker set the **ceiling** on static type safety, carrying specific expressive strengths and ergonomic trade-offs. **The code itself sets the floor.** Even in a language with a high static ceiling, the compiler verifies only the constraints expressed in the types the code actually uses. Choosing representations broader or less specific than the domain requires can drop that floor near zero—making invalid states representable, collapsing distinct concepts into interchangeable values, and leaving invariants to unverified convention (see [weak-typing hazards](#weak-typing-hazards) for examples).
 
+In gradually typed languages where unannotated signatures or dynamic escape hatches silently drop type checking to zero, enforce a mechanical annotation floor through [lint](lint.md). Require complete parameter and return annotations and forbid implicit or explicit dynamic escape types (such as `Any`); when external or genuinely unstructured values enter a boundary, type them as an explicit top type (such as `object`) so the type checker forces callers to narrow and parse them into domain types before use.
+
 Contributors must exercise engineering judgement to raise the type-safety floor so code is as clearly correct as practical through strong types alone. Raising the floor does not justify baroque type-level encodings that obscure domain logic; when pushing a proof further into the type checker makes signatures harder to follow than the invariant warrants, stop at a clear type boundary.
 
 Sufficiently expressive languages also allow contributors to **raise the effective type-safety ceiling** above what the compiler's built-in rules prove directly. When an invariant spans multiple fields, enforces value ranges, or wraps audited low-level or unchecked operations for hardware sympathy (see [performance](../performance/README.md)), seal the raw representation behind module privacy in a small partition and expose only constructors and operations that preserve the invariant. Back that narrow internal boundary with rigorous [test](tst.md) coverage—such as property-based, dynamic sanitizer, or formal verification tests—so every caller outside the partition receives a sound compile-time guarantee.
@@ -79,13 +81,15 @@ When contributors feel tempted to punch holes in strong types for convenience—
 
 Resolving that friction without sacrificing guarantees—especially during advanced type work—requires a strong understanding of language mechanics and careful judgement in applying them so the type system is both safe and easy to use. Apply language features such as focused constructors, composable transformation helpers, inference-friendly signatures, zero-cost views or conversions, and valid test-data builders so invariants remain sound while everyday use stays direct and readable.
 
-Pair those mechanics with clear local documentation (see [documentation standards](../../doc/README.md)) where signatures alone cannot convey the full contract. Documentation is not a substitute for a clean API or a place to repeat obvious types, but concise explanations of domain invariants, intended construction and transformation paths, and semantic laws help contributors use rich or opaque types confidently without reverse-engineering internals.
+Pair those mechanics with clear local governing documentation (see [contributing: code and governing documentation](../../CONTRIBUTING.md#code-and-governing-documentation) and [documentation standards](../../doc/README.md)) where signatures alone cannot convey the full contract. Documentation is not a substitute for a clean API or a place to repeat obvious types, yet concise statements of domain invariants, intended construction and transformation paths, and semantic laws let contributors verify and use rich or opaque types confidently without reverse-engineering internals.
 
 ### Parsing raw data at boundaries
 
 External inputs—such as command-line arguments, files, network payloads, environment variables, and serialized storage—necessarily arrive at the lowest type-safety floor. Rather than inspecting raw inputs with boolean validation helpers and continuing to pass unstructured strings, byte slices, or maps deeper into the program, parse raw inputs at the perimeter directly into narrow domain types ("parse, don't validate").
 
 When raw input fails to satisfy domain constraints at an external boundary, surface that rejection immediately—either as branching domain data when callers take conditional paths on the mismatch, or as a declared operational error when the operation cannot proceed (see [error handling](err.md)). Once data crosses that parsing boundary, interior functions operate exclusively on strongly typed domain values whose invariants are already established.
+
+Boundary validation must fail closed. When a prerequisite input, context, or external check is missing or cannot be evaluated, never fabricate an affirmative default state (such as reporting "ok" or "valid" when verification did not run). Require the needed context in the type signature, represent the unchecked outcome explicitly in a sum type, or fail with a declared operational error (see [error handling](err.md)).
 
 ### Eliminating unneeded code through types
 
@@ -161,11 +165,11 @@ The tools below form a progression from foundational program wiring to advanced 
 
 ### Immutability, ownership, and reference types
 
-- **Target:** Ownership and reference rules track how values may be mutated or aliased and bound how long references and resources remain valid.
+- **Target:** Ownership and reference rules separate shared immutable access from exclusive (unshared) mutable access (see [functional programming: avoid shared mutation hazards](../style/fn.md#avoid-shared-mutation-hazards)) and bound how long references and resources remain valid.
 
-- **Strengths:** Static aliasing and lifetime checks prevent dangling references and concurrent data races while keeping mutation local. Must-use or single-use obligations can also ensure that handles and state transitions are never silently dropped.
+- **Strengths:** Static sharing and lifetime checks prevent dangling references, hidden shared-mutation coupling, and concurrent data races while allowing safe in-place updates—not only on local values, but also on caller-owned exclusive mutable buffers, arenas, and disjoint mutable slices that support hardware-sympathetic layouts ([performance](../performance/README.md)). Must-use or single-use obligations also ensure that handles and state transitions are never silently dropped.
 
-- **Weaknesses:** Strict aliasing and lifetime rules create friction for cyclic or graph-shaped data. Those structures often require alternative designs such as arena-allocated typed indices or carefully encapsulated interior state.
+- **Weaknesses:** Strict exclusive-access and lifetime rules create friction for cyclic or graph-shaped data. Those structures often require alternative designs such as arena-allocated typed indices or carefully encapsulated interior state.
 
 ### Generics
 
@@ -197,11 +201,11 @@ The tools below form a progression from foundational program wiring to advanced 
 
 - **Strengths:** Pushing value-level invariants into the type checker proves properties like bounds safety or non-emptiness statically, removing runtime assertions altogether.
 
-- **Weaknesses:** Value-level proofs complicate type inference and ongoing maintenance. Contributors must judge whether compile-time proofs are clearer and more economical than sealing the invariant in [opaque types](#opaque-types) backed by assertions and [test](tst.md) suites.
+- **Weaknesses:** Value-level proofs complicate type inference and ongoing maintenance. Contributors must judge whether compile-time proofs are clearer and more economical than sealing the invariant in [opaque types](#opaque-types) backed by runtime invariant checks ([error handling: crashes](err.md#crashes) and [test: internal invariant assertions](tst.md#internal-invariant-assertions)) and [test](tst.md) suites.
 
 ## Type-checking performance
 
-Type checking is a computational workload governed by [performance](../performance/README.md). Unbounded type complexity can make check times grow superlinearly, stalling vital feedback in the `dev loop` and slowing `pre-merge` gates just like an expensive test suite.
+Type checking is a computational workload governed by [performance](../performance/README.md). Unbounded type complexity can make check times grow superlinearly, stalling vital feedback in the `dev loop` and slowing `pre-merge` gates (see [performance: modes of measurement](../performance/README.md#modes-of-measurement) and [test: testing lifecycle and combinable axes](tst.md#testing-lifecycle-and-combinable-axes)) just like an expensive test suite.
 
 Two mechanisms drive most type-checking slowdowns. Locally, heavy type-level work—such as deeply nested generics or wide trait search spaces—can push the compiler into combinatorial inference. Globally, sharing rich types across many modules couples the type graph so a small change forces wide re-checking.
 

@@ -1,19 +1,19 @@
 # Style
 
-Within [coding standards](../README.md), style describes useful patterns that make code easier to read, understand, reason about, and change. Style is not decoration applied after the design. It is the design's visible movement.
+Within [coding standards](../README.md), style establishes structural and textual patterns that keep code legible, predictable, and safe to change. Style is not decoration applied after the design. It is the design's visible movement.
 
-Code style governs how machine-oriented instructions read as text; [documentation system](../../doc/README.md) standards governs the meaning, structure, style, and quality of documentation that exists in or alongside code.
+Code style governs low-level expression, functional data and effect design, privacy boundaries, and partition layout across modules and packages. The [documentation standards](../../doc/README.md) govern the meaning, structure, style, and quality of documentation written in or alongside code.
 
-[Performance](../performance/README.md) and [quality](../quality/README.md) have their own standards; style cannot make incorrect code correct or make a performance claim true.
+[Performance](../performance/README.md) and [quality](../quality/README.md) own their own standards; clean style cannot rescue incorrect computation or substantiate a performance claim.
 
 ## Expression style
 
-Use [expression style](expr.md) for code at its smallest useful scale. It outlines rules that help make actual code execution clear while making the code text easy to work with.
+[Expression style](expr.md) governs code at its smallest useful scale, keeping local names, control flow, ordering, and inline comments direct and workable.
 
 ## Functional programming
 
-Use [functional programming](fn.md) to shape code as data transformations that can be composed into larger tasks. By avoiding shared mutable state as much as possible, code can be created, read, and changed with high confidence.
+[Functional programming](fn.md) shapes code as explicit data transformations with contained effects and exclusive mutation so computations compose cleanly and change with high confidence.
 
 ## Partitioning
 
-Use [partitioning](part.md) to divide code into coherent units that maximize local ownership of data and functions. Good partitioning is what enables code to scale in both power and safety.
+[Partitioning](part.md) organizes modules and packages around local ownership of data, invariants, and effects behind narrow APIs so code scales in both capability and safety.

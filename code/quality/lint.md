@@ -1,87 +1,103 @@
 # Lint
 
-Within [quality](README.md), lint enforces mechanical formatting, static compiler rules, code hygiene, and repository invariants that can be decided reliably from files without execution. The checks remain separate so each result identifies what it observed. `0 check fmt` validates formatting across all languages, `0 check lint` runs static linters, and `0 check type` enforces Python type checking. Both complete check cycles also run repository-policy and documentation checks; `0 check --skip-commit` runs every check and test suite without commit validation, while `0 check` also validates commit messages and history.
+Within [quality](README.md), lint enforces mechanical formatting, static compiler rules, static type checking, code hygiene, and repository invariants that tools can decide reliably from files without execution. The command plane keeps these checks separate so each result names what it observed: `0 check fmt` validates formatting across all configured languages, `0 check lint` runs static linters, `0 check type` enforces Python type checking, `0 check policy` scans repository naming and agent-path invariants, and `0 check doc` validates documentation structure. Both complete check cycles run all five static checks alongside the test suites; `0 check --skip-commit` skips commit-message and history validation, while `0 check` includes them.
 
-Passing lint establishes that code satisfies mechanical rules and baseline compiler invariants. It does not establish that code satisfies its runtime contracts, handles unexpected inputs, or is easy to reason about and safely change. [Criteria](criteria.md) governs the complete quality judgement; lint provides the initial, least expensive tier of evidence.
+Passing lint establishes that files satisfy mechanical formatting rules, static checks, and baseline compiler invariants. It does not establish that code satisfies its runtime contracts, handles unexpected inputs, or remains easy to reason about and change safely. [Criteria](criteria.md) governs the complete quality judgement; lint provides the initial, least expensive tier of evidence.
 
-Check commands read the working tree through the Git inventory. In a colocated Jujutsu checkout, running `jj status` before executing checks snapshots and exports the current working copy.
+Check commands read the working tree through Git's inventory. In a colocated Jujutsu checkout, running `jj status` under [source control: working copy](../../source-control.md#working-copy) before executing Git-backed checks snapshots the working copy and updates exported Git state.
 
 ## Command plane integration
 
-The [command plane](../../zero/README.md) provides automated commands to format code, apply mechanical fixes, and validate rules:
+The [command plane](../../zero/README.md) provides automated commands to format files, apply mechanical fixes, and validate every static rule:
 
-- `0 fix` formats all source files and applies automated linter fixes across Rust and Python. Use `0 fix fmt` to run only formatters, or `0 fix lint` to run only linter fixes.
-- `0 check fmt` validates formatting across Rust, Python, Nix, Markdown, JSON, and TOML without modifying files.
-- `0 check lint` runs static analysis and compiler lints without modifying files.
-- `0 check --skip-commit` runs the complete verification suite—including formatting, linting, type checking, repository policy, documentation lint, and all test suites—without validating commit messages or history.
-- `0 check` runs the complete verification suite, including commit-message and history validation.
+- `0 fix` runs `0 fix fmt` followed by `0 fix lint`, aborting on the first failing step.
+- `0 fix fmt` formats files across Rust (`cargo fmt`), Python (`ruff format`), Markdown, JSON, and TOML (`dprint fmt`), and non-ignored Nix files (`nixfmt`).
+- `0 fix lint [PACKAGE]` runs `ruff check --fix` across Python and `cargo fixit --clippy` followed by `cargo clippy --all-targets --all-features -- -D warnings` across Rust (optionally scoped to `PACKAGE`).
+- `0 check fmt` validates formatting across Rust, Python, Markdown, JSON, TOML, and non-ignored Nix files without modifying files or short-circuiting.
+- `0 check lint [PACKAGE]` runs `ruff check` and `cargo clippy --all-targets --all-features -- -D warnings` (optionally scoped to `PACKAGE`) without modifying files or short-circuiting.
+- `0 check type` runs `ty` static type checking over all first-party Python code in `zero/` and `proj/`.
+- `0 check policy` runs `zero/repo_policy.py` across the Git inventory.
+- `0 check doc` runs `zero/doc_lint.py` to enforce the Markdown rules in [documentation lint](../../doc/quality/lint.md).
+- `0 check --skip-commit` runs `fmt`, `lint`, `type`, `policy`, `doc`, and all four test suites (`ztest`, `ptest`, `btest`, and `test`) without validating commit messages or history.
+- `0 check` runs the complete verification suite, adding `0 check commit` and `0 check history` (`cog check`).
 
-Contributors use `0 fix` for routine authoring and `0 check --skip-commit` before sharing work.
+Contributors use `0 fix` for routine authoring, `0 watch` for incremental validation on saved files (which runs formatting, `ruff`, `ty`, `dprint`, `doc-lint`, `nixfmt`, and `cargo clippy --all-targets --all-features -- -D warnings`, while omitting `0 check policy`), and `0 check --skip-commit` before sharing work.
+
+## Follow lint rules
+
+Always follow a lint rule unless the code genuinely requires an exception. When a lint rule is wrong for the repository, fix or configure the rule globally instead of overriding it locally. Local overrides are legitimate only when the global rule is sound and the specific site has a concrete reason to depart from it.
+
+Keep every legitimate local override narrow, explicit, and justified in place so readers can see why the exception applies. In Rust, prefer `#[expect(...)]` over `#[allow(...)]` so the compiler fails automatically once a refactor removes the underlying condition, preventing stale suppressions from lingering in the codebase.
+
+Promote active warnings to errors in command-plane checks so diagnostics never accumulate into ignored noise. At the same time, recognize that static linters have mechanical blind spots—for example, Rust restriction lints that inspect direct calls in a function body without traversing nested closures, or path lints with permissive segment limits—so [criteria](criteria.md) and code review remain essential alongside passing lint.
 
 ## Rust
 
-The Rust boot implementation is functional, data-oriented, readable, and predictable. Structs and enums are transparent, passive data records. Complex logic lives in standalone, composable functions rather than deeply nested method hierarchies. Methods are reserved for fundamental construction, queries, and views.
+Rust code structure follows [functional programming](../style/fn.md), [partitioning](../style/part.md), [expression style](../style/expr.md), [type](type.md), and [error handling](err.md). Structs and enums serve as transparent data records when callers compose fields directly, and as sealed [type: opaque types](type.md#opaque-types) whenever invariants depend on controlled construction or transformation. Complex logic lives in standalone composable functions alongside ergonomic methods—for example, constructors, inspectors, and functional transformations—without adopting OOP inheritance or mutable object graphs. Inline comments and contract documentation follow [expression style: document contracts and justify comments](../style/expr.md#document-contracts-and-justify-comments).
 
-Code is designed to be self-documenting through precise types and explicit error contracts. Functions declare their intent in their signatures, and logic is kept to straightforward data transformations. Comments are a last resort rather than routine narration.
+[`Cargo.toml`](../../Cargo.toml) configures `[workspace.lints.rust]` and `[workspace.lints.clippy]` at `"warn"` level rather than `"deny"` directly in the manifest. The command plane promotes every warning to an error by passing `-- -D warnings` to `cargo clippy --all-targets --all-features` in `0 check lint`, `0 fix lint`, and `0 watch` (`0 check btest` currently runs `cargo test` without `-D warnings`). Clippy's `pedantic`, `cargo`, and `style` suites are enabled wholesale alongside targeted compiler lints and Clippy restrictions. Together they enforce selected slices of five quality areas without replacing review for the broader standards:
 
-[`Cargo.toml`](../../Cargo.toml) configures compiler lints and Clippy. Warnings are denied (`-D warnings`), and the `pedantic`, `cargo`, and `style` lint suites are enabled wholesale. These checks enforce selected parts of the requirements below; they do not mechanically establish every requirement, which remains subject to review. The standards address four areas:
+- **Compiler safety and API hygiene (`[workspace.lints.rust]`):** Enables the `future-incompatible`, `let-underscore`, `nonstandard-style`, `refining-impl-trait`, and `unused` groups together with targeted compiler warnings in `Cargo.toml`—for example, `unsafe_code`, `unsafe-op-in-unsafe-fn`, `ffi-unwind-calls`, `missing-copy-implementations`, `missing-debug-implementations`, `elided-lifetimes-in-paths`, `explicit-outlives-requirements`, `meta-variable-misuse`, and `unit-bindings`.
 
-- **Numeric and conversion safety:** Unchecked integer and float casts are rejected. Conversions must be explicit, lossless, and bounded, preventing silent overflow and truncation.
+- **Numeric and conversion checks:** `trivial-casts`, `trivial-numeric-casts`, and `pedantic` cast lints (for example, `cast_possible_truncation`, `cast_possible_wrap`, `cast_sign_loss`, `cast_lossless`, and `cast_precision_loss`) flag many redundant or lossy conversions. `Cargo.toml` does not enable `clippy::as_conversions` or `clippy::arithmetic_side_effects`; checked arithmetic and broader lossless conversion contracts remain governed by [type: strict primitives and explicit conversions](type.md#strict-primitives-and-explicit-conversions) and review.
 
-- **Mechanical sympathy:** Enum variants must not vary wildly in size, avoiding memory and cache bloat. Gratuitous heap allocations, redundant clones, and passing small values by pointer are eliminated.
+- **Mechanical sympathy:** `variant-size-differences` and `pedantic` lints (for example, `redundant_clone`, `unnecessary_to_owned`, and `trivially_copy_pass_by_ref`) catch selected layout bloat and avoidable copies, while broader memory layout and allocation discipline belongs to [performance](../performance/README.md).
 
-- **Explicit failure contracts:** Fallible functions must return typed `Result`s. The selected Clippy restrictions warn about panic and unwrap use in functions returning `Result`, and process exits. They do not require every fallible function to return `Result` or reject every panic and unwrap; those broader requirements remain subject to review.
+- **Explicit failure contracts and crash boundaries:** Under [error handling: data, errors, and crashes](err.md#data-errors-and-crashes), operational failures and untrusted external inputs return domain data or typed `Result` errors, whereas violated internal invariants must crash immediately so corrupted state cannot propagate. `Cargo.toml` enables `clippy::exit`, `clippy::try_err`, `clippy::panic_in_result_fn`, and `clippy::unwrap_in_result` to catch accidental panics, unwraps, and process exits in fallible code. That configuration carries two practical limits: when a `Result`-returning function intentionally asserts an internal invariant, justify the crash with a narrow `#[expect(...)]` attribute; conversely, because `panic_in_result_fn` and `unwrap_in_result` inspect direct calls inside the function body without looking into nested closures (including immediately invoked closures) or called helpers, review remains necessary to catch unguarded `.unwrap()` or `.expect()` calls on operational errors hidden inside closures.
 
-- **Subtractive cleanliness:** Dead code, unused variables, unnecessary mutability, and unused crate dependencies immediately fail the build.
+- **Subtractive cleanliness and visibility:** `dead-code`, `unused`, `unreachable-pub`, `unused-crate-dependencies`, `clippy::dbg_macro`, `clippy::print_stderr`, `clippy::print_stdout`, `clippy::partial_pub_fields`, `clippy::pub_without_shorthand`, and `clippy::self_named_module_files` reject obvious development residue and inconsistent visibility. Compiler reachability alone cannot detect dead `pub` APIs or code kept alive only by tests; verify removals against live non-test callers under [subtractive design: verify removals](../../rm/README.md#verify-removals).
 
-The configuration explicitly allows `missing_errors_doc`, `missing_panics_doc`, `module_name_repetitions`, `must_use_candidate`, `multiple_crate_versions`, and `single_component_path_imports`. The documentation lints are temporarily disabled until comment standards are properly established. Module-name repetition is allowed to support clear, singular type naming, and `must_use_candidate` is allowed to avoid redundant attribute annotations. The remaining allowances are explicit exceptions in the workspace configuration.
+`Cargo.toml` explicitly allows `missing-docs` under `[workspace.lints.rust]` and `missing_errors_doc`, `missing_panics_doc`, `module_name_repetitions`, `must_use_candidate`, `multiple_crate_versions`, and `single_component_path_imports` under `[workspace.lints.clippy]`. The documentation lints remain allowed because contract documentation and inline comments are governed by [expression style: document contracts and justify comments](../style/expr.md#document-contracts-and-justify-comments) and [criteria](criteria.md) rather than a blanket mechanical requirement on every Rust item. Module-name repetition supports clear singular type names, `must_use_candidate` avoids redundant attribute noise, and the remaining allowances are deliberate workspace exceptions.
 
-[`rustfmt.toml`](../../rustfmt.toml) enforces a 75-character line length, two-space indentation, and unified import grouping. Every implementation file containing logic requires an adjacent shadow test file ending in `_test.rs`.
+[`nix/rust.nix`](../../nix/rust.nix) provides the nightly Rust toolchain (`rust-bin.nightly.latest.default`), enabling `unstable_features = true` in [`rustfmt.toml`](../../rustfmt.toml). `rustfmt.toml` targets `edition = "2021"` with `style_edition = "2024"`, enforcing a 75-character `max_width`, two-space indentation (`tab_spaces = 2`), Unix line endings, single-block item-level imports (`group_imports = "One"`, `imports_granularity = "Item"`), and normalized formatting details (such as `reorder_impl_items`, `normalize_doc_attributes`, `spaces_around_ranges`, `trailing_semicolon`, `hex_literal_case = "Lower"`, and field-init and `?` shorthands).
 
-Import practices combine mechanical enforcement with authoring convention. While `rustfmt` and Clippy mechanically enforce single-block layout, item-level granularity, and ban inline absolute paths in function bodies, other practices remain conventions evaluated during review. These include using absolute crate-local paths (`use crate::...`) instead of relative navigation paths, importing specific items rather than intermediate modules, and reserving `use super::*;` strictly for shadow test modules as their local scope exception.
+Import practices combine mechanical checks with review conventions. `rustfmt` enforces single-block item-level imports, `rustc` (`absolute-paths-not-starting-with-crate`) enforces `crate::`-rooted absolute paths, and `clippy::absolute_paths` flags long inline qualified paths inside bodies. Because `clippy::absolute_paths` uses Clippy's default `max_segments = 2`, two-segment inline paths (for example, `std::mem` or `crate::foo`) pass mechanically without triggering a lint. Importing specific items rather than intermediate modules, preferring `use crate::...` over relative navigation, and reserving `use super::*;` strictly for shadow test modules remain review conventions.
+
+Shadow-test placement is governed by [partitioning: scales](../style/part.md#scales) and [test: engineering judgement](tst.md#engineering-judgement) rather than a blanket mandate on every implementation file. When a Rust or Python module has automated shadow tests, place them beside `<stem>.<subj_ext>` as `<stem>_test.<lang_ext>` (for example, `shell_test.rs` beside `shell.rs`, declared with `#[cfg(test)] #[path = "shell_test.rs"] mod shell_test;`, or `cli_test.py` beside `cli.py`).
 
 ## Python
 
-The command plane (`zero/`) and project subsystem (`proj/`) are written in Python and governed by [`pyproject.toml`](../../pyproject.toml).
+The command plane (`zero/`) and project subsystem (`proj/`) target Python 3.13 (`requires-python = "==3.13.*"`, `target-version = "py313"`) and are configured in [`pyproject.toml`](../../pyproject.toml).
 
-Formatting is enforced by `ruff format`:
+`ruff format` enforces `line-length = 75`, `indent-width = 2`, `indent-style = "space"`, `quote-style = "single"`, and `line-ending = "lf"`.
 
-- Line length is capped at 75 characters.
-- Indentation uses 2 spaces.
-- String literals default to single quotes (`quote-style = "single"`).
-- Line endings use standard Unix line feeds (`lf`).
-
-Linting is enforced by `ruff check`:
+`ruff check` scans Python implementation and test files from the repository root without broad or test-specific ignores, reporting parse errors alongside seven selected rule families:
 
 - **Errors (`E`):** Enforces standard pycodestyle error rules.
-- **Pyflakes (`F`):** Detects undefined names, unused imports, duplicate arguments, and other common code errors.
+- **Pyflakes (`F`):** Detects undefined names, unused imports, duplicate arguments, and related code errors.
 - **Isort (`I`):** Enforces deterministic import grouping and alphabetical ordering.
 - **Bugbear (`B`):** Detects common error-prone Python patterns.
-- **Pyupgrade (`UP`):** Requires idiomatic syntax supported by the configured Python target version.
+- **Pyupgrade (`UP`):** Requires idiomatic syntax supported by Python 3.13.
 - **Ruff (`RUF`):** Enforces Ruff-specific correctness and maintenance rules.
-- **Annotations (`ANN`):** Requires explicit parameter and return annotations and rejects dynamically typed `Any` annotations.
+- **Annotations (`ANN`):** Establishes the mechanical annotation floor required by [type: the ceiling and floor of type safety](type.md#the-ceiling-and-floor-of-type-safety) in gradually typed Python—requiring explicit parameter and return annotations and rejecting dynamic `Any` (`ANN401`) so unstructured boundary values enter as `object` and pass through explicit narrowing parsers before reaching typed domain code.
 
-Ruff also reports syntax errors while parsing source, independently of the selected rule families. The target is Python 3.13. `ruff check` scans Python files from the repository root, including implementation and test modules under `zero/` and `proj/`. `pyproject.toml` selects these rule families without broad or test-specific ignores.
+`0 check type` runs `ty check --python <sys.prefix>` over the `[tool.ty.src]` roots (`zero/` and `proj/`, covering both implementation and test modules under `[tool.ty.environment]` `python-version = "3.13"`, `root = ["."]`). Ruff's `ANN` rules enforce complete signatures, while `ty` checks that values and calls satisfy them. Promoting `ty` warnings to errors (for example, via `--error-on-warning`) is the target standard so warnings cannot accumulate silently; `zero/cli.py` currently invokes `ty check --python <sys.prefix>` without `--error-on-warning` and fails on type errors.
 
-`0 check type` runs ty over all first-party Python implementation and test code in `zero/` and `proj/`. It fails on diagnostics and is part of the mandatory `0 check` cycle. Ruff's annotation rules require complete function signatures, while ty checks whether values and calls satisfy those signatures.
+Run `0 fix lint` to apply safe automated `ruff check --fix` corrections, including import ordering.
 
-Run `0 fix lint` to apply automated fixes for import ordering and safe rule corrections.
+## Markdown, JSON, and TOML
+
+[`dprint.json`](../../dprint.json) governs formatting for Markdown, JSON, and TOML through `dprint check` (`0 check fmt` and `0 watch`) and `dprint fmt` (`0 fix fmt`).
+
+All three dprint plugins share `lineWidth = 75`, `newLineKind = "lf"`, and `incremental = true`. JSON uses `indentWidth = 2`, `useTabs = false`, and `trailingCommas = "jsonc"`. Markdown sets `textWrap = "never"` so prose remains soft-wrapped without manual line breaks. TOML uses `indentWidth = 2`, `useTabs = false`, and `cargo.applyConventions = true`.
+
+Structural Markdown checks—heading hierarchy, unique heading identifiers, local links, link text consistency, documentation indexes, and `.test.md` companion structure—are governed by [documentation lint](../../doc/quality/lint.md) and enforced by `0 check doc`.
 
 ## Nix
 
-Repository packages, developer environments, and toolchain dependencies are defined in `flake.nix` and `nix/*.nix`.
+Repository packages, developer environments, and toolchain dependencies live in `flake.nix` and `nix/*.nix`.
 
-Formatting is enforced by `nixfmt` across all Nix expressions. Nix formatting runs automatically as part of `0 check fmt` and `0 fix fmt`. Expressions must use consistent two-space indentation and standard list formatting, ensuring deterministic evaluation and reproducible environment builds.
+`nixfmt` formats all non-ignored `.nix` files discovered through the Git inventory (filtered to existing non-symlink regular files on disk) during `0 check fmt`, `0 fix fmt`, and `0 watch`.
 
 ## Repository policy
 
-Repository policy rules are enforced by `zero/repo_policy.py` during standalone `0 check policy` and both complete check cycles.
+`zero/repo_policy.py` enforces repository-wide path and naming invariants during standalone `0 check policy` and both complete `0 check` cycles (see [command plane: repository policy](../../zero/README.md#repository-policy)).
 
-The policy scanner inspects repository files using the Git inventory (tracked files and untracked files not ignored by Git) filtered to paths present on disk (`os.path.lexists`), skipping paths deleted in the working copy while retaining broken symbolic links. It rejects unauthorized agent configurations, private memory, ambient harness instructions, and misnamed `test` paths:
+The policy scanner inspects repository files using Git's inventory (tracked files and untracked files not ignored by Git) filtered to paths present on disk (`os.path.lexists`), skipping paths deleted in the working copy while retaining broken symbolic links. It rejects unauthorized agent configurations, private memory, ambient harness instructions, and invalid `test` paths:
 
 - **Banned file names:** `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, and `GEMINI.md`.
 - **Banned directory names:** `.agents`, `.claude`, `.codex`, and `.gemini`.
-- **Test directory names:** any directory component containing `test` (case-insensitive; use `tst` when testing is the subject).
-- **Test filenames:** any file basename containing `test` (case-insensitive) must have the form `<stem>_test.<comp_ext>` or `<stem>.test.<comp_ext>` alongside a non-test sibling `<stem>.<subj_ext>` in the same directory, with non-empty `<stem>`, `<comp_ext>`, and `<subj_ext>` containing neither `.` nor case-insensitive `test`.
+- **Test directory names:** Any directory component containing `test` (case-insensitive; use `tst` when testing is the subject, per [partitioning: scales](../style/part.md#scales)).
+- **Test filenames:** Any file basename containing `test` (case-insensitive) must have the form `<stem>_test.<comp_ext>` or `<stem>.test.<comp_ext>` alongside a non-test sibling `<stem>.<subj_ext>` in the same directory, with non-empty `<stem>`, `<comp_ext>`, and `<subj_ext>` containing neither `.` nor case-insensitive `test`.
 
-Ambient instruction files or agent-specific scratch directories must not exist in the working tree. Contributors must keep agent configuration in approved repository locations or operator-level configuration.
+Ambient instruction files and agent-specific scratch directories must not exist in the working tree. Contributors must keep agent configuration in approved repository locations or operator-level configuration.

@@ -14,7 +14,7 @@ The rules here are shared defaults, not a demand that every unit of code sound t
 
 Begin with the task the code exists to perform. Let the first useful names and expressions establish what enters the computation, what changes, and what result leaves it. Do not make a reader pass through project setup, incidental machinery, or generic orchestration before they can see the task.
 
-A local sequence should make its next useful step apparent. If the result matters, let the path toward that result remain visible. If a condition controls an task, put the condition where the task can be understood. If an effect crosses a boundary, show that boundary rather than hiding it in a helper whose name says little.
+A local sequence should make its next useful step apparent. If the result matters, let the path toward that result remain visible. If a condition controls a task, put the condition where the task can be understood. If an effect crosses a boundary, show that boundary rather than hiding it in a helper whose name says little.
 
 Code should lead to use in the same way that a good document leads to its reader's next need. The reader should not have to begin with the author's history, the order in which the code was discovered, or everything the implementation happens to know.
 
@@ -40,17 +40,13 @@ A diagnostic that belongs to the running system is not residue. Give it an ordin
 
 Project context must not leak into implementation. Do not make a current source file depend on a task, draft, session, conversation, or discovery story that is not part of the code's subject. A contributor who reads the source later must be able to understand its current task without private project records or author memory. And a machine running a clean repo without temporary files must be able to execute correctly.
 
-## Document contracts, not internals
+## Document contracts and justify comments
 
-The [`doc/` directory](../../doc/README.md) owns the documentation system, including documentation expressed in or alongside code. Its standards govern that documentation's meaning, structure, style, and quality.
+The [documentation standards](../../doc/README.md) govern all documentation in or alongside code, including local governing documentation for both public and internal subsystems (see [contributing: code and governing documentation](../../CONTRIBUTING.md#code-and-governing-documentation)).
 
-Public documentation in code should describe contracts: behaviour, invariants, constraints, and other facts that a reader may rely on. Public documentation that describes internal details is not acceptable. If an implementation detail affects a contract, document the contract; otherwise, keep the detail private.
+Public documentation in code states the contract callers may rely on, such as behaviour, invariants, and preconditions. Do not expose internal implementation details in public documentation. When an internal detail changes a contract, state the contract; otherwise keep the detail private.
 
-Private documentation is always a hazard that risks correctness, and it is only permitted in the exceptional circumstance when it is impossible to create clearly correct code through naming, ordering, modularity, and abstraction.
-
-## Follow lint rules
-
-Lint rules exist because they add value to clarity and correctness. Always follow a lint rule unless the code truly and legitimately requires an exception. If the rule itself is wrong for the codebase, change it globally instead of overriding it locally. Keep a legitimate override narrow and explicit, and state why it is required.
+Inline comments serve a narrower purpose inside implementation code. Prefer clear names, explicit types, local ordering, and clean module structure first so code explains what it does without commentary. Write an inline comment when code alone cannot make a non-obvious constraint clear—for example, a subtle invariant, a hardware or protocol trade-off, or why an unusual order of operations is required. Never write inline comments that narrate what the code already says, and never leak project, task, or session context into comments.
 
 ## Keep style local
 
