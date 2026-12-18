@@ -42,6 +42,8 @@ Make the introduction before the first H2 expressive rather than enumerative. Us
 
 A README with child documents is an index. An index owns orientation and navigation; it does not absorb content owned by its descendants. Give every child document an H2 heading, one direct link, and a short description of the child's job. These sections form the inventory, and the headings and child documents must correspond one to one.
 
+Write each child blurb in declarative prose that states the child's job and when a reader should follow it, rather than turning the blurb into a raw topic inventory of headings inside the child. Two short, clear sentences beat one sentence tangled by stacked modifiers or competing clauses. Name what the document actually does for the reader instead of echoing its title or treating it as a passive container, and let sibling blurbs show how they relate along the reading path instead of repeating one mechanical template (see [house style: balance repetition and variation](../style/house.md#balance-repetition-and-variation) and [house style: prefer prose to lists](../style/house.md#prefer-prose-to-lists)).
+
 A leaf owns the detailed content for its subject and does not organize child documents. Every leaf is owned by exactly one index, which supplies the leaf's parent context and primary route. Other documents may link to the leaf, but cross-links do not create ownership.
 
 Index and leaf are exclusive roles: no document should attempt to be both. When a surface has child documents, its index provides the ergonomic and efficient mechanism for traversal and exploration. Move detailed content into leaves instead of mixing that content into the index.

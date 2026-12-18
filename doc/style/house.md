@@ -26,7 +26,7 @@ Chronology is useful when chronology is the subject: a state transition, inciden
 
 Pentagram writing is always direct, alive, and exact. It carries a real personality and remains technical. The [Pentagram manifesto](../../manifesto.md) is the authoritative exemplar voice at its most rhetorical: it makes strong claims in clear language, uses concrete contrasts and deliberate rhythm to make ideas memorable, keeps human stakes visible, and states plainly that its aspirations are not current behaviour.
 
-Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively, reserving imperative voice for procedures and actionable steps.
+Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively ([topology: build surfaces from indexes, leaves, and companions](../structure/topology.md#build-surfaces-from-indexes-leaves-and-companions)), reserving imperative voice for procedures and actionable steps.
 
 Strong language can sharpen a real distinction. It must not hide conditions, manufacture authority, or replace an argument.
 
