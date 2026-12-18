@@ -30,7 +30,7 @@ Within the job, `ci-check.sh` therefore always populates `.nix-cache` before `0 
 
 ## Inspecting builds
 
-Inspect CI builds with `bk`, an external Buildkite CLI installed and authenticated (`bk configure`) outside `.#default`:
+Inspect CI builds with `bk`, an external Buildkite CLI installed and authenticated (`bk configure`) outside `.#default`. The root [`.bk.yaml`](../.bk.yaml) sets `selected_org: dan-cecile` as the repository-local default organization for `bk`:
 
 ```text
 bk build list --pipeline dan-cecile/pentagram
@@ -39,4 +39,4 @@ bk build view <number> --pipeline dan-cecile/pentagram
 bk build watch <number> --pipeline dan-cecile/pentagram
 ```
 
-In a colocated Jujutsu checkout, `.git/HEAD` is detached rather than checking out a Git branch, and omitting `<number>` causes `bk build view` and `bk build watch` to resolve a current Git branch and query `/v2/user` (`read_user` token scope). Select `<number>` from `bk build list`—filtering by branch or published Jujutsu bookmark with `--branch <name>` (for example, `main` or `sys`)—and pass `<number>` explicitly.
+In a colocated Jujutsu checkout, `.git/HEAD` is detached rather than checking out a Git branch, and omitting `<number>` causes `bk build view` and `bk build watch` to resolve a current Git branch and query `/v2/user` (`read_user` token scope). Select `<number>` from `bk build list`—filtering by branch or published Jujutsu bookmark with `--branch <name>` (for example, `main` or `<bookmark>`)—and pass `<number>` explicitly.

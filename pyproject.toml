@@ -27,4 +27,5 @@ include = ["zero", "proj"]
 testpaths = ["zero", "proj"]
 python_files = ["*_test.py"]
 python_classes = []
-addopts = ["--durations=0", "--durations-min=0"]
+xfail_strict = true
+addopts = ["--strict-markers", "--durations=0", "--durations-min=0"]

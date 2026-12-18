@@ -22,7 +22,6 @@ pub struct TestInput<'a> {
     &'a HashMap<FunctionId, (FileId, Vec<SpannedResolvedTerm>)>,
 }
 
-#[allow(clippy::print_stdout)]
 pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
   let mut results = Vec::with_capacity(input.tests_to_run.len());
 

@@ -1,6 +1,9 @@
 __pycache__
-result
-target
-target-analyzer
-/.tmp/
 /.nix-cache
+/.pytest_cache
+/.ruff_cache
+/.tmp/
+/result
+/result-*
+/target
+/target-analyzer

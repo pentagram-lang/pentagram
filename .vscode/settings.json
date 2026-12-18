@@ -47,9 +47,11 @@
   "rust-analyzer.imports.group.enable": false,
   "rust-analyzer.cargo.targetDir": "target-analyzer",
   "rust-analyzer.check.command": "clippy",
+  "ty.path": ["ty"],
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.patterns": {
     "*.rs": "${capture}_test.rs",
+    "*.py": "${capture}_test.py",
     "*.md": "${capture}.test.md",
     "*.penta": "${capture}.test.penta"
   }

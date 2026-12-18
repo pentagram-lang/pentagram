@@ -20,7 +20,6 @@ boot_resolve = { workspace = true }
 boot_tst = { workspace = true }
 
 [dev-dependencies]
-blake3 = { workspace = true }
 pretty_assertions = { workspace = true }
 
 [lints]

@@ -4,6 +4,8 @@ Pentagram is a programming language being built around a single premise: coding 
 
 Today, the language design is aspirational and the implementation is early: `boot/` holds an initial Rust bootstrap pipeline and shell, and `core/` holds the first `.penta` files.
 
+Pentagram's documentation and code are dual-licensed under the [Apache License, Version 2.0](LICENSE-APACHE) and the [MIT License](LICENSE-MIT) (`MIT OR Apache-2.0`), permitting use, copying, and modification under either licence.
+
 ## Manifesto
 
 The [Pentagram manifesto](manifesto.md) states the principles and motivation behind the language. It records aspirational design rather than current repository behaviour.
@@ -67,7 +69,3 @@ The [Pentagram agent system](sys.md) defines the operating contract, context-loa
 ## Source control
 
 The [source-control guide](source-control.md) documents Pentagram's colocated Jujutsu repository model, mutable-change workflow, operation recovery, and branch-publication sequence over a Git backend.
-
-## Licence
-
-The [licence](LICENSE.md) states the MIT License terms for using, copying, and modifying the repository documentation and code.

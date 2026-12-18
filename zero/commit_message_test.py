@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,11 +12,27 @@ import click
 import pytest
 
 from zero.commit_message import (
+  SUBJECT_RE,
   check_commit_message,
   is_exempt_literal_line,
   read_head_message,
 )
 from zero.lib import Diagnostic
+
+EXPECTED_COMMIT_TYPES = frozenset(
+  {
+    'feat',
+    'fix',
+    'doc',
+    'perf',
+    'refactor',
+    'style',
+    'test',
+    'chore',
+    'ci',
+    'revert',
+  }
+)
 
 
 @pytest.fixture
@@ -184,3 +202,61 @@ def test_read_head_message(shm_dir: Path) -> None:
   msg = read_head_message(shm_dir)
   assert msg == 'feat: initial commit\n\nBody prose.\n\n'
   assert check_commit_message(msg) == []
+
+
+def _as_str_table(value: object) -> dict[str, object]:
+  assert isinstance(value, dict)
+  return {str(k): v for k, v in value.items()}
+
+
+def _load_toml_table(path: Path) -> dict[str, object]:
+  raw: object = tomllib.loads(path.read_text(encoding='utf-8'))
+  return _as_str_table(raw)
+
+
+def test_commit_type_parity_across_tools() -> None:
+  repo = Path(__file__).resolve().parent.parent
+
+  subject_match = re.match(r'^\^\(([^)]+)\)', SUBJECT_RE.pattern)
+  assert subject_match is not None
+  zero_types = frozenset(subject_match.group(1).split('|'))
+
+  cog_config = _load_toml_table(repo / 'cog.toml')
+  cog_commit_types = _as_str_table(cog_config['commit_types'])
+  cog_enabled = frozenset(
+    name
+    for name, cfg in cog_commit_types.items()
+    if isinstance(cfg, dict) and bool(cfg)
+  )
+  cog_disabled = frozenset(
+    name
+    for name, cfg in cog_commit_types.items()
+    if isinstance(cfg, dict) and not cfg
+  )
+
+  cliff_config = _load_toml_table(repo / 'cliff.toml')
+  git_table = _as_str_table(cliff_config['git'])
+  parsers = git_table['commit_parsers']
+  assert isinstance(parsers, list)
+  cliff_types_list: list[str] = []
+  for raw_parser in parsers:
+    parser = _as_str_table(raw_parser)
+    assert set(parser.keys()) == {'message', 'group'}
+    message_re = parser['message']
+    assert isinstance(message_re, str)
+    parser_match = re.match(r'^\^([a-z]+)\(', message_re)
+    assert parser_match is not None
+    cliff_types_list.append(parser_match.group(1))
+  assert len(cliff_types_list) == len(set(cliff_types_list))
+
+  assert {
+    'zero': zero_types,
+    'cog_enabled': cog_enabled,
+    'cog_disabled': cog_disabled,
+    'cliff': frozenset(cliff_types_list),
+  } == {
+    'zero': EXPECTED_COMMIT_TYPES,
+    'cog_enabled': EXPECTED_COMMIT_TYPES,
+    'cog_disabled': frozenset({'build', 'docs'}),
+    'cliff': EXPECTED_COMMIT_TYPES,
+  }

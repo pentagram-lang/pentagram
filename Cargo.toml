@@ -19,7 +19,7 @@ edition = "2021"
 keywords = ["programming-language", "compiler"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
-repository = "https://github.com/pentagram/pentagram"
+repository = "https://github.com/pentagram-lang/pentagram"
 description = "The Pentagram programming language"
 
 [workspace.dependencies]
@@ -32,10 +32,8 @@ boot_eval = { path = "boot/eval" }
 boot_lex = { path = "boot/lex" }
 boot_parse = { path = "boot/parse" }
 boot_resolve = { path = "boot/resolve" }
-boot_shell = { path = "boot/shell" }
 boot_tst = { path = "boot/tst" }
 clap = { version = "4.5", features = ["derive"] }
-futures = "0.3"
 pretty_assertions = "1.4"
 rustyline-async = "0.4"
 tokio = { version = "1.43", features = ["full"] }
@@ -61,14 +59,13 @@ meta-variable-misuse = "warn"
 missing-abi = "warn"
 missing-copy-implementations = "warn"
 missing-debug-implementations = "warn"
-missing-docs = "allow"
 single-use-lifetimes = "warn"
 trivial-casts = "warn"
 trivial-numeric-casts = "warn"
 unit-bindings = "warn"
 unreachable-pub = "warn"
+unsafe-code = "warn"
 unsafe-op-in-unsafe-fn = "warn"
-unsafe_code = "warn"
 unused-crate-dependencies = "warn"
 unused-extern-crates = "warn"
 unused-import-braces = "warn"
@@ -94,6 +91,7 @@ single_component_path_imports = "allow"
 
 # Restrictions
 absolute_paths = "warn"
+allow_attributes = "warn"
 dbg_macro = "warn"
 exit = "warn"
 panic_in_result_fn = "warn"

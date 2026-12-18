@@ -62,7 +62,8 @@ nix build --verbose .#default \
   --extra-substituters "$CACHE_URI?priority=10&trusted=1"
 
 echo "--- :nix: Syncing to 'pentagram' volume"
-# Populate .nix-cache before running 0 check so cache sync runs independent of check exit status
+# Populate .nix-cache right after nix build succeeds (before 0 check);
+# Buildkite commits the updated cache volume only when the job passes.
 nix copy --quiet --to "$CACHE_URI?compression=zstd&parallel-compression=true" .#default
 
 echo "--- :nix: Cache size after sync"

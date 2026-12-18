@@ -13,7 +13,7 @@ description.workspace = true
 anyhow = { workspace = true }
 boot_db = { workspace = true }
 boot_engine = { workspace = true }
-clap = { workspace = true, features = ["derive"] }
+clap = { workspace = true }
 rustyline-async = { workspace = true }
 tokio = { workspace = true }
 watchman_client = { workspace = true }
