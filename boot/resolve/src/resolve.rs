@@ -11,7 +11,6 @@ use boot_db::ResolvedTestRecord;
 use boot_db::ResolvedWord;
 use boot_db::SpannedResolvedTerm;
 use boot_db::SpannedTerm;
-use boot_db::StatementId;
 use boot_db::StatementRecord;
 use boot_db::Term;
 use boot_db::TestRecord;
@@ -146,11 +145,11 @@ fn resolve_statements(
     })?;
     let hash = hash_resolved_terms(&body);
     resolved.push(ResolvedStatementRecord {
-      id: StatementId(format!("{}:{}", stmt.file_id.0, stmt.index)),
+      id: stmt.id.clone(),
       file_id: stmt.file_id.clone(),
       body,
       content_hash: hash,
-      generation: stmt.generation,
+      generation: Generation::NewOnly,
       index: stmt.index,
     });
   }

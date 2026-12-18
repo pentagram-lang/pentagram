@@ -8,6 +8,7 @@ use boot_engine::execute_tests;
 use clap::Parser;
 use clap::Subcommand;
 use rustyline_async::Readline;
+use rustyline_async::ReadlineError;
 use rustyline_async::ReadlineEvent;
 use std::io::Write;
 use std::io::stdout;
@@ -170,28 +171,46 @@ async fn run_watch(
   Ok(())
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum ReplControl {
+  Continue,
+  Exit,
+}
+
+fn handle_repl_event(
+  db: &mut Database,
+  event: Result<ReadlineEvent, ReadlineError>,
+  output: &mut (dyn Write + Send),
+  mut add_history: impl FnMut(String),
+) -> AnyhowResult<ReplControl> {
+  match event {
+    Ok(ReadlineEvent::Line(line)) => {
+      let line = line.trim();
+      if !line.is_empty() {
+        add_history(line.to_string());
+        step_repl(db, line, output)?;
+        output.flush()?;
+      }
+      Ok(ReplControl::Continue)
+    }
+    Ok(ReadlineEvent::Eof | ReadlineEvent::Interrupted) => {
+      Ok(ReplControl::Exit)
+    }
+    Err(err) => Err(AnyhowError::new(err)),
+  }
+}
+
 async fn run_repl(db: &mut Database) -> AnyhowResult<()> {
   let (mut rl, mut stdout_handle) = Readline::new("boot> ".to_string())?;
-  loop {
-    match rl.readline().await {
-      Ok(ReadlineEvent::Line(line)) => {
-        let line = line.trim();
-        if line.is_empty() {
-          continue;
-        }
-        rl.add_history_entry(line.to_string());
-        if let Err(e) = step_repl(db, line, &mut stdout_handle) {
-          writeln!(stdout_handle, "Error: {e}")?;
-        }
-        stdout_handle.flush()?;
-      }
-      Ok(ReadlineEvent::Eof | ReadlineEvent::Interrupted) => break,
-      Err(e) => {
-        writeln!(stdout_handle, "Readline error: {e}")?;
-        break;
-      }
-    }
-  }
+  while handle_repl_event(
+    db,
+    rl.readline().await,
+    &mut stdout_handle,
+    |entry| {
+      rl.add_history_entry(entry);
+    },
+  )? == ReplControl::Continue
+  {}
   Ok(())
 }
 

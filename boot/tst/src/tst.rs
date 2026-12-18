@@ -5,8 +5,7 @@ use boot_db::TestId;
 use boot_eval::VM;
 use boot_eval::eval_vm;
 use std::collections::HashMap;
-use std::io::Cursor;
-use std::io::Write;
+use std::fmt::Write;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -33,21 +32,19 @@ pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
     let started = Instant::now();
 
     let res = {
-      let mut vm =
-        VM::new(input.functions, Box::new(Cursor::new(&mut output)));
+      let mut vm = VM::new(input.functions, Box::new(&mut output));
 
       eval_vm(&mut vm, file_id, body)
     };
 
     let duration = started.elapsed();
+    let test_passed = res.is_ok();
+    let mut output_str = String::from_utf8_lossy(&output).into_owned();
 
     if let Err(e) = &res {
-      writeln!(Cursor::new(&mut output), "{e}").ok();
+      writeln!(output_str, "{e}")
+        .expect("Formatting diagnostic into String is infallible");
     }
-
-    let test_passed = res.is_ok();
-
-    let output_str = String::from_utf8_lossy(&output).to_string();
 
     results.push(TestRunResult {
       test_id: id.clone(),

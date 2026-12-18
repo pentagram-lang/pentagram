@@ -4,6 +4,8 @@ use std::fs::create_dir_all;
 use std::fs::remove_dir_all;
 use std::fs::write;
 use std::io::Cursor;
+use std::io::Error as IoError;
+use std::io::ErrorKind;
 use std::process::id as process_id;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
@@ -153,6 +155,106 @@ fn test_repl_error_previous_input() {
     out_str,
     "Error: Assertion failed\n  In repl:1:\n  def boom fn 1 2 eq assert end-fn\n                     ^\n"
   );
+}
+
+struct FailingWriter;
+
+impl Write for FailingWriter {
+  fn write(&mut self, _buf: &[u8]) -> Result<usize, IoError> {
+    Err(IoError::new(ErrorKind::BrokenPipe, "stdout closed"))
+  }
+
+  fn flush(&mut self) -> Result<(), IoError> {
+    Err(IoError::new(ErrorKind::BrokenPipe, "stdout closed"))
+  }
+}
+
+#[test]
+fn test_repl_readline_error_propagates_err() {
+  let mut db = Database::default();
+  let mut output = Vec::new();
+  let mut history = Vec::new();
+
+  let err = handle_repl_event(
+    &mut db,
+    Err(ReadlineError::IO(IoError::new(
+      ErrorKind::BrokenPipe,
+      "tty read failed",
+    ))),
+    &mut output,
+    |entry| history.push(entry),
+  )
+  .expect_err("Readline error must propagate as Err");
+
+  let io_err = err
+    .downcast_ref::<ReadlineError>()
+    .expect("Expected wrapped ReadlineError");
+  assert!(matches!(
+    io_err,
+    ReadlineError::IO(inner)
+      if inner.kind() == ErrorKind::BrokenPipe
+        && inner.to_string() == "tty read failed"
+  ));
+  assert_eq!(output, Vec::<u8>::new());
+  assert_eq!(history, Vec::<String>::new());
+  assert_eq!(db, Database::default());
+}
+
+#[test]
+fn test_repl_event_lifecycle_and_io_failure() {
+  let mut db = Database::default();
+  let mut output = Vec::new();
+  let mut history = Vec::new();
+
+  let blank = handle_repl_event(
+    &mut db,
+    Ok(ReadlineEvent::Line("   ".to_string())),
+    &mut output,
+    |entry| history.push(entry),
+  )
+  .expect("Blank line should succeed");
+  assert_eq!(blank, ReplControl::Continue);
+  assert_eq!(history, Vec::<String>::new());
+  assert_eq!(output, Vec::<u8>::new());
+
+  let eval = handle_repl_event(
+    &mut db,
+    Ok(ReadlineEvent::Line("  20 22 +  ".to_string())),
+    &mut output,
+    |entry| history.push(entry),
+  )
+  .expect("Line evaluation should succeed");
+  assert_eq!(eval, ReplControl::Continue);
+  assert_eq!(history, vec!["20 22 +".to_string()]);
+  assert_eq!(String::from_utf8(output.clone()).unwrap(), "[ 42 ]\n");
+
+  let mut failing_stdout = FailingWriter;
+  let write_err = handle_repl_event(
+    &mut db,
+    Ok(ReadlineEvent::Line("1".to_string())),
+    &mut failing_stdout,
+    |entry| history.push(entry),
+  )
+  .expect_err("Broken stdout must return Err");
+  assert_eq!(write_err.to_string(), "stdout closed");
+
+  let eof = handle_repl_event(
+    &mut db,
+    Ok(ReadlineEvent::Eof),
+    &mut output,
+    |entry| history.push(entry),
+  )
+  .expect("EOF should exit cleanly");
+  assert_eq!(eof, ReplControl::Exit);
+
+  let interrupted = handle_repl_event(
+    &mut db,
+    Ok(ReadlineEvent::Interrupted),
+    &mut output,
+    |entry| history.push(entry),
+  )
+  .expect("Interrupt should exit cleanly");
+  assert_eq!(interrupted, ReplControl::Exit);
 }
 
 #[track_caller]

@@ -120,7 +120,7 @@ fn test_resolve_statement_scope_fail() {
 
   let body = vec![s(Term::Word("B".to_string()))];
   let stmt = StatementRecord {
-    id: StatementId("test.penta:10".to_string()),
+    id: StatementId("test.penta.10".to_string()),
     file_id: file_id.clone(),
     body: body.clone(),
     content_hash: hash_terms(&body),
@@ -157,11 +157,11 @@ fn test_resolve_statement_scope_success() {
 
   let body = vec![s(Term::Word("A".to_string()))];
   let stmt = StatementRecord {
-    id: StatementId("test.penta:10".to_string()),
+    id: StatementId("test.penta.1".to_string()),
     file_id: file_id.clone(),
     body: body.clone(),
     content_hash: hash_terms(&body),
-    generation: Generation::NewOnly,
+    generation: Generation::NewAndOld,
     index: 10,
   };
 
@@ -171,7 +171,32 @@ fn test_resolve_statement_scope_success() {
     statements: from_ref(&stmt),
   };
 
-  resolve_module(&input).expect("Scoped lookup should succeed for A");
+  let result =
+    resolve_module(&input).expect("Scoped lookup should succeed for A");
+  let expected_stmt_body = vec![s(ResolvedTerm::Word(
+    ResolvedWord::Function(FunctionId("A".to_string())),
+  ))];
+  assert_eq!(
+    result,
+    ResolveOutput {
+      resolved_functions: vec![ResolvedFunctionRecord {
+        id: FunctionId("A".to_string()),
+        file_id: file_id.clone(),
+        body: vec![],
+        content_hash: hash_resolved_terms(&[]),
+        generation: Generation::NewOnly,
+      }],
+      resolved_tests: vec![],
+      resolved_statements: vec![ResolvedStatementRecord {
+        id: StatementId("test.penta.1".to_string()),
+        file_id,
+        body: expected_stmt_body.clone(),
+        content_hash: hash_resolved_terms(&expected_stmt_body),
+        generation: Generation::NewOnly,
+        index: 10,
+      }],
+    }
+  );
 }
 
 #[test]

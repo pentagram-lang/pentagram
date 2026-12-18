@@ -53,7 +53,6 @@ pub use token::LiteralToken;
 pub use token::PunctuationToken;
 pub use token::SpannedToken;
 pub use token::Token;
-pub use token::TokenStreamId;
 pub use token::TokenStreamRecord;
 pub use token::TriviaToken;
 pub use tst::TestId;

@@ -15,8 +15,11 @@ use std::hash::BuildHasher;
 use std::io::Write;
 use std::mem;
 
+const MAX_CALL_DEPTH: usize = 256;
+
 pub struct VM<'a, S = RandomState> {
   stack: Vec<Value>,
+  call_depth: usize,
   functions:
     &'a HashMap<FunctionId, (FileId, Vec<SpannedResolvedTerm>), S>,
   stdout: Box<dyn Write + Send + 'a>,
@@ -34,6 +37,7 @@ fn fmt_vm<S: BuildHasher>(
 ) -> fmt::Result {
   f.debug_struct("VM")
     .field("stack", &vm.stack)
+    .field("call_depth", &vm.call_depth)
     .field("functions", &vm.functions)
     .field("stdout", &"<stdout>")
     .finish()
@@ -50,6 +54,7 @@ impl<'a, S: BuildHasher> VM<'a, S> {
   ) -> Self {
     Self {
       stack: Vec::new(),
+      call_depth: 0,
       functions,
       stdout,
     }
@@ -61,49 +66,63 @@ pub fn eval_vm<S: BuildHasher>(
   file_id: &FileId,
   terms: &[SpannedResolvedTerm],
 ) -> DiagnosticResult<()> {
-  for term in terms {
-    step_vm(vm, file_id, term)?;
-  }
-  Ok(())
-}
+  let functions = vm.functions;
+  let base_depth = vm.call_depth;
+  let mut frames: Vec<(&FileId, &[SpannedResolvedTerm], usize)> =
+    vec![(file_id, terms, 0)];
 
-fn step_vm<S: BuildHasher>(
-  vm: &mut VM<'_, S>,
-  file_id: &FileId,
-  term: &SpannedResolvedTerm,
-) -> DiagnosticResult<()> {
-  let span = term.span;
-  match &term.value {
-    ResolvedTerm::Literal(v) => vm.stack.push(v.clone()),
-    ResolvedTerm::Word(w) => {
-      exec_vm_word(vm, file_id, w, span)?;
-    }
-  }
-  Ok(())
-}
-
-fn exec_vm_word<S: BuildHasher>(
-  vm: &mut VM<'_, S>,
-  file_id: &FileId,
-  word: &ResolvedWord,
-  span: Span,
-) -> DiagnosticResult<()> {
-  match word {
-    ResolvedWord::Builtin(b) => exec_vm_builtin(vm, file_id, span, *b),
-    ResolvedWord::Function(id) => {
-      if let Some((func_file_id, body)) = vm.functions.get(id) {
-        return eval_vm(vm, func_file_id, body);
+  while let Some((cur_file_id, cur_terms, ip)) = frames.last_mut() {
+    let Some(term) = cur_terms.get(*ip) else {
+      frames.pop();
+      if frames.is_empty() {
+        break;
       }
-      Err(Diagnostic {
-        file_id: file_id.clone(),
-        span,
-        error_message: format!(
-          "Runtime Error: Function not found: {}",
-          id.0
-        ),
-      })
+      vm.call_depth -= 1;
+      continue;
+    };
+    *ip += 1;
+
+    let span = term.span;
+    match &term.value {
+      ResolvedTerm::Literal(v) => vm.stack.push(v.clone()),
+      ResolvedTerm::Word(ResolvedWord::Builtin(b)) => {
+        if let Err(err) = exec_vm_builtin(vm, cur_file_id, span, *b) {
+          vm.call_depth = base_depth;
+          return Err(err);
+        }
+      }
+      ResolvedTerm::Word(ResolvedWord::Function(id)) => {
+        let Some((func_file_id, body)) = functions.get(id) else {
+          let err_file_id = (*cur_file_id).clone();
+          vm.call_depth = base_depth;
+          return Err(Diagnostic {
+            file_id: err_file_id,
+            span,
+            error_message: format!(
+              "Runtime Error: Function not found: {}",
+              id.0
+            ),
+          });
+        };
+        if vm.call_depth >= MAX_CALL_DEPTH {
+          let err_file_id = (*cur_file_id).clone();
+          vm.call_depth = base_depth;
+          return Err(Diagnostic {
+            file_id: err_file_id,
+            span,
+            error_message: format!(
+              "Runtime Error: Maximum call depth ({MAX_CALL_DEPTH}) exceeded"
+            ),
+          });
+        }
+        vm.call_depth += 1;
+        frames.push((func_file_id, body, 0));
+      }
     }
   }
+
+  vm.call_depth = base_depth;
+  Ok(())
 }
 
 fn exec_vm_builtin<S: BuildHasher>(
@@ -116,7 +135,14 @@ fn exec_vm_builtin<S: BuildHasher>(
     Builtin::Add => {
       let b = pop_vm_int(vm, file_id, span)?;
       let a = pop_vm_int(vm, file_id, span)?;
-      vm.stack.push(Value::Integer(a + b));
+      let sum = a.checked_add(b).ok_or_else(|| Diagnostic {
+        file_id: file_id.clone(),
+        span,
+        error_message: format!(
+          "Runtime Error: Integer overflow: {a} + {b}"
+        ),
+      })?;
+      vm.stack.push(Value::Integer(sum));
     }
     Builtin::Eq => {
       let b = pop_vm(vm, file_id, span)?;

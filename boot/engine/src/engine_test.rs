@@ -11,10 +11,72 @@ use boot_db::TestResultRecord;
 use boot_db::Value;
 use boot_db::hash_test_result;
 use pretty_assertions::assert_eq;
+use std::io::ErrorKind;
 use std::time::Duration;
 
 fn s<T>(val: T, start: usize, end: usize) -> Spanned<T> {
   Spanned::new(val, Span { start, end })
+}
+
+struct FailingWriter {
+  remaining_bytes: usize,
+  written: Vec<u8>,
+}
+
+impl FailingWriter {
+  fn new(remaining_bytes: usize) -> Self {
+    Self {
+      remaining_bytes,
+      written: Vec::new(),
+    }
+  }
+}
+
+impl Write for FailingWriter {
+  fn write(&mut self, buf: &[u8]) -> Result<usize, IoError> {
+    if buf.is_empty() {
+      return Ok(0);
+    }
+    if self.remaining_bytes == 0 {
+      return Err(IoError::new(
+        ErrorKind::BrokenPipe,
+        "simulated pipe break",
+      ));
+    }
+    let allowed = buf.len().min(self.remaining_bytes);
+    self.written.extend_from_slice(&buf[.. allowed]);
+    self.remaining_bytes -= allowed;
+    Ok(allowed)
+  }
+
+  fn flush(&mut self) -> Result<(), IoError> {
+    if self.remaining_bytes == 0 {
+      return Err(IoError::new(
+        ErrorKind::BrokenPipe,
+        "simulated pipe break",
+      ));
+    }
+    Ok(())
+  }
+}
+
+#[track_caller]
+fn assert_tests_failed(
+  err: &ExecuteTestsError,
+  expected_failed: usize,
+  expected_total: usize,
+) {
+  match err {
+    ExecuteTestsError::TestsFailed { failed, total } => {
+      assert_eq!((*failed, *total), (expected_failed, expected_total));
+    }
+    ExecuteTestsError::Diagnostic(diag) => {
+      panic!("Expected TestsFailed, got Diagnostic({diag:?})");
+    }
+    ExecuteTestsError::Io(io_err) => {
+      panic!("Expected TestsFailed, got Io({io_err:?})");
+    }
+  }
 }
 
 #[test]
@@ -158,13 +220,7 @@ fn test_engine_incremental_change_dependency() {
     execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
       .expect_err("Run 2 should have failed");
 
-  assert_eq!(
-    err,
-    ExecuteTestsError::TestsFailed {
-      failed: 1,
-      total: 1
-    }
-  );
+  assert_tests_failed(&err, 1, 1);
   assert_eq!(err.to_string(), "1 of 1 test failed");
 
   let run2_duration = db.test_results[0].duration;
@@ -229,13 +285,7 @@ fn test_engine_incremental_transitive_change() {
     execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
       .expect_err("Run 2 should have failed");
 
-  assert_eq!(
-    err,
-    ExecuteTestsError::TestsFailed {
-      failed: 1,
-      total: 1
-    }
-  );
+  assert_tests_failed(&err, 1, 1);
 
   let run2_duration = db.test_results[0].duration;
   assert_eq!(
@@ -276,13 +326,7 @@ fn test_execute_tests_failure_persists_on_cached_rerun() {
     execute_tests(&mut db, &[("suite.penta", script)], &mut output)
       .expect_err("Mixed suite should fail");
 
-  assert_eq!(
-    err,
-    ExecuteTestsError::TestsFailed {
-      failed: 1,
-      total: 2
-    }
-  );
+  assert_tests_failed(&err, 1, 2);
   assert_eq!(err.to_string(), "1 of 2 tests failed");
 
   let mut sorted = db.test_results.clone();
@@ -299,13 +343,7 @@ fn test_execute_tests_failure_persists_on_cached_rerun() {
     execute_tests(&mut db, &[("suite.penta", script)], &mut output)
       .expect_err("Cached rerun of failing suite should still fail");
 
-  assert_eq!(
-    cached_err,
-    ExecuteTestsError::TestsFailed {
-      failed: 1,
-      total: 2
-    }
-  );
+  assert_tests_failed(&cached_err, 1, 2);
   assert_eq!(String::from_utf8(output).unwrap(), expected_out);
 }
 
@@ -321,12 +359,23 @@ fn test_execute_tests_diagnostic_rolls_back() {
   )
   .expect_err("Undefined reference should fail");
 
+  assert_eq!(
+    err.to_string(),
+    "broken.penta:1:6: Undefined reference: missing_word\n  test missing_word end-test,\n       ^"
+  );
   match err {
     ExecuteTestsError::Diagnostic(diag) => {
-      assert_eq!(diag.path, "broken.penta");
-      assert_eq!(diag.error_message, "Undefined reference: missing_word");
+      assert_eq!(
+        *diag,
+        ResolvedDiagnostic {
+          path: "broken.penta".to_string(),
+          full_source: "test missing_word end-test,".to_string(),
+          span: Span { start: 5, end: 17 },
+          error_message: "Undefined reference: missing_word".to_string(),
+        }
+      );
     }
-    ExecuteTestsError::TestsFailed { .. } => {
+    ExecuteTestsError::TestsFailed { .. } | ExecuteTestsError::Io(_) => {
       panic!("Expected diagnostic error");
     }
   }
@@ -403,7 +452,131 @@ fn test_engine_repl_error_in_previous_input() {
   let err = execute_repl(&mut db, "boom", &mut output)
     .expect_err("REPL 2 should have failed");
 
-  assert_eq!(err.path, "repl:1");
-  assert_eq!(err.full_source, "def boom fn 1 2 eq assert end-fn");
-  assert_eq!(err.error_message, "Assertion failed");
+  match err {
+    ExecuteReplError::Diagnostic(diag) => {
+      assert_eq!(
+        *diag,
+        ResolvedDiagnostic {
+          path: "repl:1".to_string(),
+          full_source: "def boom fn 1 2 eq assert end-fn".to_string(),
+          span: Span { start: 19, end: 25 },
+          error_message: "Assertion failed".to_string(),
+        }
+      );
+    }
+    ExecuteReplError::Io(io_err) => {
+      panic!("Expected diagnostic error, got Io({io_err:?})");
+    }
+  }
+}
+
+#[test]
+fn test_execute_repl_io_error_returns_err_and_rolls_back() {
+  let mut db = Database::default();
+  execute_repl(&mut db, "def base fn 40 end-fn", &mut Vec::new())
+    .expect("REPL setup failed");
+  let mut expected_db = Database::default();
+  execute_repl(&mut expected_db, "def base fn 40 end-fn", &mut Vec::new())
+    .expect("Expected DB setup failed");
+
+  let mut zero_writer = FailingWriter::new(0);
+  let err = execute_repl(
+    &mut db,
+    "def next fn 2 end-fn, base next +",
+    &mut zero_writer,
+  )
+  .expect_err("Failing writer should return Err without panicking");
+
+  match err {
+    ExecuteReplError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    ExecuteReplError::Diagnostic(diag) => {
+      panic!("Expected Io error, got Diagnostic({diag:?})");
+    }
+  }
+  assert_eq!(db, expected_db);
+
+  let mut partial_writer = FailingWriter::new(4);
+  let partial_err = execute_repl(
+    &mut db,
+    "def next fn 2 end-fn, base next +",
+    &mut partial_writer,
+  )
+  .expect_err("Mid-stack write failure should return Err");
+
+  assert_eq!(partial_err.to_string(), "simulated pipe break");
+  match partial_err {
+    ExecuteReplError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+    }
+    ExecuteReplError::Diagnostic(diag) => {
+      panic!("Expected Io error, got Diagnostic({diag:?})");
+    }
+  }
+  assert_eq!(partial_writer.written, b"[ 42");
+  assert_eq!(db, expected_db);
+}
+
+#[test]
+fn test_execute_tests_io_error_returns_err_and_rolls_back() {
+  let mut db = Database::default();
+  execute_tests(
+    &mut db,
+    &[("base.penta", "test 1 1 eq assert end-test,")],
+    &mut Vec::new(),
+  )
+  .expect("Baseline test run failed");
+  let mut expected_db = Database::default();
+  execute_tests(
+    &mut expected_db,
+    &[("base.penta", "test 1 1 eq assert end-test,")],
+    &mut Vec::new(),
+  )
+  .expect("Expected DB baseline run failed");
+  expected_db.test_results[0].duration = db.test_results[0].duration;
+
+  let mut status_fail_writer = FailingWriter::new(0);
+  let err = execute_tests(
+    &mut db,
+    &[
+      ("base.penta", "test 1 1 eq assert end-test,"),
+      ("extra.penta", "test 2 2 eq assert end-test,"),
+    ],
+    &mut status_fail_writer,
+  )
+  .expect_err("Status write failure should return Err without panicking");
+
+  assert_eq!(err.to_string(), "simulated pipe break");
+  match err {
+    ExecuteTestsError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+    }
+    ExecuteTestsError::Diagnostic(_)
+    | ExecuteTestsError::TestsFailed { .. } => {
+      panic!("Expected Io error, got {err:?}");
+    }
+  }
+  assert_eq!(db, expected_db);
+
+  let mut body_fail_writer = FailingWriter::new(35);
+  let body_err = execute_tests(
+    &mut db,
+    &[("fail.penta", "test 1 2 eq assert end-test,")],
+    &mut body_fail_writer,
+  )
+  .expect_err("Failure output write failure should return Err");
+
+  match body_err {
+    ExecuteTestsError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    ExecuteTestsError::Diagnostic(_)
+    | ExecuteTestsError::TestsFailed { .. } => {
+      panic!("Expected Io error, got {body_err:?}");
+    }
+  }
+  assert_eq!(db, expected_db);
 }
