@@ -1,4 +1,3 @@
-use crate::dependency::DependencyFunctionRecord;
 use crate::dependency::DependencyTestRecord;
 use crate::file::FileRecord;
 use crate::function::FunctionRecord;
@@ -20,7 +19,6 @@ pub struct Database {
   pub statements: Vec<StatementRecord>,
   pub resolved_statements: Vec<ResolvedStatementRecord>,
   pub token_streams: Vec<TokenStreamRecord>,
-  pub function_dependencies: Vec<DependencyFunctionRecord>,
   pub test_dependencies: Vec<DependencyTestRecord>,
   pub test_results: Vec<TestResultRecord>,
 }

@@ -36,7 +36,7 @@ pub fn hash_terms(terms: &[SpannedTerm]) -> ContentHash {
   hasher.finalize().into()
 }
 
-pub fn update_term_hash(term: &Term, hasher: &mut Hasher) {
+fn update_term_hash(term: &Term, hasher: &mut Hasher) {
   match term {
     Term::Literal(v) => {
       hasher.update(b"lit");
@@ -62,10 +62,7 @@ pub fn hash_resolved_terms(terms: &[SpannedResolvedTerm]) -> ContentHash {
   hasher.finalize().into()
 }
 
-pub fn update_resolved_term_hash(
-  term: &ResolvedTerm,
-  hasher: &mut Hasher,
-) {
+fn update_resolved_term_hash(term: &ResolvedTerm, hasher: &mut Hasher) {
   match term {
     ResolvedTerm::Literal(v) => {
       hasher.update(b"lit");

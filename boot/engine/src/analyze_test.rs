@@ -1,7 +1,6 @@
 use super::*;
 use blake3::Hasher;
 use boot_db::ContentHash;
-use boot_db::DependencyFunctionRecord;
 use boot_db::DependencyTestRecord;
 use boot_db::FileId;
 use boot_db::FunctionId;
@@ -101,39 +100,24 @@ fn test_analyze_dependencies_mapping() {
   hasher_t.update(&hash_b.0);
   let hash_t: ContentHash = hasher_t.finalize().into();
 
-  let mut expected_func_deps = vec![
-    DependencyFunctionRecord {
-      id: id_a.clone(),
-      content_hash: hash_a,
-      generation: Generation::NewOnly,
-    },
-    DependencyFunctionRecord {
-      id: id_b.clone(),
-      content_hash: hash_b,
-      generation: Generation::NewOnly,
-    },
-  ];
-
   let expected_test_deps = vec![DependencyTestRecord {
     id: id_t.clone(),
     content_hash: hash_t,
     generation: Generation::NewOnly,
   }];
 
-  db.function_dependencies.sort_by_key(|d| d.id.clone());
-  expected_func_deps.sort_by_key(|d| d.id.clone());
-  assert_eq!(db.function_dependencies, expected_func_deps);
   assert_eq!(db.test_dependencies, expected_test_deps);
 }
 
 #[test]
 fn test_analyze_uses_resolved_hash() {
   let mut db = Database::default();
-  let id = FunctionId("a".to_string());
+  let func_id = FunctionId("a".to_string());
+  let test_id = TestId("t".to_string());
   let file_id = FileId("test.penta".to_string());
 
   db.functions.push(FunctionRecord {
-    id: id.clone(),
+    id: func_id.clone(),
     name: "a".to_string(),
     file_id: file_id.clone(),
     body: vec![],
@@ -143,25 +127,41 @@ fn test_analyze_uses_resolved_hash() {
   });
 
   db.resolved_functions.push(ResolvedFunctionRecord {
-    id: id.clone(),
+    id: func_id.clone(),
     file_id: file_id.clone(),
     body: vec![],
     content_hash: ContentHash([9; 32]),
     generation: Generation::NewOnly,
   });
 
+  db.tests.push(TestRecord {
+    id: test_id.clone(),
+    file_id: file_id.clone(),
+    body: vec![],
+    content_hash: ContentHash([2; 32]),
+    generation: Generation::NewOnly,
+    index: 0,
+  });
+
+  db.resolved_tests.push(ResolvedTestRecord {
+    id: test_id.clone(),
+    file_id,
+    body: vec![s(ResolvedTerm::Word(ResolvedWord::Function(func_id)))],
+    content_hash: ContentHash([8; 32]),
+    generation: Generation::NewOnly,
+  });
+
   analyze_dependencies(&mut db);
 
-  let mut hasher = Hasher::new();
-  hasher.update(&[9; 32]);
-  let expected_content_hash: ContentHash = hasher.finalize().into();
+  let mut hasher_a = Hasher::new();
+  hasher_a.update(&[9; 32]);
+  let hash_a: ContentHash = hasher_a.finalize().into();
 
-  assert_eq!(
-    db.function_dependencies[0].content_hash,
-    expected_content_hash
-  );
-  assert_ne!(
-    db.function_dependencies[0].content_hash,
-    ContentHash([1; 32])
-  );
+  let mut hasher_t = Hasher::new();
+  hasher_t.update(&[8; 32]);
+  hasher_t.update(&hash_a.0);
+  let expected_content_hash: ContentHash = hasher_t.finalize().into();
+
+  assert_eq!(db.test_dependencies[0].content_hash, expected_content_hash);
+  assert_ne!(db.test_dependencies[0].content_hash, ContentHash([2; 32]));
 }

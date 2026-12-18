@@ -74,15 +74,6 @@ pub(crate) fn commit_engine_generation(db: &mut Database) {
     }
   });
 
-  db.function_dependencies.retain_mut(|d| {
-    if d.generation.is_new() {
-      d.generation = Generation::OldOnly;
-      true
-    } else {
-      false
-    }
-  });
-
   db.test_dependencies.retain_mut(|d| {
     if d.generation.is_new() {
       d.generation = Generation::OldOnly;
@@ -169,15 +160,6 @@ pub(crate) fn rollback_engine_generation(db: &mut Database) {
   db.resolved_statements.retain_mut(|s| {
     if s.generation.is_old() {
       s.generation = Generation::OldOnly;
-      true
-    } else {
-      false
-    }
-  });
-
-  db.function_dependencies.retain_mut(|d| {
-    if d.generation.is_old() {
-      d.generation = Generation::OldOnly;
       true
     } else {
       false

@@ -20,13 +20,10 @@ use watchman_client::fields::NameOnly;
 use watchman_client::pdu::SubscribeRequest;
 
 #[derive(Parser)]
-#[command(name = "0")]
 #[command(about = "Pentagram boot shell", long_about = None)]
 struct Cli {
   #[command(subcommand)]
   command: Option<Commands>,
-  /// Optional file or directory to run (legacy mode)
-  path: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -55,26 +52,13 @@ pub(crate) async fn execute_shell() -> AnyhowResult<()> {
         run_harness(&mut db, &path, &mut stdout()).await?;
       }
     }
-    Some(Commands::Repl) => {
+    Some(Commands::Repl) | None => {
       run_repl(&mut db).await?;
     }
     Some(Commands::Run { path }) => {
       let content = fs::read_to_string(&path).await?;
       let path_str = path.to_string_lossy();
       execute_file(&mut db, &path_str, &content, &mut stdout())?;
-    }
-    None => {
-      if let Some(path) = cli.path {
-        if path.is_dir() {
-          run_harness(&mut db, &path, &mut stdout()).await?;
-        } else {
-          let content = fs::read_to_string(&path).await?;
-          let path_str = path.to_string_lossy();
-          execute_file(&mut db, &path_str, &content, &mut stdout())?;
-        }
-      } else {
-        run_repl(&mut db).await?;
-      }
     }
   }
   Ok(())

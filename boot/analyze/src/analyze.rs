@@ -1,6 +1,5 @@
 use blake3::Hasher;
 use boot_db::ContentHash;
-use boot_db::DependencyFunctionRecord;
 use boot_db::DependencyTestRecord;
 use boot_db::FunctionId;
 use boot_db::Generation;
@@ -21,7 +20,6 @@ pub struct AnalyzeInput<'a> {
 
 #[derive(Debug, PartialEq, Eq, Default)]
 pub struct AnalyzeOutput {
-  pub function_dependencies: Vec<DependencyFunctionRecord>,
   pub test_dependencies: Vec<DependencyTestRecord>,
 }
 
@@ -29,22 +27,8 @@ pub fn analyze_dependency_graph(
   input: &AnalyzeInput<'_>,
 ) -> AnalyzeOutput {
   let (function_deps, test_deps) = extract_direct_deps(input);
-  let (transitive_function_hashes, transitive_test_hashes) =
+  let transitive_test_hashes =
     compute_transitive_hashes(input, &function_deps, &test_deps);
-
-  let mut function_dependencies = Vec::new();
-  for func in input.resolved_functions {
-    let id = &func.id;
-    let hash = *transitive_function_hashes
-      .get(id)
-      .expect("constraint violation: transitive function hash missing");
-
-    function_dependencies.push(DependencyFunctionRecord {
-      id: id.clone(),
-      content_hash: hash,
-      generation: Generation::NewOnly,
-    });
-  }
 
   let mut test_dependencies = Vec::new();
   for test in input.resolved_tests {
@@ -60,10 +44,7 @@ pub fn analyze_dependency_graph(
     });
   }
 
-  AnalyzeOutput {
-    function_dependencies,
-    test_dependencies,
-  }
+  AnalyzeOutput { test_dependencies }
 }
 
 fn extract_direct_deps(
@@ -94,10 +75,7 @@ fn compute_transitive_hashes(
   input: &AnalyzeInput<'_>,
   function_deps: &HashMap<FunctionId, HashSet<FunctionId>>,
   test_deps: &HashMap<TestId, HashSet<FunctionId>>,
-) -> (
-  HashMap<FunctionId, ContentHash>,
-  HashMap<TestId, ContentHash>,
-) {
+) -> HashMap<TestId, ContentHash> {
   let mut transitive_function_hashes = HashMap::new();
   let mut visited_functions = HashSet::new();
 
@@ -106,16 +84,6 @@ fn compute_transitive_hashes(
     .iter()
     .map(|f| (f.id.clone(), f.content_hash))
     .collect();
-
-  for id in function_deps.keys() {
-    compute_function_hash(
-      id,
-      &function_hashes,
-      function_deps,
-      &mut transitive_function_hashes,
-      &mut visited_functions,
-    );
-  }
 
   let mut transitive_test_hashes = HashMap::new();
   let test_hashes: HashMap<TestId, ContentHash> = input
@@ -150,7 +118,7 @@ fn compute_transitive_hashes(
     transitive_test_hashes.insert(id.clone(), hasher.finalize().into());
   }
 
-  (transitive_function_hashes, transitive_test_hashes)
+  transitive_test_hashes
 }
 
 fn compute_function_hash(

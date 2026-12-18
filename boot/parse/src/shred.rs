@@ -16,14 +16,6 @@ pub struct ParsedModule {
   pub statements: Vec<StatementRecord>,
 }
 
-impl ParsedModule {
-  pub fn is_empty(&self) -> bool {
-    self.functions.is_empty()
-      && self.tests.is_empty()
-      && self.statements.is_empty()
-  }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ParsedFunction {
   pub(crate) name: String,
