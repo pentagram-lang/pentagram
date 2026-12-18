@@ -7,9 +7,32 @@ use boot_db::Span;
 use boot_db::Spanned;
 use pretty_assertions::assert_eq;
 use std::io::Cursor;
+use std::io::ErrorKind;
 
 fn s<T>(val: T) -> Spanned<T> {
   Spanned::new(val, Span { start: 0, end: 0 })
+}
+
+#[track_caller]
+fn expect_diagnostic(err: EvalError) -> Diagnostic {
+  match err {
+    EvalError::Diagnostic(diag) => *diag,
+    EvalError::Io(io_err) => {
+      panic!("Expected Diagnostic error, got Io({io_err:?})")
+    }
+  }
+}
+
+struct FailingWriter;
+
+impl Write for FailingWriter {
+  fn write(&mut self, _buf: &[u8]) -> Result<usize, IoError> {
+    Err(IoError::new(ErrorKind::BrokenPipe, "simulated pipe break"))
+  }
+
+  fn flush(&mut self) -> Result<(), IoError> {
+    Err(IoError::new(ErrorKind::BrokenPipe, "simulated pipe break"))
+  }
 }
 
 #[test]
@@ -79,7 +102,39 @@ fn test_assert() {
     ],
   )
   .expect_err("Assert should fail for non-equal values");
-  assert_eq!(err.error_message, "Assertion failed");
+  assert_eq!(
+    expect_diagnostic(err),
+    Diagnostic {
+      file_id,
+      span: Span { start: 0, end: 0 },
+      error_message: "Assertion failed".to_string(),
+    }
+  );
+}
+
+#[test]
+fn test_say_io_error_propagates_as_eval_io_error() {
+  let functions = HashMap::new();
+  let mut vm = VM::new(&functions, Box::new(FailingWriter));
+  let file_id = FileId("say.penta".to_string());
+  let err = eval_vm(
+    &mut vm,
+    &file_id,
+    &[
+      s(ResolvedTerm::Literal(Value::String("hello".to_string()))),
+      s(ResolvedTerm::Word(ResolvedWord::Builtin(Builtin::Say))),
+    ],
+  )
+  .expect_err("Say with broken writer must fail with Io error");
+  match err {
+    EvalError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    EvalError::Diagnostic(diag) => {
+      panic!("Expected Io error, got Diagnostic({diag:?})");
+    }
+  }
 }
 
 #[test]
@@ -112,7 +167,7 @@ fn test_infinite_recursion_hits_call_depth_limit() {
   .expect_err("Infinite recursion must fail at depth bound");
 
   assert_eq!(
-    err,
+    expect_diagnostic(err),
     Diagnostic {
       file_id,
       span: call_span,
@@ -170,7 +225,7 @@ fn test_call_depth_exact_boundary() {
   )
   .expect_err("MAX_CALL_DEPTH + 1 nested calls must fail");
   assert_eq!(
-    err,
+    expect_diagnostic(err),
     Diagnostic {
       file_id,
       span: Span { start: 0, end: 0 },
@@ -203,7 +258,7 @@ fn test_add_integer_overflow_and_underflow() {
   )
   .expect_err("i64::MAX + 1 must fail with overflow error");
   assert_eq!(
-    max_err,
+    expect_diagnostic(max_err),
     Diagnostic {
       file_id: file_id.clone(),
       span: add_span,
@@ -228,7 +283,7 @@ fn test_add_integer_overflow_and_underflow() {
   )
   .expect_err("i64::MIN + (-1) must fail with overflow error");
   assert_eq!(
-    min_err,
+    expect_diagnostic(min_err),
     Diagnostic {
       file_id,
       span: add_span,

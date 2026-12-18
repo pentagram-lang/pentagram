@@ -12,9 +12,9 @@ use crate::tst::run_engine_tests_incrementally;
 use boot_db::Database;
 use boot_db::DiagnosticResult;
 use boot_db::ResolvedDiagnostic;
-use boot_db::ResolvedDiagnosticResult;
 use boot_db::Value;
 use boot_db::resolve_diagnostic;
+use boot_eval::EvalError;
 use boot_eval::VM;
 use boot_eval::take_vm_stack;
 use std::error::Error;
@@ -24,6 +24,30 @@ use std::fmt::Result as FormatResult;
 use std::io::Error as IoError;
 use std::io::Write;
 use std::time::Duration;
+
+#[derive(Debug)]
+pub enum ExecuteFileError {
+  Diagnostic(Box<ResolvedDiagnostic>),
+  Io(IoError),
+}
+
+impl Display for ExecuteFileError {
+  fn fmt(&self, f: &mut Formatter<'_>) -> FormatResult {
+    match self {
+      Self::Diagnostic(diag) => write!(f, "{diag}"),
+      Self::Io(err) => write!(f, "{err}"),
+    }
+  }
+}
+
+impl Error for ExecuteFileError {
+  fn source(&self) -> Option<&(dyn Error + 'static)> {
+    match self {
+      Self::Diagnostic(diag) => Some(diag.as_ref()),
+      Self::Io(err) => Some(err),
+    }
+  }
+}
 
 #[derive(Debug)]
 pub enum ExecuteReplError {
@@ -106,23 +130,29 @@ pub fn execute_file(
   path: &str,
   content: &str,
   output: &mut (dyn Write + Send),
-) -> ResolvedDiagnosticResult<()> {
-  let result: DiagnosticResult<()> = (|| {
+) -> Result<(), ExecuteFileError> {
+  let result: Result<(), EvalError> = (|| {
     shred_file(db, path, content)?;
     resolve_module(db)?;
-    analyze_dependencies(db);
     run_statements(db, path, output)?;
     run_main(db, output)?;
     Ok(())
   })();
 
-  if let Err(diagnostic) = result {
-    let resolved = resolve_diagnostic(&diagnostic, db);
-    rollback_engine_generation(db);
-    Err(resolved)
-  } else {
-    commit_engine_generation(db);
-    Ok(())
+  match result {
+    Ok(()) => {
+      commit_engine_generation(db);
+      Ok(())
+    }
+    Err(EvalError::Diagnostic(diagnostic)) => {
+      let resolved = resolve_diagnostic(&diagnostic, db);
+      rollback_engine_generation(db);
+      Err(ExecuteFileError::Diagnostic(Box::new(resolved)))
+    }
+    Err(EvalError::Io(err)) => {
+      rollback_engine_generation(db);
+      Err(ExecuteFileError::Io(err))
+    }
   }
 }
 
@@ -131,11 +161,10 @@ pub fn execute_repl(
   line: &str,
   output: &mut (dyn Write + Send),
 ) -> Result<(), ExecuteReplError> {
-  let eval_result: DiagnosticResult<Vec<Value>> = (|| {
+  let eval_result: Result<Vec<Value>, EvalError> = (|| {
     let module = shred_repl(db, line)?;
 
     resolve_module(db)?;
-    analyze_dependencies(db);
 
     let functions_map = get_engine_functions_map(db);
     let mut vm = VM::new(&functions_map, Box::new(&mut *output));
@@ -149,10 +178,14 @@ pub fn execute_repl(
 
   let stack = match eval_result {
     Ok(stack) => stack,
-    Err(diagnostic) => {
+    Err(EvalError::Diagnostic(diagnostic)) => {
       let resolved = resolve_diagnostic(&diagnostic, db);
       rollback_engine_generation(db);
       return Err(ExecuteReplError::Diagnostic(Box::new(resolved)));
+    }
+    Err(EvalError::Io(err)) => {
+      rollback_engine_generation(db);
+      return Err(ExecuteReplError::Io(err));
     }
   };
 

@@ -30,7 +30,13 @@ fn select_tests_for_execution(
 ) -> Vec<(TestId, FileId, Vec<SpannedResolvedTerm>)> {
   db.test_dependencies
     .iter()
-    .filter(|dep| dep.generation == Generation::NewOnly)
+    .filter(|dep| {
+      dep.generation == Generation::NewOnly
+        || (dep.generation == Generation::NewAndOld
+          && !db.test_results.iter().any(|r| {
+            r.id == dep.id && r.generation == Generation::OldOnly
+          }))
+    })
     .filter_map(|dep| {
       db.resolved_tests
         .iter()
@@ -88,10 +94,11 @@ fn merge_results_into_database(
     .filter(|existing| existing.generation == Generation::OldOnly)
     .for_each(|existing| {
       if let Some(pos) = next_results.iter().position(|nr| {
-        nr.id == existing.id && nr.content_hash == existing.content_hash
+        nr.id == existing.id
+          && nr.content_hash == existing.content_hash
+          && nr.duration == existing.duration
       }) {
-        let matched = next_results.swap_remove(pos);
-        existing.duration = matched.duration;
+        next_results.swap_remove(pos);
         existing.generation = Generation::NewAndOld;
       }
     });

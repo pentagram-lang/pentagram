@@ -24,7 +24,6 @@ pub use dependency::DependencyTestRecord;
 pub use diagnostic::Diagnostic;
 pub use diagnostic::DiagnosticResult;
 pub use diagnostic::ResolvedDiagnostic;
-pub use diagnostic::ResolvedDiagnosticResult;
 pub use diagnostic::get_diagnostic_line_info;
 pub use diagnostic::resolve_diagnostic;
 pub use file::FileId;

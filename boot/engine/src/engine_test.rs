@@ -61,6 +61,16 @@ impl Write for FailingWriter {
 }
 
 #[track_caller]
+fn expect_file_diagnostic(err: ExecuteFileError) -> ResolvedDiagnostic {
+  match err {
+    ExecuteFileError::Diagnostic(diag) => *diag,
+    ExecuteFileError::Io(io_err) => {
+      panic!("Expected Diagnostic error, got Io({io_err:?})");
+    }
+  }
+}
+
+#[track_caller]
 fn assert_tests_failed(
   err: &ExecuteTestsError,
   expected_failed: usize,
@@ -396,8 +406,15 @@ fn test_engine_resolve_error() {
   let err = execute_file(&mut db, "test.penta", script, &mut output)
     .expect_err("Should have failed");
 
-  assert_eq!(err.error_message, "Undefined reference: unknown");
-  assert_eq!(err.path, "test.penta");
+  assert_eq!(
+    expect_file_diagnostic(err),
+    ResolvedDiagnostic {
+      path: "test.penta".to_string(),
+      full_source: script.to_string(),
+      span: Span { start: 17, end: 24 },
+      error_message: "Undefined reference: unknown".to_string(),
+    }
+  );
   assert_eq!(String::from_utf8(output).unwrap(), "");
   assert_eq!(db, Database::default());
 }
@@ -423,8 +440,15 @@ fn test_engine_rollback() {
     execute_file(&mut db, "file2.penta", failing_script, &mut output)
       .expect_err("Second run should have failed");
 
-  assert_eq!(err.error_message, "Undefined reference: unknown");
-  assert_eq!(err.path, "file2.penta");
+  assert_eq!(
+    expect_file_diagnostic(err),
+    ResolvedDiagnostic {
+      path: "file2.penta".to_string(),
+      full_source: failing_script.to_string(),
+      span: Span { start: 9, end: 16 },
+      error_message: "Undefined reference: unknown".to_string(),
+    }
+  );
 
   let expected_functions = vec![FunctionRecord {
     id: FunctionId("a".to_string()),
@@ -579,4 +603,129 @@ fn test_execute_tests_io_error_returns_err_and_rolls_back() {
     }
   }
   assert_eq!(db, expected_db);
+}
+
+#[test]
+fn test_execute_file_followed_by_execute_tests_runs_failing_test() {
+  let mut db = Database::default();
+  let script = "test 1 2 eq assert end-test,";
+
+  let mut file_output = Vec::new();
+  execute_file(&mut db, "suite.penta", script, &mut file_output)
+    .expect("execute_file should succeed for file without main");
+  assert_eq!(file_output, Vec::<u8>::new());
+  assert_eq!(db.test_dependencies, Vec::new());
+
+  let mut test_output = Vec::new();
+  let err =
+    execute_tests(&mut db, &[("suite.penta", script)], &mut test_output)
+      .expect_err("Failing test must execute and fail after execute_file");
+
+  assert_tests_failed(&err, 1, 1);
+  let duration = db.test_results[0].duration;
+  assert_eq!(
+    String::from_utf8(test_output).unwrap(),
+    format!(
+      "FAIL suite.penta.0 ({})\nError in suite.penta at 12..18: Assertion failed\n",
+      format_duration(duration)
+    )
+  );
+}
+
+#[test]
+fn test_execute_tests_rerun_same_hash_io_failure_preserves_prior_duration()
+{
+  let baseline_script =
+    "def val fn 1 end-fn, test val 1 eq assert end-test,";
+  let prior_duration = Duration::from_secs(42);
+
+  let mut db = Database::default();
+  execute_tests(
+    &mut db,
+    &[("base.penta", baseline_script)],
+    &mut Vec::new(),
+  )
+  .expect("Baseline test run failed");
+  db.test_results[0].duration = prior_duration;
+
+  let mut expected_db = Database::default();
+  execute_tests(
+    &mut expected_db,
+    &[("base.penta", baseline_script)],
+    &mut Vec::new(),
+  )
+  .expect("Expected DB baseline run failed");
+  expected_db.test_results[0].duration = prior_duration;
+
+  let changed_script =
+    "def val fn 1 0 + end-fn, test val 1 eq assert end-test,";
+  let mut failing_writer = FailingWriter::new(0);
+  let err = execute_tests(
+    &mut db,
+    &[("base.penta", changed_script)],
+    &mut failing_writer,
+  )
+  .expect_err("Write failure must return Err and roll back");
+
+  match err {
+    ExecuteTestsError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    ExecuteTestsError::Diagnostic(_)
+    | ExecuteTestsError::TestsFailed { .. } => {
+      panic!("Expected Io error, got {err:?}");
+    }
+  }
+  assert_eq!(db, expected_db);
+}
+
+#[test]
+fn test_execute_repl_and_file_say_io_error_return_io_and_roll_back() {
+  let mut db = Database::default();
+  execute_repl(&mut db, "def base fn 40 end-fn", &mut Vec::new())
+    .expect("REPL setup failed");
+  let mut expected_db = Database::default();
+  execute_repl(&mut expected_db, "def base fn 40 end-fn", &mut Vec::new())
+    .expect("Expected DB setup failed");
+
+  let mut repl_writer = FailingWriter::new(0);
+  let repl_err = execute_repl(
+    &mut db,
+    "def next fn 2 end-fn, 'hello' say",
+    &mut repl_writer,
+  )
+  .expect_err("say against FailingWriter must fail with Io error");
+
+  match repl_err {
+    ExecuteReplError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    ExecuteReplError::Diagnostic(diag) => {
+      panic!("Expected Io error, got Diagnostic({diag:?})");
+    }
+  }
+  assert_eq!(db, expected_db);
+
+  let mut file_db = Database::default();
+  let mut file_writer = FailingWriter::new(0);
+  let file_err = execute_file(
+    &mut file_db,
+    "say.penta",
+    "'hello' say,",
+    &mut file_writer,
+  )
+  .expect_err("execute_file say against FailingWriter must fail with Io");
+
+  match file_err {
+    ExecuteFileError::Io(io_err) => {
+      assert_eq!(io_err.kind(), ErrorKind::BrokenPipe);
+      assert_eq!(io_err.to_string(), "simulated pipe break");
+    }
+    ExecuteFileError::Diagnostic(diag) => {
+      panic!("Expected Io error, got Diagnostic({diag:?})");
+    }
+  }
+  assert_eq!(file_db, Database::default());
 }

@@ -62,25 +62,3 @@ fn test_parse_term_word() {
     )
   );
 }
-
-#[test]
-fn test_parse_term_invalid_termination() {
-  let token = SpannedToken::new(
-    Token::Trivia(TriviaToken::InvalidTermination),
-    Span { start: 0, end: 3 },
-  );
-  let tokens = [&token];
-  let mut cursor =
-    TokenCursor::new(FileId("test".to_string()), 4, &tokens);
-
-  let err =
-    parse_term(&mut cursor).expect_err("InvalidTermination must fail");
-  assert_eq!(
-    err,
-    Diagnostic {
-      file_id: FileId("test".to_string()),
-      span: Span { start: 0, end: 3 },
-      error_message: "Invalid token termination".to_string(),
-    }
-  );
-}

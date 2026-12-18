@@ -1,6 +1,5 @@
 use crate::shred::ParsedModule;
 use crate::shred::shred_items;
-use crate::term::INVALID_TERMINATION_ERROR;
 use crate::token_cursor::TokenCursor;
 use crate::top_level::parse_top_level_item;
 use boot_db::Diagnostic;
@@ -9,6 +8,8 @@ use boot_db::SpannedToken;
 use boot_db::Token;
 use boot_db::TokenStreamRecord;
 use boot_db::TriviaToken;
+
+const INVALID_TERMINATION_ERROR: &str = "Invalid token termination";
 
 pub fn parse_source(
   path: &str,

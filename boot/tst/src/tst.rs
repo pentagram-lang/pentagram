@@ -2,6 +2,7 @@ use boot_db::FileId;
 use boot_db::FunctionId;
 use boot_db::SpannedResolvedTerm;
 use boot_db::TestId;
+use boot_eval::EvalError;
 use boot_eval::VM;
 use boot_eval::eval_vm;
 use std::collections::HashMap;
@@ -41,9 +42,17 @@ pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
     let test_passed = res.is_ok();
     let mut output_str = String::from_utf8_lossy(&output).into_owned();
 
-    if let Err(e) = &res {
-      writeln!(output_str, "{e}")
-        .expect("Formatting diagnostic into String is infallible");
+    match &res {
+      Ok(()) => {}
+      Err(EvalError::Diagnostic(diag)) => {
+        writeln!(output_str, "{diag}")
+          .expect("Formatting diagnostic into String is infallible");
+      }
+      Err(EvalError::Io(err)) => {
+        unreachable!(
+          "Writing to in-memory Vec<u8> buffer is infallible: {err}"
+        );
+      }
     }
 
     results.push(TestRunResult {

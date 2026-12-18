@@ -8,11 +8,7 @@ use boot_db::Span;
 use boot_db::SpannedTerm;
 use boot_db::Term;
 use boot_db::Token;
-use boot_db::TriviaToken;
 use boot_db::Value;
-
-pub(crate) const INVALID_TERMINATION_ERROR: &str =
-  "Invalid token termination";
 
 pub(crate) fn parse_term(
   cursor: &mut TokenCursor<'_>,
@@ -41,24 +37,20 @@ pub(crate) fn parse_term(
     Token::Identifier(IdentifierToken::Word(s)) => {
       Ok(SpannedTerm::new(Term::Word(s.clone()), span))
     }
-    Token::Trivia(TriviaToken::InvalidTermination) => Err(Diagnostic {
-      file_id: cursor.file_id.clone(),
-      span,
-      error_message: INVALID_TERMINATION_ERROR.to_string(),
-    }),
     Token::Unknown(c) => Err(Diagnostic {
       file_id: cursor.file_id.clone(),
       span,
       error_message: format!("Unexpected character: {c}"),
     }),
-    Token::Keyword(_)
-    | Token::Punctuation(_)
-    | Token::Trivia(TriviaToken::Whitespace | TriviaToken::Comment) => {
-      Err(Diagnostic {
-        file_id: cursor.file_id.clone(),
-        span,
-        error_message: "expected term".to_string(),
-      })
+    Token::Keyword(_) | Token::Punctuation(_) => Err(Diagnostic {
+      file_id: cursor.file_id.clone(),
+      span,
+      error_message: "expected term".to_string(),
+    }),
+    Token::Trivia(_) => {
+      unreachable!(
+        "trivia tokens are filtered or rejected by parse_source"
+      )
     }
   }
 }

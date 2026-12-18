@@ -162,6 +162,12 @@ fn test_analyze_uses_resolved_hash() {
   hasher_t.update(&hash_a.0);
   let expected_content_hash: ContentHash = hasher_t.finalize().into();
 
-  assert_eq!(db.test_dependencies[0].content_hash, expected_content_hash);
-  assert_ne!(db.test_dependencies[0].content_hash, ContentHash([2; 32]));
+  assert_eq!(
+    db.test_dependencies,
+    vec![DependencyTestRecord {
+      id: test_id,
+      content_hash: expected_content_hash,
+      generation: Generation::NewOnly,
+    }]
+  );
 }

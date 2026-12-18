@@ -154,7 +154,9 @@ async fn run_watch(
   run_watch_harness(db, path, output).await?;
   loop {
     match sub.next().await? {
-      SubscriptionData::Canceled => break,
+      SubscriptionData::Canceled => {
+        return Err(anyhow!("Watchman subscription canceled"));
+      }
       SubscriptionData::FilesChanged(result) => {
         if let Some(files) = result.files {
           if !files.is_empty() {
@@ -168,7 +170,6 @@ async fn run_watch(
       _ => {}
     }
   }
-  Ok(())
 }
 
 #[derive(Debug, PartialEq, Eq)]

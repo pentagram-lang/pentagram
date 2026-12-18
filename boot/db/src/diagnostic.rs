@@ -75,8 +75,6 @@ impl Display for ResolvedDiagnostic {
 
 impl Error for ResolvedDiagnostic {}
 
-pub type ResolvedDiagnosticResult<T> = Result<T, ResolvedDiagnostic>;
-
 pub fn get_diagnostic_line_info(
   diagnostic: &ResolvedDiagnostic,
 ) -> (usize, usize, String) {

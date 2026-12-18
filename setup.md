@@ -1,16 +1,21 @@
 # Setup
 
-Install the repository's Nix profile before building Pentagram or running repository checks. When using Jujutsu, also initialize a colocated Jujutsu checkout.
+Install Nix before building Pentagram or running repository checks, then either install the repository profile or run commands through `nix shell .#default -c`. When using Jujutsu, also initialize a colocated checkout.
 
 ## Nix package manager
 
-1. Install Nix 2.32.4 with the Determinate Systems 3.14.0 installer.
-2. Add the repository profile to your Nix profile.
+1. Install Nix 2.32.4 with the Determinate Systems 3.14.0 installer:
 
-```sh
-curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix/tag/v3.14.0 | sh -s -- install
-nix profile add .
-```
+   ```sh
+   curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix/tag/v3.14.0 | sh -s -- install
+   ```
+
+2. Start a new shell, or source `/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh` in the current shell, so `nix` is on `PATH`.
+3. To install the repository tools onto `PATH` permanently, run `nix profile add .` from the repository checkout root (where `flake.nix` lives):
+
+   ```sh
+   nix profile add .
+   ```
 
 Both `nix profile add .` and `nix shell .#default` build the same flake output, `packages.default` (`pentagram-profile` in [`flake.nix`](flake.nix)). The flake defines no `devShells`.
 
@@ -60,20 +65,21 @@ Three choices in [`nix/rust.nix`](nix/rust.nix) differ from upstream defaults:
 
 ## External workflow tools
 
-Repository workflows also use four CLI tools installed and configured outside `.#default`:
+Repository workflows also use CLI tools installed and configured outside `.#default`:
 
 - **`jj` (Jujutsu):** colocated source control, governed by [source control](source-control.md).
 - **`rg` (ripgrep):** ignore-respecting repository search.
 - **`bk` (Buildkite CLI):** inspecting CI build state, governed by [Buildkite CI](.buildkite/README.md).
 - **`gh` (GitHub CLI):** querying pull requests and upstream GitHub issues.
+- **Agent provider CLIs (`agy`, `codex`, and `claude`):** coding-agent harnesses launched through `0 agent`, governed by the [command-plane guide](zero/README.md).
 
 ## Source control
 
-Install Jujutsu separately via the [official installation and setup guide](https://docs.jj-vcs.dev/latest/install-and-setup/). From a new Git checkout, initialize Jujutsu with the existing Git repository as its colocated backend:
+Install Jujutsu separately via the [official installation and setup guide](https://docs.jj-vcs.dev/latest/install-and-setup/). Do not run `jj git init --colocate` in a checkout that already contains `.jj/`. From a new Git checkout, initialize Jujutsu with the existing Git repository as its colocated backend:
 
 ```sh
 jj git init --colocate
 jj status
 ```
 
-Do not run the initialization command again in a checkout that already contains `.jj/`. [Source control](source-control.md) documents the Jujutsu repository model and working commands.
+[Source control](source-control.md) documents the Jujutsu repository model and working commands.

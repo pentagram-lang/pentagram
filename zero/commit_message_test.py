@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import re
+import json
+import os
 import shutil
 import subprocess
 import tempfile
-import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -12,27 +12,60 @@ import click
 import pytest
 
 from zero.commit_message import (
-  SUBJECT_RE,
   check_commit_message,
   is_exempt_literal_line,
   read_head_message,
 )
 from zero.lib import Diagnostic
 
-EXPECTED_COMMIT_TYPES = frozenset(
-  {
-    'feat',
-    'fix',
-    'doc',
-    'perf',
-    'refactor',
-    'style',
-    'test',
-    'chore',
-    'ci',
-    'revert',
+CANONICAL_CLIFF_GROUPS: dict[str, str] = {
+  'feat': '<!-- 0 -->🚀 Features',
+  'fix': '<!-- 1 -->🐛 Bug Fixes',
+  'refactor': '<!-- 2 -->🚜 Refactor',
+  'doc': '<!-- 3 -->📚 Documentation',
+  'perf': '<!-- 4 -->⚡ Performance',
+  'style': '<!-- 5 -->🎨 Styling',
+  'test': '<!-- 6 -->🧪 Testing',
+  'chore': '<!-- 7 -->⚙️ Miscellaneous Tasks',
+  'ci': '<!-- 7 -->⚙️ Miscellaneous Tasks',
+  'revert': '<!-- 8 -->◀️ Revert',
+}
+REJECTED_COMMIT_TYPES = ('docs', 'build', 'unknown')
+
+
+def _clean_git_env(home: Path) -> dict[str, str]:
+  env = {
+    key: value
+    for key, value in os.environ.items()
+    if not key.startswith('GIT_')
+    and key not in {'HOME', 'XDG_CONFIG_HOME'}
   }
-)
+  env['HOME'] = str(home)
+  env['XDG_CONFIG_HOME'] = str(home / '.config')
+  env['GIT_CONFIG_GLOBAL'] = '/dev/null'
+  env['GIT_CONFIG_NOSYSTEM'] = '1'
+  return env
+
+
+def _init_hermetic_git_repo(repo_dir: Path, env: dict[str, str]) -> None:
+  subprocess.run(['git', 'init', '-q', str(repo_dir)], env=env, check=True)
+  subprocess.run(
+    ['git', '-C', str(repo_dir), 'config', 'user.name', 'Test'],
+    env=env,
+    check=True,
+  )
+  subprocess.run(
+    [
+      'git',
+      '-C',
+      str(repo_dir),
+      'config',
+      'user.email',
+      'test@example.com',
+    ],
+    env=env,
+    check=True,
+  )
 
 
 @pytest.fixture
@@ -163,32 +196,32 @@ def test_is_exempt_literal_line_boundaries() -> None:
   assert is_exempt_literal_line('$foo bar') is False
 
 
-def test_read_head_message(shm_dir: Path) -> None:
-  subprocess.run(['git', 'init', '-q', str(shm_dir)], check=True)
+def test_read_head_message(
+  shm_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  home_dir = shm_dir / 'home'
+  home_dir.mkdir()
+  repo_dir = shm_dir / 'repo'
+  env = _clean_git_env(home_dir)
+
+  for key in list(os.environ):
+    if key.startswith('GIT_') or key in {'HOME', 'XDG_CONFIG_HOME'}:
+      monkeypatch.delenv(key, raising=False)
+  monkeypatch.setenv('HOME', env['HOME'])
+  monkeypatch.setenv('XDG_CONFIG_HOME', env['XDG_CONFIG_HOME'])
+  monkeypatch.setenv('GIT_CONFIG_GLOBAL', env['GIT_CONFIG_GLOBAL'])
+  monkeypatch.setenv('GIT_CONFIG_NOSYSTEM', env['GIT_CONFIG_NOSYSTEM'])
+
+  _init_hermetic_git_repo(repo_dir, env)
   with pytest.raises(
     click.ClickException, match='failed to read HEAD commit message'
   ):
-    read_head_message(shm_dir)
-  subprocess.run(
-    ['git', '-C', str(shm_dir), 'config', 'user.name', 'Test'],
-    check=True,
-  )
+    read_head_message(repo_dir)
   subprocess.run(
     [
       'git',
       '-C',
-      str(shm_dir),
-      'config',
-      'user.email',
-      'test@example.com',
-    ],
-    check=True,
-  )
-  subprocess.run(
-    [
-      'git',
-      '-C',
-      str(shm_dir),
+      str(repo_dir),
       'commit',
       '--allow-empty',
       '-q',
@@ -197,66 +230,124 @@ def test_read_head_message(shm_dir: Path) -> None:
       '-m',
       'Body prose.',
     ],
+    env=env,
     check=True,
   )
-  msg = read_head_message(shm_dir)
+  msg = read_head_message(repo_dir)
   assert msg == 'feat: initial commit\n\nBody prose.\n\n'
   assert check_commit_message(msg) == []
 
 
-def _as_str_table(value: object) -> dict[str, object]:
-  assert isinstance(value, dict)
-  return {str(k): v for k, v in value.items()}
-
-
-def _load_toml_table(path: Path) -> dict[str, object]:
-  raw: object = tomllib.loads(path.read_text(encoding='utf-8'))
-  return _as_str_table(raw)
-
-
-def test_commit_type_parity_across_tools() -> None:
+def test_commit_type_parity_across_tools(shm_dir: Path) -> None:
   repo = Path(__file__).resolve().parent.parent
+  home_dir = shm_dir / 'home'
+  home_dir.mkdir()
+  repo_dir = shm_dir / 'repo'
+  env = _clean_git_env(home_dir)
+  _init_hermetic_git_repo(repo_dir, env)
+  shutil.copy2(repo / 'cog.toml', repo_dir / 'cog.toml')
 
-  subject_match = re.match(r'^\^\(([^)]+)\)', SUBJECT_RE.pattern)
-  assert subject_match is not None
-  zero_types = frozenset(subject_match.group(1).split('|'))
+  canonical_subjects: list[tuple[str, str, str]] = []
+  for kind in CANONICAL_CLIFF_GROUPS:
+    canonical_subjects.append(
+      (kind, f'plain-{kind}', f'{kind}: plain-{kind}')
+    )
+    canonical_subjects.append(
+      (kind, f'scoped-{kind}', f'{kind}(zero)!: scoped-{kind}')
+    )
+  rejected_subjects: list[tuple[str, str, str]] = [
+    (kind, f'rejected-{kind}', f'{kind}: rejected-{kind}')
+    for kind in REJECTED_COMMIT_TYPES
+  ]
 
-  cog_config = _load_toml_table(repo / 'cog.toml')
-  cog_commit_types = _as_str_table(cog_config['commit_types'])
-  cog_enabled = frozenset(
-    name
-    for name, cfg in cog_commit_types.items()
-    if isinstance(cfg, dict) and bool(cfg)
-  )
-  cog_disabled = frozenset(
-    name
-    for name, cfg in cog_commit_types.items()
-    if isinstance(cfg, dict) and not cfg
-  )
-
-  cliff_config = _load_toml_table(repo / 'cliff.toml')
-  git_table = _as_str_table(cliff_config['git'])
-  parsers = git_table['commit_parsers']
-  assert isinstance(parsers, list)
-  cliff_types_list: list[str] = []
-  for raw_parser in parsers:
-    parser = _as_str_table(raw_parser)
-    assert set(parser.keys()) == {'message', 'group'}
-    message_re = parser['message']
-    assert isinstance(message_re, str)
-    parser_match = re.match(r'^\^([a-z]+)\(', message_re)
-    assert parser_match is not None
-    cliff_types_list.append(parser_match.group(1))
-  assert len(cliff_types_list) == len(set(cliff_types_list))
-
-  assert {
-    'zero': zero_types,
-    'cog_enabled': cog_enabled,
-    'cog_disabled': cog_disabled,
-    'cliff': frozenset(cliff_types_list),
-  } == {
-    'zero': EXPECTED_COMMIT_TYPES,
-    'cog_enabled': EXPECTED_COMMIT_TYPES,
-    'cog_disabled': frozenset({'build', 'docs'}),
-    'cliff': EXPECTED_COMMIT_TYPES,
+  expected_zero = {
+    **{subject: [] for _, _, subject in canonical_subjects},
+    **{
+      subject: [
+        Diagnostic(
+          'COMMIT_EDITMSG',
+          'subject must match Conventional Commit format '
+          'without trailing "."',
+          1,
+        )
+      ]
+      for _, _, subject in rejected_subjects
+    },
   }
+  actual_zero = {
+    subject: check_commit_message(subject)
+    for _, _, subject in [*canonical_subjects, *rejected_subjects]
+  }
+  assert actual_zero == expected_zero
+
+  expected_cog = {
+    **{subject: True for _, _, subject in canonical_subjects},
+    **{subject: False for _, _, subject in rejected_subjects},
+  }
+  actual_cog: dict[str, bool] = {}
+  for _, _, subject in [*canonical_subjects, *rejected_subjects]:
+    proc = subprocess.run(
+      ['cog', 'verify', subject],
+      cwd=repo_dir,
+      env=env,
+      capture_output=True,
+      text=True,
+      check=False,
+    )
+    actual_cog[subject] = proc.returncode == 0
+  assert actual_cog == expected_cog
+
+  for _, _, subject in [*canonical_subjects, *rejected_subjects]:
+    subprocess.run(
+      [
+        'git',
+        '-C',
+        str(repo_dir),
+        'commit',
+        '--allow-empty',
+        '-q',
+        '-m',
+        subject,
+      ],
+      env=env,
+      check=True,
+    )
+  cliff_proc = subprocess.run(
+    [
+      'git-cliff',
+      '--config',
+      str(repo / 'cliff.toml'),
+      '--repository',
+      str(repo_dir),
+      '--workdir',
+      str(repo_dir),
+      '--context',
+    ],
+    cwd=repo_dir,
+    env=env,
+    capture_output=True,
+    text=True,
+    check=True,
+  )
+  raw_context: object = json.loads(cliff_proc.stdout)
+  assert isinstance(raw_context, list)
+  assert len(raw_context) == 1
+  release = raw_context[0]
+  assert isinstance(release, dict)
+  raw_commits = release['commits']
+  assert isinstance(raw_commits, list)
+
+  actual_cliff_groups: dict[str, str] = {}
+  for raw_commit in raw_commits:
+    assert isinstance(raw_commit, dict)
+    message = raw_commit['message']
+    group = raw_commit['group']
+    assert isinstance(message, str)
+    assert isinstance(group, str)
+    actual_cliff_groups[message] = group
+
+  expected_cliff_groups = {
+    message: CANONICAL_CLIFF_GROUPS[kind]
+    for kind, message, _ in canonical_subjects
+  }
+  assert actual_cliff_groups == expected_cliff_groups
