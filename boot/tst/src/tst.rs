@@ -7,12 +7,15 @@ use boot_eval::eval_vm;
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::io::Write;
+use std::time::Duration;
+use std::time::Instant;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct TestRunResult {
   pub test_id: TestId,
   pub passed: bool,
   pub output: String,
+  pub duration: Duration,
 }
 
 #[derive(Debug)]
@@ -27,6 +30,7 @@ pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
 
   for (id, file_id, body) in input.tests_to_run {
     let mut output = Vec::new();
+    let started = Instant::now();
 
     let res = {
       let mut vm =
@@ -34,6 +38,8 @@ pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
 
       eval_vm(&mut vm, file_id, body)
     };
+
+    let duration = started.elapsed();
 
     if let Err(e) = &res {
       writeln!(Cursor::new(&mut output), "{e}").ok();
@@ -47,6 +53,7 @@ pub fn run_tests(input: &TestInput<'_>) -> Vec<TestRunResult> {
       test_id: id.clone(),
       passed: test_passed,
       output: output_str,
+      duration,
     });
   }
 

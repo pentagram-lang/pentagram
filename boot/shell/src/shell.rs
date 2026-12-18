@@ -1,5 +1,7 @@
 use crate::step::step_repl;
+use anyhow::Error as AnyhowError;
 use anyhow::Result as AnyhowResult;
+use anyhow::anyhow;
 use boot_engine::Database;
 use boot_engine::execute_file;
 use boot_engine::execute_tests;
@@ -73,14 +75,13 @@ async fn run_harness(
     let content = fs::read_to_string(path).await?;
     let path_str = path.to_string_lossy();
     return execute_tests(db, &[(&path_str, &content)], output)
-      .map_err(anyhow::Error::new);
+      .map_err(AnyhowError::new);
   }
 
-  let mut paths = collect_penta_files(path).await?;
+  let paths = collect_penta_files(path).await?;
   if paths.is_empty() {
-    return Ok(());
+    return Err(anyhow!("No .penta files found in {}", path.display()));
   }
-  paths.sort();
 
   let mut loaded = Vec::with_capacity(paths.len());
   for entry_path in paths {
@@ -93,21 +94,40 @@ async fn run_harness(
     .iter()
     .map(|(path_str, content)| (path_str.as_str(), content.as_str()))
     .collect();
-  execute_tests(db, &files, output).map_err(anyhow::Error::new)
+  execute_tests(db, &files, output).map_err(AnyhowError::new)
 }
 
 async fn collect_penta_files(dir: &Path) -> AnyhowResult<Vec<PathBuf>> {
-  let mut entries = fs::read_dir(dir).await?;
+  let mut pending_dirs = vec![dir.to_path_buf()];
   let mut paths = Vec::new();
-  while let Some(entry) = entries.next_entry().await? {
-    let entry_path = entry.path();
-    if entry_path.is_file()
-      && entry_path.extension().and_then(|s| s.to_str()) == Some("penta")
-    {
-      paths.push(entry_path);
+  while let Some(current_dir) = pending_dirs.pop() {
+    let mut entries = fs::read_dir(&current_dir).await?;
+    while let Some(entry) = entries.next_entry().await? {
+      let entry_path = entry.path();
+      let file_type = entry.file_type().await?;
+      if file_type.is_dir() {
+        pending_dirs.push(entry_path);
+      } else if file_type.is_file()
+        && entry_path.extension().and_then(|s| s.to_str()) == Some("penta")
+      {
+        paths.push(entry_path);
+      }
     }
   }
+  paths.sort();
   Ok(paths)
+}
+
+async fn run_watch_harness(
+  db: &mut Database,
+  path: &Path,
+  output: &mut (dyn Write + Send),
+) -> AnyhowResult<()> {
+  if let Err(err) = run_harness(db, path, output).await {
+    writeln!(output, "Error: {err}")?;
+  }
+  output.flush()?;
+  Ok(())
 }
 
 async fn run_watch(
@@ -130,7 +150,7 @@ async fn run_watch(
     )
     .await?;
   writeln!(output, "Performing initial test run...")?;
-  run_harness(db, path, output).await?;
+  run_watch_harness(db, path, output).await?;
   loop {
     match sub.next().await? {
       SubscriptionData::Canceled => break,
@@ -140,13 +160,12 @@ async fn run_watch(
             for file in files {
               writeln!(output, "-- Change detected: {:?} --", file.name)?;
             }
-            run_harness(db, path, output).await?;
+            run_watch_harness(db, path, output).await?;
           }
         }
       }
       _ => {}
     }
-    output.flush()?;
   }
   Ok(())
 }

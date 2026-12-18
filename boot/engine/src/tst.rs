@@ -56,6 +56,7 @@ fn create_records_from_run_results(
       passed: res.passed,
       content_hash: hash_test_result(res.passed, &res.output),
       output: res.output,
+      duration: res.duration,
       generation: Generation::NewOnly,
     })
     .collect()
@@ -89,8 +90,9 @@ fn merge_results_into_database(
       if let Some(pos) = next_results.iter().position(|nr| {
         nr.id == existing.id && nr.content_hash == existing.content_hash
       }) {
+        let matched = next_results.swap_remove(pos);
+        existing.duration = matched.duration;
         existing.generation = Generation::NewAndOld;
-        next_results.swap_remove(pos);
       }
     });
 

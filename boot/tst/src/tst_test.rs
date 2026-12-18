@@ -48,10 +48,12 @@ fn test_run_tests_pure() {
   };
 
   let result = run_tests(&input);
+  assert_eq!(result.len(), 1);
   let expected = vec![TestRunResult {
     test_id: TestId("test.1".to_string()),
     passed: true,
     output: String::new(),
+    duration: result[0].duration,
   }];
 
   assert_eq!(result, expected);

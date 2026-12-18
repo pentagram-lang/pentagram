@@ -11,9 +11,19 @@ use boot_db::TestResultRecord;
 use boot_db::Value;
 use boot_db::hash_test_result;
 use pretty_assertions::assert_eq;
+use std::time::Duration;
 
 fn s<T>(val: T, start: usize, end: usize) -> Spanned<T> {
   Spanned::new(val, Span { start, end })
+}
+
+#[test]
+fn test_format_duration() {
+  assert_eq!(format_duration(Duration::from_micros(0)), "0.00ms");
+  assert_eq!(format_duration(Duration::from_micros(120)), "0.12ms");
+  assert_eq!(format_duration(Duration::from_millis(999)), "999.00ms");
+  assert_eq!(format_duration(Duration::from_secs(1)), "1.00s");
+  assert_eq!(format_duration(Duration::from_millis(1250)), "1.25s");
 }
 
 #[test]
@@ -30,7 +40,11 @@ fn test_engine_basic_flow() {
   execute_tests(&mut db, &[("test.penta", script)], &mut output)
     .expect("Run failed");
 
-  assert_eq!(String::from_utf8(output).unwrap(), "PASS test.penta.1\n");
+  let duration = db.test_results[0].duration;
+  assert_eq!(
+    String::from_utf8(output).unwrap(),
+    format!("PASS test.penta.1 ({})\n", format_duration(duration))
+  );
 
   let main_hash = db.functions[0].content_hash;
 
@@ -53,6 +67,7 @@ fn test_engine_basic_flow() {
     id: TestId("test.penta.1".to_string()),
     passed: true,
     output: "Hello\n".to_string(),
+    duration,
     content_hash: hash_test_result(true, "Hello\n"),
     generation: Generation::OldOnly,
   }];
@@ -74,12 +89,15 @@ fn test_engine_incremental_no_change() {
   execute_tests(&mut db, &[("test.penta", script)], &mut output)
     .expect("Run 1 failed");
 
+  let run1_duration = db.test_results[0].duration;
   assert_eq!(
     String::from_utf8(output.clone()).unwrap(),
-    "PASS test.penta.1\n"
+    format!("PASS test.penta.1 ({})\n", format_duration(run1_duration))
   );
 
+  let cached_duration = Duration::from_micros(420);
   db.test_results[0].output = "TAINTED".to_string();
+  db.test_results[0].duration = cached_duration;
   db.test_results[0].content_hash = hash_test_result(true, "TAINTED");
   db.test_results[0].generation = Generation::OldOnly;
 
@@ -88,12 +106,16 @@ fn test_engine_incremental_no_change() {
   execute_tests(&mut db, &[("test.penta", script)], &mut output)
     .expect("Run 2 failed");
 
-  assert_eq!(String::from_utf8(output).unwrap(), "PASS test.penta.1\n");
+  assert_eq!(
+    String::from_utf8(output).unwrap(),
+    "PASS test.penta.1 (0.42ms)\n"
+  );
 
   let expected_results = vec![TestResultRecord {
     id: TestId("test.penta.1".to_string()),
     passed: true,
     output: "TAINTED".to_string(),
+    duration: cached_duration,
     content_hash: hash_test_result(true, "TAINTED"),
     generation: Generation::OldOnly,
   }];
@@ -115,9 +137,10 @@ fn test_engine_incremental_change_dependency() {
   execute_tests(&mut db, &[("test.penta", v1_script)], &mut output)
     .expect("Run 1 failed");
 
+  let run1_duration = db.test_results[0].duration;
   assert_eq!(
     String::from_utf8(output.clone()).unwrap(),
-    "PASS test.penta.1\n"
+    format!("PASS test.penta.1 ({})\n", format_duration(run1_duration))
   );
 
   db.test_results[0].output = "TAINTED".to_string();
@@ -131,12 +154,26 @@ fn test_engine_incremental_change_dependency() {
 
   output.clear();
 
-  execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
-    .expect("Run 2 failed");
+  let err =
+    execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
+      .expect_err("Run 2 should have failed");
 
   assert_eq!(
+    err,
+    ExecuteTestsError::TestsFailed {
+      failed: 1,
+      total: 1
+    }
+  );
+  assert_eq!(err.to_string(), "1 of 1 test failed");
+
+  let run2_duration = db.test_results[0].duration;
+  assert_eq!(
     String::from_utf8(output).unwrap(),
-    "FAIL test.penta.1\nError in test.penta at 44..50: Assertion failed\n"
+    format!(
+      "FAIL test.penta.1 ({})\nError in test.penta at 44..50: Assertion failed\n",
+      format_duration(run2_duration)
+    )
   );
 
   let expected_results = vec![TestResultRecord {
@@ -144,6 +181,7 @@ fn test_engine_incremental_change_dependency() {
     passed: false,
     output: "Error in test.penta at 44..50: Assertion failed\n"
       .to_string(),
+    duration: run2_duration,
     content_hash: hash_test_result(
       false,
       "Error in test.penta at 44..50: Assertion failed\n",
@@ -169,9 +207,10 @@ fn test_engine_incremental_transitive_change() {
   execute_tests(&mut db, &[("test.penta", v1_script)], &mut output)
     .expect("Run 1 failed");
 
+  let run1_duration = db.test_results[0].duration;
   assert_eq!(
     String::from_utf8(output.clone()).unwrap(),
-    "PASS test.penta.2\n"
+    format!("PASS test.penta.2 ({})\n", format_duration(run1_duration))
   );
 
   db.test_results[0].output = "TAINTED".to_string();
@@ -186,12 +225,25 @@ fn test_engine_incremental_transitive_change() {
 
   output.clear();
 
-  execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
-    .expect("Run 2 failed");
+  let err =
+    execute_tests(&mut db, &[("test.penta", v2_script)], &mut output)
+      .expect_err("Run 2 should have failed");
 
   assert_eq!(
+    err,
+    ExecuteTestsError::TestsFailed {
+      failed: 1,
+      total: 1
+    }
+  );
+
+  let run2_duration = db.test_results[0].duration;
+  assert_eq!(
     String::from_utf8(output).unwrap(),
-    "FAIL test.penta.2\nError in test.penta at 63..69: Assertion failed\n"
+    format!(
+      "FAIL test.penta.2 ({})\nError in test.penta at 63..69: Assertion failed\n",
+      format_duration(run2_duration)
+    )
   );
 
   let expected_results = vec![TestResultRecord {
@@ -199,6 +251,7 @@ fn test_engine_incremental_transitive_change() {
     passed: false,
     output: "Error in test.penta at 63..69: Assertion failed\n"
       .to_string(),
+    duration: run2_duration,
     content_hash: hash_test_result(
       false,
       "Error in test.penta at 63..69: Assertion failed\n",
@@ -207,6 +260,78 @@ fn test_engine_incremental_transitive_change() {
   }];
 
   assert_eq!(db.test_results, expected_results);
+}
+
+#[test]
+fn test_execute_tests_failure_persists_on_cached_rerun() {
+  let mut db = Database::default();
+
+  let script = "
+    test 1 1 eq assert end-test,
+    test 1 2 eq assert end-test,
+  ";
+
+  let mut output = Vec::new();
+  let err =
+    execute_tests(&mut db, &[("suite.penta", script)], &mut output)
+      .expect_err("Mixed suite should fail");
+
+  assert_eq!(
+    err,
+    ExecuteTestsError::TestsFailed {
+      failed: 1,
+      total: 2
+    }
+  );
+  assert_eq!(err.to_string(), "1 of 2 tests failed");
+
+  let mut sorted = db.test_results.clone();
+  sorted.sort_by(|a, b| a.id.0.cmp(&b.id.0));
+  let expected_out = format!(
+    "PASS suite.penta.0 ({})\nFAIL suite.penta.1 ({})\nError in suite.penta at 50..56: Assertion failed\n",
+    format_duration(sorted[0].duration),
+    format_duration(sorted[1].duration),
+  );
+  assert_eq!(String::from_utf8(output.clone()).unwrap(), expected_out);
+
+  output.clear();
+  let cached_err =
+    execute_tests(&mut db, &[("suite.penta", script)], &mut output)
+      .expect_err("Cached rerun of failing suite should still fail");
+
+  assert_eq!(
+    cached_err,
+    ExecuteTestsError::TestsFailed {
+      failed: 1,
+      total: 2
+    }
+  );
+  assert_eq!(String::from_utf8(output).unwrap(), expected_out);
+}
+
+#[test]
+fn test_execute_tests_diagnostic_rolls_back() {
+  let mut db = Database::default();
+  let mut output = Vec::new();
+
+  let err = execute_tests(
+    &mut db,
+    &[("broken.penta", "test missing_word end-test,")],
+    &mut output,
+  )
+  .expect_err("Undefined reference should fail");
+
+  match err {
+    ExecuteTestsError::Diagnostic(diag) => {
+      assert_eq!(diag.path, "broken.penta");
+      assert_eq!(diag.error_message, "Undefined reference: missing_word");
+    }
+    ExecuteTestsError::TestsFailed { .. } => {
+      panic!("Expected diagnostic error");
+    }
+  }
+  assert_eq!(String::from_utf8(output).unwrap(), "");
+  assert_eq!(db, Database::default());
 }
 
 #[test]

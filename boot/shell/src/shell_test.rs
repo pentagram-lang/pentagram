@@ -155,6 +155,43 @@ fn test_repl_error_previous_input() {
   );
 }
 
+#[track_caller]
+fn assert_valid_duration_token(token: &str) {
+  let inner = token
+    .strip_prefix('(')
+    .and_then(|s| s.strip_suffix(')'))
+    .expect("Expected parenthesized duration token");
+  let num = inner
+    .strip_suffix("ms")
+    .or_else(|| inner.strip_suffix('s'))
+    .expect("Expected ms or s duration suffix");
+  let (whole, frac) = num
+    .split_once('.')
+    .expect("Expected decimal duration value");
+  assert!(
+    !whole.is_empty() && whole.bytes().all(|b| b.is_ascii_digit()),
+    "Invalid duration integer part: {token}"
+  );
+  assert_eq!(frac.len(), 2, "Expected 2 decimal places: {token}");
+  assert!(
+    frac.bytes().all(|b| b.is_ascii_digit()),
+    "Invalid duration fractional part: {token}"
+  );
+}
+
+#[track_caller]
+fn assert_status_line(line: &str, expected_prefix: &str) {
+  let rest = line
+    .strip_prefix(expected_prefix)
+    .and_then(|s| s.strip_prefix(' '))
+    .unwrap_or_else(|| {
+      panic!(
+        "Expected line starting with '{expected_prefix} ', got: {line}"
+      )
+    });
+  assert_valid_duration_token(rest);
+}
+
 #[tokio::test]
 async fn test_run_harness_directory_cross_file() {
   let dir = TempDir::new("pentagram-shell-cross");
@@ -173,8 +210,9 @@ async fn test_run_harness_directory_cross_file() {
     .expect("Harness failed");
 
   let out_str = String::from_utf8(output).expect("Invalid UTF-8");
-  let expected = format!("PASS {}.0\n", test_path.display());
-  assert_eq!(out_str, expected);
+  let lines: Vec<&str> = out_str.lines().collect();
+  assert_eq!(lines.len(), 1);
+  assert_status_line(lines[0], &format!("PASS {}.0", test_path.display()));
 }
 
 #[tokio::test]
@@ -195,24 +233,171 @@ async fn test_run_harness_directory_no_duplicate_pass() {
     .expect("Harness failed");
 
   let out_str = String::from_utf8(output).expect("Invalid UTF-8");
-  let expected = format!(
-    "PASS {}.0\nPASS {}.0\n",
-    first_path.display(),
-    second_path.display()
+  let lines: Vec<&str> = out_str.lines().collect();
+  assert_eq!(lines.len(), 2);
+  assert_status_line(
+    lines[0],
+    &format!("PASS {}.0", first_path.display()),
   );
-  assert_eq!(out_str, expected);
+  assert_status_line(
+    lines[1],
+    &format!("PASS {}.0", second_path.display()),
+  );
 }
 
 #[tokio::test]
 async fn test_run_harness_directory_empty() {
   let dir = TempDir::new("pentagram-shell-empty");
+  create_dir_all(dir.path.join("nested")).expect("Create nested dir");
+  write(dir.path.join("nested").join("README.md"), "# Empty\n")
+    .expect("Write non-penta file");
+
+  let mut db = Database::default();
+  let mut output = Vec::new();
+  let err = run_harness(&mut db, &dir.path, &mut output)
+    .await
+    .expect_err("Empty directory should fail");
+
+  assert_eq!(
+    err.to_string(),
+    format!("No .penta files found in {}", dir.path.display())
+  );
+  assert!(output.is_empty());
+}
+
+#[tokio::test]
+async fn test_run_harness_directory_recursive_discovery() {
+  let dir = TempDir::new("pentagram-shell-recursive");
+  let sub_dir = dir.path.join("sub");
+  let deep_dir = sub_dir.join("deep");
+  create_dir_all(&deep_dir).expect("Create nested dirs");
+
+  let lib_path = sub_dir.join("lib.penta");
+  let deep_test_path = deep_dir.join("deep.test.penta");
+  let top_test_path = dir.path.join("top.test.penta");
+  let ignored_path = sub_dir.join("notes.txt");
+
+  write(&lib_path, "def inc2 fn\n  2 +\nend-fn,\n")
+    .expect("Write lib.penta");
+  write(&deep_test_path, "test\n  3 inc2 5 eq assert\nend-test,\n")
+    .expect("Write deep.test.penta");
+  write(&top_test_path, "test\n  4 inc2 6 eq assert\nend-test,\n")
+    .expect("Write top.test.penta");
+  write(&ignored_path, "not pentagram source\n").expect("Write notes.txt");
+
   let mut db = Database::default();
   let mut output = Vec::new();
   run_harness(&mut db, &dir.path, &mut output)
     .await
-    .expect("Harness failed");
+    .expect("Recursive harness failed");
 
-  assert!(output.is_empty());
+  let out_str = String::from_utf8(output).expect("Invalid UTF-8");
+  let lines: Vec<&str> = out_str.lines().collect();
+  assert_eq!(lines.len(), 2);
+  assert_status_line(
+    lines[0],
+    &format!("PASS {}.0", deep_test_path.display()),
+  );
+  assert_status_line(
+    lines[1],
+    &format!("PASS {}.0", top_test_path.display()),
+  );
+}
+
+#[tokio::test]
+async fn test_run_harness_failing_test_returns_err() {
+  let dir = TempDir::new("pentagram-shell-fail");
+  let test_path = dir.path.join("fail.test.penta");
+  write(&test_path, "test\n  1 2 eq assert\nend-test,\n")
+    .expect("Write fail.test.penta");
+
+  let mut db = Database::default();
+  let mut output = Vec::new();
+  let err = run_harness(&mut db, &dir.path, &mut output)
+    .await
+    .expect_err("Failing directory run should return Err");
+
+  assert_eq!(err.to_string(), "1 of 1 test failed");
+  let out_str = String::from_utf8(output).expect("Invalid UTF-8");
+  let lines: Vec<&str> = out_str.lines().collect();
+  assert_eq!(lines.len(), 2);
+  assert_status_line(lines[0], &format!("FAIL {}.0", test_path.display()));
+  assert_eq!(
+    lines[1],
+    format!(
+      "Error in {} at 14..20: Assertion failed",
+      test_path.display()
+    )
+  );
+
+  let mut single_db = Database::default();
+  let mut single_output = Vec::new();
+  let single_err =
+    run_harness(&mut single_db, &test_path, &mut single_output)
+      .await
+      .expect_err("Failing single-file run should return Err");
+
+  assert_eq!(single_err.to_string(), "1 of 1 test failed");
+  let single_out =
+    String::from_utf8(single_output).expect("Invalid UTF-8");
+  let single_lines: Vec<&str> = single_out.lines().collect();
+  assert_eq!(single_lines.len(), 2);
+  assert_status_line(
+    single_lines[0],
+    &format!("FAIL {}.0", test_path.display()),
+  );
+  assert_eq!(
+    single_lines[1],
+    format!(
+      "Error in {} at 14..20: Assertion failed",
+      test_path.display()
+    )
+  );
+}
+
+#[tokio::test]
+async fn test_run_watch_harness_reports_failure_and_recovers() {
+  let dir = TempDir::new("pentagram-shell-watch");
+  let test_path = dir.path.join("watch.test.penta");
+  write(&test_path, "test\n  1 2 eq assert\nend-test,\n")
+    .expect("Write failing watch.test.penta");
+
+  let mut db = Database::default();
+  let mut output = Vec::new();
+  run_watch_harness(&mut db, &dir.path, &mut output)
+    .await
+    .expect("Watch harness should report failures without exiting");
+
+  let fail_out = String::from_utf8(output.clone()).expect("Invalid UTF-8");
+  let fail_lines: Vec<&str> = fail_out.lines().collect();
+  assert_eq!(fail_lines.len(), 3);
+  assert_status_line(
+    fail_lines[0],
+    &format!("FAIL {}.0", test_path.display()),
+  );
+  assert_eq!(
+    fail_lines[1],
+    format!(
+      "Error in {} at 14..20: Assertion failed",
+      test_path.display()
+    )
+  );
+  assert_eq!(fail_lines[2], "Error: 1 of 1 test failed");
+
+  write(&test_path, "test\n  2 2 eq assert\nend-test,\n")
+    .expect("Fix watch.test.penta");
+  output.clear();
+  run_watch_harness(&mut db, &dir.path, &mut output)
+    .await
+    .expect("Watch harness should recover on fix");
+
+  let pass_out = String::from_utf8(output).expect("Invalid UTF-8");
+  let pass_lines: Vec<&str> = pass_out.lines().collect();
+  assert_eq!(pass_lines.len(), 1);
+  assert_status_line(
+    pass_lines[0],
+    &format!("PASS {}.0", test_path.display()),
+  );
 }
 
 #[tokio::test]
@@ -232,8 +417,14 @@ async fn test_run_harness_directory_incremental_edit() {
     .await
     .expect("Initial harness failed");
 
-  let expected = format!("PASS {}.0\n", test_path.display());
-  assert_eq!(String::from_utf8(output.clone()).unwrap(), expected);
+  let initial_out =
+    String::from_utf8(output.clone()).expect("Invalid UTF-8");
+  let initial_lines: Vec<&str> = initial_out.lines().collect();
+  assert_eq!(initial_lines.len(), 1);
+  assert_status_line(
+    initial_lines[0],
+    &format!("PASS {}.0", test_path.display()),
+  );
 
   write(&test_path, "test\n  2 3 add 5 eq assert\nend-test,\n")
     .expect("Update math.test.penta");
@@ -242,5 +433,11 @@ async fn test_run_harness_directory_incremental_edit() {
     .await
     .expect("Incremental harness failed");
 
-  assert_eq!(String::from_utf8(output).unwrap(), expected);
+  let updated_out = String::from_utf8(output).expect("Invalid UTF-8");
+  let updated_lines: Vec<&str> = updated_out.lines().collect();
+  assert_eq!(updated_lines.len(), 1);
+  assert_status_line(
+    updated_lines[0],
+    &format!("PASS {}.0", test_path.display()),
+  );
 }
