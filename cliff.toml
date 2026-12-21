@@ -24,14 +24,7 @@ trim = true
 # Render body even when there are no releases to process.
 render_always = true
 # An array of regex based postprocessors to modify the changelog.
-postprocessors = [
-  # Replace the placeholder <REPO> with a URL.
-  # { pattern = '<REPO>', replace = "https://github.com/orhun/git-cliff" },
-]
-# render body even when there are no releases to process
-# render_always = true
-# output file path
-# output = "test.md"
+postprocessors = []
 
 [git]
 # Parse commits according to the conventional commits specification.
@@ -48,22 +41,17 @@ protect_breaking_commits = true
 commit_parsers = [
   { message = "^feat(\\(.*\\))?!?:", group = "<!-- 0 -->🚀 Features" },
   { message = "^fix(\\(.*\\))?!?:", group = "<!-- 1 -->🐛 Bug Fixes" },
+  { message = "^refactor(\\(.*\\))?!?:", group = "<!-- 2 -->🚜 Refactor" },
   { message = "^doc(\\(.*\\))?!?:", group = "<!-- 3 -->📚 Documentation" },
   { message = "^perf(\\(.*\\))?!?:", group = "<!-- 4 -->⚡ Performance" },
-  { message = "^refactor(\\(.*\\))?!?:", group = "<!-- 2 -->🚜 Refactor" },
   { message = "^style(\\(.*\\))?!?:", group = "<!-- 5 -->🎨 Styling" },
   { message = "^test(\\(.*\\))?!?:", group = "<!-- 6 -->🧪 Testing" },
-  { message = "^chore\\(release\\): prepare for", skip = true },
-  { message = "^chore\\(deps.*\\)", skip = true },
   { message = "^chore(\\(.*\\))?!?:", group = "<!-- 7 -->⚙️ Miscellaneous Tasks" },
   { message = "^ci(\\(.*\\))?!?:", group = "<!-- 7 -->⚙️ Miscellaneous Tasks" },
-  { body = ".*security", group = "<!-- 8 -->🛡️ Security" },
-  { message = "^revert(\\(.*\\))?!?:", group = "<!-- 9 -->◀️ Revert" },
+  { message = "^revert(\\(.*\\))?!?:", group = "<!-- 8 -->◀️ Revert" },
 ]
 # Exclude commits that are not matched by any commit parser.
-filter_commits = false
-# Fail on a commit that is not matched by any commit parser.
-fail_on_unmatched_commit = true
+filter_commits = true
 # An array of link parsers for extracting external references, and turning them into URLs, using regex.
 link_parsers = []
 # Include only the tags that belong to the current branch.

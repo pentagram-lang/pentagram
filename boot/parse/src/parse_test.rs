@@ -6,7 +6,7 @@ use boot_db::FileRecord;
 use boot_db::FunctionId;
 use boot_db::FunctionRecord;
 use boot_db::Generation;
-use boot_db::ResolvedDiagnosticResult;
+use boot_db::ResolvedDiagnostic;
 use boot_db::Span;
 use boot_db::Spanned;
 use boot_db::StatementId;
@@ -19,7 +19,7 @@ use boot_db::hash_terms;
 use boot_db::resolve_diagnostic;
 use pretty_assertions::assert_eq;
 
-fn parse_str(input: &str) -> ResolvedDiagnosticResult<ParsedModule> {
+fn parse_str(input: &str) -> Result<ParsedModule, ResolvedDiagnostic> {
   let tokens = boot_lex::lex_source("test", input, ContentHash([0; 32]))
     .map_err(|diagnostic| {
     let mut db = Database::default();
@@ -165,15 +165,32 @@ fn test_def() {
 fn test_parse_error_malformed_def() {
   let input = "def f 2 end-fn,";
   let err = parse_str(input).expect_err("Should have failed");
-  assert_eq!(err.error_message, "expected 'fn'");
+  assert_eq!(
+    err,
+    ResolvedDiagnostic {
+      path: "test".to_string(),
+      full_source: input.to_string(),
+      span: Span { start: 6, end: 7 },
+      error_message: "expected 'fn'".to_string(),
+    }
+  );
 }
 
 #[test]
 fn test_parse_error_reserved_word() {
   let input = "fn";
   let err = parse_str(input).expect_err("Should have failed");
-  assert_eq!(err.error_message, "expected term");
+  assert_eq!(
+    err,
+    ResolvedDiagnostic {
+      path: "test".to_string(),
+      full_source: input.to_string(),
+      span: Span { start: 0, end: 2 },
+      error_message: "expected term".to_string(),
+    }
+  );
 }
+
 #[test]
 fn test_comments() {
   let input = "-- comment --\n 1,";
@@ -227,4 +244,25 @@ fn test_multiline_test() {
   };
 
   assert_eq!(result, expected);
+}
+
+#[test]
+fn test_parse_error_invalid_termination() {
+  for (input, start, end) in [
+    ("123a", 0, 3),
+    ("'foo'bar", 0, 5),
+    ("-- foo --bar", 0, 9),
+    ("def foo'bar' fn 1 end-fn", 4, 7),
+  ] {
+    let err = parse_str(input).expect_err("Invalid termination must fail");
+    assert_eq!(
+      err,
+      ResolvedDiagnostic {
+        path: "test".to_string(),
+        full_source: input.to_string(),
+        span: Span { start, end },
+        error_message: "Invalid token termination".to_string(),
+      }
+    );
+  }
 }

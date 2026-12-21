@@ -13,8 +13,8 @@ use boot_db::hash_terms;
 use pretty_assertions::assert_eq;
 use std::slice::from_ref;
 
-fn s<T>(val: T) -> Spanned<T> {
-  Spanned::new(val, Span { start: 0, end: 0 })
+fn s<T>(val: T, start: usize, end: usize) -> Spanned<T> {
+  Spanned::new(val, Span { start, end })
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn test_resolve_undefined_reference() {
     id: FunctionId("main".to_string()),
     name: "main".to_string(),
     file_id,
-    body: vec![s(Term::Word("unknown_func".to_string()))],
+    body: vec![s(Term::Word("unknown_func".to_string()), 12, 24)],
     content_hash: ContentHash([0; 32]),
     generation: Generation::NewOnly,
     index: 0,
@@ -38,8 +38,12 @@ fn test_resolve_undefined_reference() {
 
   let result = resolve_module(&input).expect_err("Should have failed");
   assert_eq!(
-    result.to_string(),
-    "Error in test.penta at 0..0: Undefined reference: unknown_func"
+    result,
+    Diagnostic {
+      file_id: FileId("test.penta".to_string()),
+      span: Span { start: 12, end: 24 },
+      error_message: "Undefined reference: unknown_func".to_string(),
+    }
   );
 }
 
@@ -59,7 +63,7 @@ fn test_resolve_known_reference() {
     id: FunctionId("main".to_string()),
     name: "main".to_string(),
     file_id: file_id.clone(),
-    body: vec![s(Term::Word("inc".to_string()))],
+    body: vec![s(Term::Word("inc".to_string()), 18, 21)],
     content_hash: ContentHash([0; 32]),
     generation: Generation::NewOnly,
     index: 0,
@@ -76,9 +80,13 @@ fn test_resolve_known_reference() {
   let inc_body = vec![];
   let inc_hash = hash_resolved_terms(&inc_body);
 
-  let main_body = vec![s(ResolvedTerm::Word(ResolvedWord::Function(
-    FunctionId("inc".to_string()),
-  )))];
+  let main_body = vec![s(
+    ResolvedTerm::Word(ResolvedWord::Function(FunctionId(
+      "inc".to_string(),
+    ))),
+    18,
+    21,
+  )];
   let main_hash = hash_resolved_terms(&main_body);
 
   let expected = ResolveOutput {
@@ -118,9 +126,9 @@ fn test_resolve_statement_scope_fail() {
     index: 15,
   };
 
-  let body = vec![s(Term::Word("B".to_string()))];
+  let body = vec![s(Term::Word("B".to_string()), 7, 8)];
   let stmt = StatementRecord {
-    id: StatementId("test.penta:10".to_string()),
+    id: StatementId("test.penta.10".to_string()),
     file_id: file_id.clone(),
     body: body.clone(),
     content_hash: hash_terms(&body),
@@ -137,8 +145,12 @@ fn test_resolve_statement_scope_fail() {
   let result =
     resolve_module(&input).expect_err("Scoped lookup should fail for B");
   assert_eq!(
-    result.to_string(),
-    "Error in test.penta at 0..0: Undefined reference: B"
+    result,
+    Diagnostic {
+      file_id,
+      span: Span { start: 7, end: 8 },
+      error_message: "Undefined reference: B".to_string(),
+    }
   );
 }
 
@@ -155,13 +167,13 @@ fn test_resolve_statement_scope_success() {
     index: 5,
   };
 
-  let body = vec![s(Term::Word("A".to_string()))];
+  let body = vec![s(Term::Word("A".to_string()), 14, 15)];
   let stmt = StatementRecord {
-    id: StatementId("test.penta:10".to_string()),
+    id: StatementId("test.penta.1".to_string()),
     file_id: file_id.clone(),
     body: body.clone(),
     content_hash: hash_terms(&body),
-    generation: Generation::NewOnly,
+    generation: Generation::NewAndOld,
     index: 10,
   };
 
@@ -171,7 +183,36 @@ fn test_resolve_statement_scope_success() {
     statements: from_ref(&stmt),
   };
 
-  resolve_module(&input).expect("Scoped lookup should succeed for A");
+  let result =
+    resolve_module(&input).expect("Scoped lookup should succeed for A");
+  let expected_stmt_body = vec![s(
+    ResolvedTerm::Word(ResolvedWord::Function(FunctionId(
+      "A".to_string(),
+    ))),
+    14,
+    15,
+  )];
+  assert_eq!(
+    result,
+    ResolveOutput {
+      resolved_functions: vec![ResolvedFunctionRecord {
+        id: FunctionId("A".to_string()),
+        file_id: file_id.clone(),
+        body: vec![],
+        content_hash: hash_resolved_terms(&[]),
+        generation: Generation::NewOnly,
+      }],
+      resolved_tests: vec![],
+      resolved_statements: vec![ResolvedStatementRecord {
+        id: StatementId("test.penta.1".to_string()),
+        file_id,
+        body: expected_stmt_body.clone(),
+        content_hash: hash_resolved_terms(&expected_stmt_body),
+        generation: Generation::NewOnly,
+        index: 10,
+      }],
+    }
+  );
 }
 
 #[test]
@@ -181,7 +222,7 @@ fn test_resolve_redefinition_fail() {
     id: FunctionId("foo".to_string()),
     name: "foo".to_string(),
     file_id: file_id.clone(),
-    body: vec![s(Term::Word("foo".to_string()))],
+    body: vec![s(Term::Word("foo".to_string()), 22, 25)],
     content_hash: ContentHash([1; 32]),
     generation: Generation::NewOnly,
     index: 0,
@@ -205,7 +246,11 @@ fn test_resolve_redefinition_fail() {
   let result =
     resolve_module(&input).expect_err("Should detect redefinition");
   assert_eq!(
-    result.to_string(),
-    "Error in test.penta at 0..0: Function redefinition: foo"
+    result,
+    Diagnostic {
+      file_id,
+      span: Span { start: 22, end: 25 },
+      error_message: "Function redefinition: foo".to_string(),
+    }
   );
 }

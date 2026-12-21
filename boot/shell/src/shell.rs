@@ -1,11 +1,14 @@
 use crate::step::step_repl;
+use anyhow::Error as AnyhowError;
 use anyhow::Result as AnyhowResult;
+use anyhow::anyhow;
 use boot_engine::Database;
 use boot_engine::execute_file;
 use boot_engine::execute_tests;
 use clap::Parser;
 use clap::Subcommand;
 use rustyline_async::Readline;
+use rustyline_async::ReadlineError;
 use rustyline_async::ReadlineEvent;
 use std::io::Write;
 use std::io::stdout;
@@ -20,13 +23,10 @@ use watchman_client::fields::NameOnly;
 use watchman_client::pdu::SubscribeRequest;
 
 #[derive(Parser)]
-#[command(name = "pt")]
 #[command(about = "Pentagram boot shell", long_about = None)]
 struct Cli {
   #[command(subcommand)]
   command: Option<Commands>,
-  /// Optional file or directory to run (legacy mode)
-  path: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -55,26 +55,13 @@ pub(crate) async fn execute_shell() -> AnyhowResult<()> {
         run_harness(&mut db, &path, &mut stdout()).await?;
       }
     }
-    Some(Commands::Repl) => {
+    Some(Commands::Repl) | None => {
       run_repl(&mut db).await?;
     }
     Some(Commands::Run { path }) => {
       let content = fs::read_to_string(&path).await?;
       let path_str = path.to_string_lossy();
       execute_file(&mut db, &path_str, &content, &mut stdout())?;
-    }
-    None => {
-      if let Some(path) = cli.path {
-        if path.is_dir() {
-          run_harness(&mut db, &path, &mut stdout()).await?;
-        } else {
-          let content = fs::read_to_string(&path).await?;
-          let path_str = path.to_string_lossy();
-          execute_file(&mut db, &path_str, &content, &mut stdout())?;
-        }
-      } else {
-        run_repl(&mut db).await?;
-      }
     }
   }
   Ok(())
@@ -86,16 +73,61 @@ async fn run_harness(
   output: &mut (dyn Write + Send),
 ) -> AnyhowResult<()> {
   if path.is_file() {
-    run_file(db, path, output).await?;
-  } else {
-    let mut entries = fs::read_dir(path).await?;
+    let content = fs::read_to_string(path).await?;
+    let path_str = path.to_string_lossy();
+    return execute_tests(db, &[(&path_str, &content)], output)
+      .map_err(AnyhowError::new);
+  }
+
+  let paths = collect_penta_files(path).await?;
+  if paths.is_empty() {
+    return Err(anyhow!("No .penta files found in {}", path.display()));
+  }
+
+  let mut loaded = Vec::with_capacity(paths.len());
+  for entry_path in paths {
+    let content = fs::read_to_string(&entry_path).await?;
+    let path_str = entry_path.to_string_lossy().into_owned();
+    loaded.push((path_str, content));
+  }
+
+  let files: Vec<(&str, &str)> = loaded
+    .iter()
+    .map(|(path_str, content)| (path_str.as_str(), content.as_str()))
+    .collect();
+  execute_tests(db, &files, output).map_err(AnyhowError::new)
+}
+
+async fn collect_penta_files(dir: &Path) -> AnyhowResult<Vec<PathBuf>> {
+  let mut pending_dirs = vec![dir.to_path_buf()];
+  let mut paths = Vec::new();
+  while let Some(current_dir) = pending_dirs.pop() {
+    let mut entries = fs::read_dir(&current_dir).await?;
     while let Some(entry) = entries.next_entry().await? {
-      let path = entry.path();
-      if path.extension().and_then(|s| s.to_str()) == Some("penta") {
-        run_file(db, &path, output).await?;
+      let entry_path = entry.path();
+      let file_type = entry.file_type().await?;
+      if file_type.is_dir() {
+        pending_dirs.push(entry_path);
+      } else if file_type.is_file()
+        && entry_path.extension().and_then(|s| s.to_str()) == Some("penta")
+      {
+        paths.push(entry_path);
       }
     }
   }
+  paths.sort();
+  Ok(paths)
+}
+
+async fn run_watch_harness(
+  db: &mut Database,
+  path: &Path,
+  output: &mut (dyn Write + Send),
+) -> AnyhowResult<()> {
+  if let Err(err) = run_harness(db, path, output).await {
+    writeln!(output, "Error: {err}")?;
+  }
+  output.flush()?;
   Ok(())
 }
 
@@ -108,7 +140,6 @@ async fn run_watch(
   writeln!(output, "Watching: {abs_path:?}")?;
   let client = Connector::new().connect().await?;
   let root = client.resolve_root(abs_path).await?;
-  let root_path = root.path().clone();
   let (mut sub, _) = client
     .subscribe::<NameOnly>(
       &root,
@@ -120,61 +151,67 @@ async fn run_watch(
     )
     .await?;
   writeln!(output, "Performing initial test run...")?;
-  run_harness(db, path, output).await?;
+  run_watch_harness(db, path, output).await?;
   loop {
     match sub.next().await? {
-      SubscriptionData::Canceled => break,
+      SubscriptionData::Canceled => {
+        return Err(anyhow!("Watchman subscription canceled"));
+      }
       SubscriptionData::FilesChanged(result) => {
         if let Some(files) = result.files {
-          for file in files {
-            writeln!(output, "-- Change detected: {:?} --", file.name)?;
-            let full_path = root_path.join(&*file.name);
-            if full_path.exists() {
-              run_file(db, &full_path, output).await?;
+          if !files.is_empty() {
+            for file in files {
+              writeln!(output, "-- Change detected: {:?} --", file.name)?;
             }
+            run_watch_harness(db, path, output).await?;
           }
         }
       }
       _ => {}
     }
-    output.flush()?;
   }
-  Ok(())
 }
 
-async fn run_file(
+#[derive(Debug, PartialEq, Eq)]
+enum ReplControl {
+  Continue,
+  Exit,
+}
+
+fn handle_repl_event(
   db: &mut Database,
-  path: &Path,
+  event: Result<ReadlineEvent, ReadlineError>,
   output: &mut (dyn Write + Send),
-) -> AnyhowResult<()> {
-  let content = fs::read_to_string(path).await?;
-  let path_str = path.to_string_lossy();
-  execute_tests(db, &[(&path_str, &content)], output)
-    .map_err(anyhow::Error::new)
+  mut add_history: impl FnMut(String),
+) -> AnyhowResult<ReplControl> {
+  match event {
+    Ok(ReadlineEvent::Line(line)) => {
+      let line = line.trim();
+      if !line.is_empty() {
+        add_history(line.to_string());
+        step_repl(db, line, output)?;
+        output.flush()?;
+      }
+      Ok(ReplControl::Continue)
+    }
+    Ok(ReadlineEvent::Eof | ReadlineEvent::Interrupted) => {
+      Ok(ReplControl::Exit)
+    }
+    Err(err) => Err(AnyhowError::new(err)),
+  }
 }
 
 async fn run_repl(db: &mut Database) -> AnyhowResult<()> {
   let (mut rl, mut stdout_handle) = Readline::new("boot> ".to_string())?;
-  loop {
-    match rl.readline().await {
-      Ok(ReadlineEvent::Line(line)) => {
-        let line = line.trim();
-        if line.is_empty() {
-          continue;
-        }
-        rl.add_history_entry(line.to_string());
-        if let Err(e) = step_repl(db, line, &mut stdout_handle) {
-          writeln!(stdout_handle, "Error: {e}")?;
-        }
-        stdout_handle.flush()?;
-      }
-      Ok(ReadlineEvent::Eof | ReadlineEvent::Interrupted) => break,
-      Err(e) => {
-        writeln!(stdout_handle, "Readline error: {e}")?;
-        break;
-      }
-    }
-  }
+  while handle_repl_event(
+    db,
+    rl.readline().await,
+    &mut stdout_handle,
+    |entry| {
+      rl.add_history_entry(entry);
+    },
+  )? == ReplControl::Continue
+  {}
   Ok(())
 }
 

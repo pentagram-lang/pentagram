@@ -6,9 +6,9 @@ use boot_db::SpannedResolvedTerm;
 use boot_db::TestId;
 use boot_db::TestResultRecord;
 use boot_db::hash_test_result;
-use boot_test::TestInput;
-use boot_test::TestRunResult;
-use boot_test::run_tests;
+use boot_tst::TestInput;
+use boot_tst::TestRunResult;
+use boot_tst::run_tests;
 use std::collections::HashMap;
 
 pub(crate) fn run_engine_tests_incrementally(db: &mut Database) {
@@ -30,7 +30,13 @@ fn select_tests_for_execution(
 ) -> Vec<(TestId, FileId, Vec<SpannedResolvedTerm>)> {
   db.test_dependencies
     .iter()
-    .filter(|dep| dep.generation == Generation::NewOnly)
+    .filter(|dep| {
+      dep.generation == Generation::NewOnly
+        || (dep.generation == Generation::NewAndOld
+          && !db.test_results.iter().any(|r| {
+            r.id == dep.id && r.generation == Generation::OldOnly
+          }))
+    })
     .filter_map(|dep| {
       db.resolved_tests
         .iter()
@@ -56,6 +62,7 @@ fn create_records_from_run_results(
       passed: res.passed,
       content_hash: hash_test_result(res.passed, &res.output),
       output: res.output,
+      duration: res.duration,
       generation: Generation::NewOnly,
     })
     .collect()
@@ -87,10 +94,12 @@ fn merge_results_into_database(
     .filter(|existing| existing.generation == Generation::OldOnly)
     .for_each(|existing| {
       if let Some(pos) = next_results.iter().position(|nr| {
-        nr.id == existing.id && nr.content_hash == existing.content_hash
+        nr.id == existing.id
+          && nr.content_hash == existing.content_hash
+          && nr.duration == existing.duration
       }) {
-        existing.generation = Generation::NewAndOld;
         next_results.swap_remove(pos);
+        existing.generation = Generation::NewAndOld;
       }
     });
 

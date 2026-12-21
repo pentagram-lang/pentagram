@@ -55,13 +55,25 @@ pub struct ResolvedDiagnostic {
 
 impl Display for ResolvedDiagnostic {
   fn fmt(&self, f: &mut Formatter<'_>) -> FormatResult {
-    write!(f, "{}", self.error_message)
+    let (line_num, caret_char_pos, source_line) =
+      get_diagnostic_line_info(self);
+    let column_num = caret_char_pos + 1;
+
+    write!(
+      f,
+      "{}:{line_num}:{column_num}: {}",
+      self.path, self.error_message
+    )?;
+    if !source_line.is_empty() {
+      writeln!(f)?;
+      writeln!(f, "  {source_line}")?;
+      write!(f, "  {:padding$}^", "", padding = caret_char_pos)?;
+    }
+    Ok(())
   }
 }
 
 impl Error for ResolvedDiagnostic {}
-
-pub type ResolvedDiagnosticResult<T> = Result<T, ResolvedDiagnostic>;
 
 pub fn get_diagnostic_line_info(
   diagnostic: &ResolvedDiagnostic,

@@ -23,19 +23,6 @@ pub(crate) fn analyze_dependencies(db: &mut Database) {
     resolved_tests: &resolved_tests,
   });
 
-  let mut new_function_deps = analyze_output.function_dependencies;
-  for existing in &mut db.function_dependencies {
-    if existing.generation == Generation::OldOnly {
-      if let Some(pos) = new_function_deps.iter().position(|d| {
-        d.id == existing.id && d.content_hash == existing.content_hash
-      }) {
-        existing.generation = Generation::NewAndOld;
-        new_function_deps.swap_remove(pos);
-      }
-    }
-  }
-  db.function_dependencies.extend(new_function_deps);
-
   let mut new_test_deps = analyze_output.test_dependencies;
   for existing in &mut db.test_dependencies {
     if existing.generation == Generation::OldOnly {

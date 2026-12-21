@@ -10,74 +10,93 @@ fn unknown(s: &str) -> Token {
   Token::Unknown(s.to_string())
 }
 
-fn check(input: &str, expected: &Token) {
+#[track_caller]
+fn check_word(
+  input: &str,
+  expected: &Token,
+  expected_offset: usize,
+  expected_head: Option<char>,
+) {
   let mut cursor = CharCursor::new(input);
-  let token = if input.starts_with('-')
-    && !input.starts_with("--")
-    && !input
-      .get(1 .. 2)
-      .is_some_and(|s| s.chars().next().unwrap().is_ascii_digit())
-  {
-    advance_char_cursor(&mut cursor);
-    lex_word_hyphen_prefix(&mut cursor, 0)
-  } else {
-    let head = cursor.head.unwrap();
-    lex_word(&mut cursor, 0, head)
-  };
+  let head = cursor.head.unwrap();
+  let token = lex_word(&mut cursor, 0, head);
   assert_eq!(&token, expected, "Failed for input: '{input}'");
+  assert_eq!(
+    (cursor.offset, cursor.head),
+    (expected_offset, expected_head),
+    "Unexpected cursor state for input: '{input}'"
+  );
+}
+
+#[track_caller]
+fn check_hyphen_prefix(
+  input: &str,
+  expected: &Token,
+  expected_offset: usize,
+  expected_head: Option<char>,
+) {
+  let mut cursor = CharCursor::new(input);
+  advance_char_cursor(&mut cursor);
+  let token = lex_word_hyphen_prefix(&mut cursor, 0);
+  assert_eq!(&token, expected, "Failed for input: '{input}'");
+  assert_eq!(
+    (cursor.offset, cursor.head),
+    (expected_offset, expected_head),
+    "Unexpected cursor state for input: '{input}'"
+  );
 }
 
 #[test]
 fn test_lex_keyword_def() {
-  check("def", &Token::Keyword(KeywordToken::Def));
+  check_word("def", &Token::Keyword(KeywordToken::Def), 3, None);
 }
 
 #[test]
 fn test_lex_identifier() {
-  check("hello-world", &ident("hello-world"));
+  check_word("hello-world", &ident("hello-world"), 11, None);
 }
 
 #[test]
 fn test_lex_minus_word() {
-  check("-", &ident("-"));
+  check_hyphen_prefix("-", &ident("-"), 1, None);
 }
 
 #[test]
 fn test_lex_invalid_minus_word() {
-  check("-abc", &unknown("-abc"));
+  check_hyphen_prefix("-abc", &unknown("-abc"), 4, None);
 }
 
 #[test]
 fn test_lex_plus_word() {
-  check("+", &ident("+"));
+  check_word("+", &ident("+"), 1, None);
 }
 
 #[test]
 fn test_lex_invalid_plus_word() {
-  check("+abc", &unknown("+abc"));
+  check_word("+abc", &unknown("+abc"), 4, None);
 }
 
 #[test]
 fn test_lex_double_hyphen_invalid() {
-  check("foo--bar", &unknown("foo--bar"));
+  check_word("foo--bar", &unknown("foo--bar"), 8, None);
 }
 
 #[test]
 fn test_lex_start_with_underscore_valid() {
-  check("_foo", &ident("_foo"));
+  check_word("_foo", &ident("_foo"), 4, None);
 }
 
 #[test]
 fn test_lex_word_with_underscore() {
-  check("foo_bar", &ident("foo_bar"));
+  check_word("foo_bar", &ident("foo_bar"), 7, None);
 }
 
 #[test]
 fn test_lex_unicode_word() {
-  check("π", &ident("π"));
+  check_word("π", &ident("π"), 2, None);
 }
 
 #[test]
 fn test_lex_word_stops_at_unknown() {
-  check("foo[bar]", &ident("foo"));
+  check_word("foo[bar]", &ident("foo"), 3, Some('['));
 }

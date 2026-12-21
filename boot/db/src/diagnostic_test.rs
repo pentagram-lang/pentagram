@@ -55,7 +55,36 @@ fn test_resolved_diagnostic_display() {
     span: Span { start: 0, end: 3 },
     error_message: "Syntax error".to_string(),
   };
-  assert_eq!(resolved.to_string(), "Syntax error");
+  assert_eq!(
+    resolved.to_string(),
+    "main.penta:1:1: Syntax error\n  def foo\n  ^"
+  );
+}
+
+#[test]
+fn test_resolved_diagnostic_display_multiline() {
+  let resolved = ResolvedDiagnostic {
+    path: "src/math.penta".to_string(),
+    full_source: "def a fn 1 end-fn,\ndef b fn missing end-fn,"
+      .to_string(),
+    span: Span { start: 28, end: 35 },
+    error_message: "Undefined reference: missing".to_string(),
+  };
+  assert_eq!(
+    resolved.to_string(),
+    "src/math.penta:2:10: Undefined reference: missing\n  def b fn missing end-fn,\n           ^"
+  );
+}
+
+#[test]
+fn test_resolved_diagnostic_display_empty_source() {
+  let resolved = ResolvedDiagnostic {
+    path: "empty.penta".to_string(),
+    full_source: String::new(),
+    span: Span { start: 0, end: 0 },
+    error_message: "Empty file error".to_string(),
+  };
+  assert_eq!(resolved.to_string(), "empty.penta:1:1: Empty file error");
 }
 
 #[test]
