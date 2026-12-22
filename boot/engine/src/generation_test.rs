@@ -8,6 +8,7 @@ use boot_db::TestId;
 use boot_db::TestResultRecord;
 use boot_db::hash_test_result;
 use pretty_assertions::assert_eq;
+use std::time::Duration;
 
 #[test]
 fn test_generation_lifecycle() {
@@ -51,6 +52,7 @@ fn test_test_result_lifecycle() {
     id: TestId("test".to_string()),
     passed: true,
     output,
+    duration: Duration::from_millis(1),
     content_hash: hash,
     generation: Generation::NewOnly,
   };

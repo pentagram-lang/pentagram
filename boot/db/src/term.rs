@@ -36,18 +36,32 @@ pub fn hash_terms(terms: &[SpannedTerm]) -> ContentHash {
   hasher.finalize().into()
 }
 
-pub fn update_term_hash(term: &Term, hasher: &mut Hasher) {
+fn update_value_hash(value: &Value, hasher: &mut Hasher) {
+  match value {
+    Value::Integer(i) => {
+      hasher.update(&[0]);
+      hasher.update(&i.to_le_bytes());
+    }
+    Value::String(s) => {
+      hasher.update(&[1]);
+      hasher.update(&s.len().to_le_bytes());
+      hasher.update(s.as_bytes());
+    }
+    Value::Boolean(b) => {
+      hasher.update(&[2, u8::from(*b)]);
+    }
+  }
+}
+
+fn update_term_hash(term: &Term, hasher: &mut Hasher) {
   match term {
     Term::Literal(v) => {
       hasher.update(b"lit");
-      match v {
-        Value::Integer(i) => hasher.update(&i.to_le_bytes()),
-        Value::String(s) => hasher.update(s.as_bytes()),
-        Value::Boolean(b) => hasher.update(&[u8::from(*b)]),
-      };
+      update_value_hash(v, hasher);
     }
     Term::Word(w) => {
       hasher.update(b"word");
+      hasher.update(&w.len().to_le_bytes());
       hasher.update(w.as_bytes());
     }
   }
@@ -62,18 +76,11 @@ pub fn hash_resolved_terms(terms: &[SpannedResolvedTerm]) -> ContentHash {
   hasher.finalize().into()
 }
 
-pub fn update_resolved_term_hash(
-  term: &ResolvedTerm,
-  hasher: &mut Hasher,
-) {
+fn update_resolved_term_hash(term: &ResolvedTerm, hasher: &mut Hasher) {
   match term {
     ResolvedTerm::Literal(v) => {
       hasher.update(b"lit");
-      match v {
-        Value::Integer(i) => hasher.update(&i.to_le_bytes()),
-        Value::String(s) => hasher.update(s.as_bytes()),
-        Value::Boolean(b) => hasher.update(&[u8::from(*b)]),
-      };
+      update_value_hash(v, hasher);
     }
     ResolvedTerm::Word(w) => {
       hasher.update(b"word");
@@ -90,9 +97,14 @@ pub fn update_resolved_term_hash(
         }
         ResolvedWord::Function(id) => {
           hasher.update(b"func");
+          hasher.update(&id.0.len().to_le_bytes());
           hasher.update(id.0.as_bytes());
         }
       }
     }
   }
 }
+
+#[cfg(test)]
+#[path = "term_test.rs"]
+mod term_test;

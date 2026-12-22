@@ -1,5 +1,6 @@
 {
   "recommendations": [
+    "astral-sh.ty",
     "charliermarsh.ruff",
     "tamasfe.even-better-toml",
     "rust-lang.rust-analyzer",

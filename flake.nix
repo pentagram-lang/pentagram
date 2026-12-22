@@ -2,7 +2,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/release-25.11";
     flake-utils.url = "github:numtide/flake-utils";
-    rust-overlay.url = "github:oxalica/rust-overlay";
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -20,7 +23,7 @@
           (import ./nix/watchman.nix)
           (import ./nix/python.nix)
           (import ./nix/nix.nix)
-          (import ./nix/task.nix)
+          (import ./nix/zero.nix)
         ];
         pkgs = import nixpkgs { inherit system overlays; };
       in
@@ -32,7 +35,7 @@
             pkgs.pentagram-watchman
             pkgs.pentagram-python
             pkgs.pentagram-nix
-            pkgs.pt
+            pkgs.zero
           ];
         };
       }

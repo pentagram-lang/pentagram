@@ -16,7 +16,6 @@ use boot_db::Generation;
 use boot_db::Span;
 use boot_db::SpannedToken;
 use boot_db::Token;
-use boot_db::TokenStreamId;
 use boot_db::TokenStreamRecord;
 use boot_db::TriviaToken;
 
@@ -69,7 +68,6 @@ pub fn lex_source(
   }
 
   Ok(TokenStreamRecord {
-    id: TokenStreamId(path.to_string()),
     file_id: FileId(path.to_string()),
     tokens,
     content_hash,

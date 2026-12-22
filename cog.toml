@@ -6,3 +6,17 @@ ignore_fixup_commits = false
 skip_untracked = false
 pre_bump_hooks = []
 post_bump_hooks = []
+
+[commit_types]
+feat = { changelog_title = "Features", bump_minor = true }
+fix = { changelog_title = "Bug Fixes", bump_patch = true }
+doc = { changelog_title = "Documentation" }
+perf = { changelog_title = "Performance Improvements" }
+refactor = { changelog_title = "Refactoring" }
+style = { changelog_title = "Style" }
+test = { changelog_title = "Tests" }
+chore = { changelog_title = "Miscellaneous Chores" }
+ci = { changelog_title = "Continuous Integration" }
+revert = { changelog_title = "Revert" }
+build = {}
+docs = {}

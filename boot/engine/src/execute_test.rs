@@ -86,7 +86,7 @@ fn test_execute_statements() {
     content_hash: hash_a,
     generation: Generation::NewOnly,
     index: 0,
-    id: StatementId("test.penta:0".to_string()),
+    id: StatementId("test.penta.0".to_string()),
   });
 
   let body_c = vec![
@@ -100,7 +100,7 @@ fn test_execute_statements() {
     content_hash: hash_c,
     generation: Generation::NewOnly,
     index: 2,
-    id: StatementId("test.penta:2".to_string()),
+    id: StatementId("test.penta.2".to_string()),
   });
 
   let body_b = vec![
@@ -114,7 +114,7 @@ fn test_execute_statements() {
     content_hash: hash_b,
     generation: Generation::NewOnly,
     index: 1,
-    id: StatementId("test.penta:1".to_string()),
+    id: StatementId("test.penta.1".to_string()),
   });
 
   let mut out = TestOutput::default();

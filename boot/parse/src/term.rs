@@ -42,11 +42,16 @@ pub(crate) fn parse_term(
       span,
       error_message: format!("Unexpected character: {c}"),
     }),
-    _ => Err(Diagnostic {
+    Token::Keyword(_) | Token::Punctuation(_) => Err(Diagnostic {
       file_id: cursor.file_id.clone(),
       span,
       error_message: "expected term".to_string(),
     }),
+    Token::Trivia(_) => {
+      unreachable!(
+        "trivia tokens are filtered or rejected by parse_source"
+      )
+    }
   }
 }
 

@@ -10,25 +10,32 @@ use boot_parse::ParsedModule;
 use boot_parse::parse_repl_module;
 use boot_parse::parse_source;
 
+fn hash_content(content: &str) -> ContentHash {
+  let mut hasher = Hasher::new();
+  hasher.update(content.as_bytes());
+  hasher.finalize().into()
+}
+
 pub(crate) fn shred_file(
   db: &mut Database,
   path: &str,
   content: &str,
 ) -> DiagnosticResult<ParsedModule> {
-  let mut hasher = Hasher::new();
-  hasher.update(content.as_bytes());
-
-  let hash: ContentHash = hasher.finalize().into();
+  let hash = hash_content(content);
   let file_id = FileId(path.to_string());
 
-  if let Some(existing) = db.files.iter_mut().find(|f| f.id == file_id) {
-    if existing.content_hash == hash {
-      existing.generation = Generation::NewAndOld;
+  if let Some(idx) = db.files.iter().position(|f| f.id == file_id) {
+    if db.files[idx].content_hash == hash {
+      if db.files[idx].generation == Generation::OldOnly {
+        db.files[idx].generation = Generation::NewAndOld;
+      }
 
       if let Some(ts) =
         db.token_streams.iter_mut().find(|ts| ts.file_id == file_id)
       {
-        ts.generation = Generation::NewAndOld;
+        if ts.generation == Generation::OldOnly {
+          ts.generation = Generation::NewAndOld;
+        }
       }
 
       promote_items(db, &file_id);
@@ -39,24 +46,23 @@ pub(crate) fn shred_file(
         statements: db
           .statements
           .iter()
-          .filter(|s| s.file_id == file_id)
+          .filter(|s| s.file_id == file_id && s.generation.is_new())
           .cloned()
           .collect(),
       });
     }
+  }
 
-    existing.content_hash = hash;
-    existing.source = content.to_string();
-    existing.generation = Generation::NewOnly;
-  } else {
-    db.files.push(FileRecord {
+  upsert_file_record(
+    db,
+    FileRecord {
       id: file_id.clone(),
       path: path.to_string(),
       source: content.to_string(),
       content_hash: hash,
       generation: Generation::NewOnly,
-    });
-  }
+    },
+  );
 
   let token_stream = boot_lex::lex_source(path, content, hash)?;
   upsert_token_stream(db, &file_id, &token_stream);
@@ -82,17 +88,17 @@ pub(crate) fn shred_repl(
   let next_index = repl_count + 1;
   let file_id_str = format!("repl:{next_index}");
   let file_id = FileId(file_id_str.clone());
-  let dummy_hash = ContentHash([0; 32]);
+  let line_hash = hash_content(line);
 
   db.files.push(FileRecord {
     id: file_id.clone(),
     path: file_id_str.clone(),
     source: line.to_string(),
-    content_hash: dummy_hash,
+    content_hash: line_hash,
     generation: Generation::NewOnly,
   });
 
-  let token_stream = boot_lex::lex_source(&file_id_str, line, dummy_hash)?;
+  let token_stream = boot_lex::lex_source(&file_id_str, line, line_hash)?;
   upsert_token_stream(db, &file_id, &token_stream);
 
   let old_functions: Vec<_> = db
@@ -136,19 +142,37 @@ fn preserve_repl_history(db: &mut Database) {
 
 fn promote_items(db: &mut Database, file_id: &FileId) {
   for f in &mut db.functions {
-    if f.file_id == *file_id {
+    if f.file_id == *file_id && f.generation == Generation::OldOnly {
       f.generation = Generation::NewAndOld;
     }
   }
   for t in &mut db.tests {
-    if t.file_id == *file_id {
+    if t.file_id == *file_id && t.generation == Generation::OldOnly {
       t.generation = Generation::NewAndOld;
     }
   }
   for s in &mut db.statements {
-    if s.file_id == *file_id {
+    if s.file_id == *file_id && s.generation == Generation::OldOnly {
       s.generation = Generation::NewAndOld;
     }
+  }
+}
+
+fn upsert_file_record(db: &mut Database, record: FileRecord) {
+  if let Some(existing_new) = db
+    .files
+    .iter_mut()
+    .find(|f| f.id == record.id && f.generation == Generation::NewOnly)
+  {
+    *existing_new = record;
+    return;
+  }
+
+  if let Some(idx) = db.files.iter().position(|f| f.id == record.id) {
+    db.files[idx].generation = Generation::OldOnly;
+    db.files.insert(idx, record);
+  } else {
+    db.files.push(record);
   }
 }
 
@@ -157,14 +181,21 @@ fn upsert_token_stream(
   file_id: &FileId,
   token_stream: &TokenStreamRecord,
 ) {
-  if let Some(ts) = db
+  if let Some(existing_new) = db.token_streams.iter_mut().find(|ts| {
+    ts.file_id == *file_id && ts.generation == Generation::NewOnly
+  }) {
+    existing_new.tokens.clone_from(&token_stream.tokens);
+    existing_new.content_hash = token_stream.content_hash;
+    return;
+  }
+
+  if let Some(idx) = db
     .token_streams
-    .iter_mut()
-    .find(|ts| ts.file_id == *file_id)
+    .iter()
+    .position(|ts| ts.file_id == *file_id)
   {
-    ts.tokens.clone_from(&token_stream.tokens);
-    ts.content_hash = token_stream.content_hash;
-    ts.generation = Generation::NewOnly;
+    db.token_streams[idx].generation = Generation::OldOnly;
+    db.token_streams.insert(idx, token_stream.clone());
   } else {
     db.token_streams.push(token_stream.clone());
   }
