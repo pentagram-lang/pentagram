@@ -76,7 +76,7 @@ def shm_git_repo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     repo = root / 'repo'
     env = scrub_git_environ(monkeypatch, home)
     init_git_repo(repo, env=env)
-    (repo / 'flake.nix').write_text('{}\n', encoding='utf-8')
+    (repo / 'devenv.nix').write_text('{}\n', encoding='utf-8')
     yield repo
 
 
@@ -86,6 +86,7 @@ def test_plan_watch_iteration_ignored_and_empty() -> None:
       '',
       '.',
       './',
+      '.devenv/state.nix',
       '.git/HEAD',
       '.jj/working_copy/tree_state',
       '.tmp/notes.md',
@@ -98,7 +99,7 @@ def test_plan_watch_iteration_ignored_and_empty() -> None:
       'result/bin/x.py',
       'README.txt',
     ],
-    nix_paths=['flake.nix'],
+    nix_paths=['devenv.nix'],
     python_exe='py3',
   )
   assert plan == WatchPlan(
@@ -187,15 +188,15 @@ def test_plan_watch_iteration_docs_nix_rust_and_penta() -> None:
   )
 
   nix_present = plan_watch_iteration(
-    ['flake.nix'],
-    nix_paths=['flake.nix', 'nix/zero.nix'],
+    ['devenv.nix'],
+    nix_paths=['devenv.nix', 'nix/zero.nix'],
     python_exe='py3',
   )
   assert nix_present == WatchPlan(
     steps=(
       (
         'nix-fmt',
-        ('nixfmt', '--check', '--', 'flake.nix', 'nix/zero.nix'),
+        ('nixfmt', '--check', '--', 'devenv.nix', 'nix/zero.nix'),
       ),
     ),
     rust_changed=False,
@@ -451,7 +452,7 @@ def test_run_watch_nix_paths_and_error_containment(
   session_ok = _FakeSession(
     [
       ('.tmp/ignored.nix',),
-      ('flake.nix ',),
+      ('devenv.nix ',),
     ]
   )
   rc_ok = run_watch(
@@ -463,7 +464,7 @@ def test_run_watch_nix_paths_and_error_containment(
   assert rc_ok == 0
   assert cmds == [
     ['cargo', 'build', '-p', 'boot_shell'],
-    ['nixfmt', '--check', '--', 'flake.nix'],
+    ['nixfmt', '--check', '--', 'devenv.nix'],
   ]
 
   capsys.readouterr()

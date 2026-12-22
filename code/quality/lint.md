@@ -66,7 +66,7 @@ Automated Python shadow tests live beside `<stem>.py` as `<stem>_test.py` under 
 
 ## Markdown, JSON, and TOML
 
-[`dprint.json`](../../dprint.json) governs formatting for Markdown, JSON, and TOML through `dprint check` (`0 check fmt` and `0 watch`) and `dprint fmt` (`0 fix fmt`). `dprint.json` enables top-level `"incremental": true` and omits `"plugins"`: the `pentagram-dprint` wrapper in `.#default` ([`nix/rust.nix`](../../nix/rust.nix); see [setup](../../setup.md)) supplies `dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml` offline via `--plugins`, so an unwrapped host `dprint` will not load them.
+[`dprint.json`](../../dprint.json) governs formatting for Markdown, JSON, and TOML through `dprint check` (`0 check fmt` and `0 watch`) and `dprint fmt` (`0 fix fmt`). `dprint.json` enables top-level `"incremental": true` and omits `"plugins"`: the `pentagram-dprint` wrapper in Devenv ([`nix/rust.nix`](../../nix/rust.nix); see [setup](../../setup.md)) supplies `dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml` offline via `--plugins`, so an unwrapped host `dprint` will not load them.
 
 Each of the three plugin sections (`"json"`, `"markdown"`, and `"toml"`) sets `lineWidth = 75` and `newLineKind = "lf"`. JSON adds `indentWidth = 2`, `useTabs = false`, and `trailingCommas = "jsonc"`. Markdown sets `textWrap = "never"` so prose remains soft-wrapped without manual line breaks. TOML adds `indentWidth = 2`, `useTabs = false`, and `cargo.applyConventions = true`.
 
@@ -74,7 +74,7 @@ Structural Markdown checks—heading hierarchy, unique heading identifiers, loca
 
 ## Nix
 
-Repository packages, development environments, and toolchain dependencies live in `flake.nix` and `nix/*.nix`.
+Repository packages, development environments, and toolchain dependencies live in `devenv.yaml`, `devenv.nix`, and `nix/*.nix`.
 
 Across all non-ignored `.nix` files discovered through the Git inventory (filtered to existing non-symlink regular files on disk), `nixfmt --check` validates formatting without modifying files during `0 check fmt` and `0 watch`, while `0 fix fmt` runs `nixfmt` to format them.
 

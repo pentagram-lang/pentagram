@@ -6,7 +6,7 @@
 
 On startup, `PywatchmanSession` opens a `pywatchman.client(timeout=5.0)`, queries Watchman `watch-project` for the resolved repository root, and reads Watchman's initial `clock`. It then creates one subscription (`pentagram-watch`) starting from that clock and maps `relative_path` to `relative_root` when returned.
 
-The subscription excludes `IGNORED_DIRS`: `.git`, `.jj`, `.tmp`, `.nix-cache`, `.pytest_cache`, `.ruff_cache`, `__pycache__`, `target`, `target-analyzer`, and `result`. Queued socket PDUs are coalesced via `select.select` with a bounded drain of `_MAX_DRAIN_PDUS` (`256`) calls per batch.
+The subscription excludes `IGNORED_DIRS`: `.git`, `.jj`, `.tmp`, `.devenv`, `.nix-cache`, `.pytest_cache`, `.ruff_cache`, `__pycache__`, `target`, `target-analyzer`, and `result`. Queued socket PDUs are coalesced via `select.select` with a bounded drain of `_MAX_DRAIN_PDUS` (`256`) calls per batch.
 
 Payload parsing validates subscription responses strictly. Each payload must be a dict, `canceled` raises `WatchmanError('Watchman subscription cancelled.')`, and any non-null `files` field must be a list whose elements are strings or dicts with a string `name`. Watchman connection, command, protocol, or cancellation errors write `Watchman error: ...` to stderr and exit `1`.
 

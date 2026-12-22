@@ -46,11 +46,9 @@ from zero.watch import run_watch
 
 def _raise_click_error(err: ZeroError) -> Never:
   message = str(err)
-  if not message:
-    raise click.exceptions.Exit(err.exit_code) from err
-  exc = click.ClickException(message)
-  exc.exit_code = err.exit_code
-  raise exc from err
+  if message:
+    click.ClickException(message).show()
+  raise click.exceptions.Exit(err.exit_code) from err
 
 
 class AliasedGroup(click.Group):
@@ -861,9 +859,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     os.chdir(repo)
   except ZeroError as err:
     if str(err):
-      exc = click.ClickException(str(err))
-      exc.exit_code = err.exit_code
-      exc.show()
+      click.ClickException(str(err)).show()
     sys.exit(err.exit_code)
   except OSError as err:
     click.ClickException(str(err)).show()

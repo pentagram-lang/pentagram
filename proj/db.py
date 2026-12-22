@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -378,7 +378,7 @@ def _require_existing_project_file(path: Path) -> None:
 @contextmanager
 def open_project(
   root: Path, name: str, *, readonly: bool = False
-) -> Iterator[sqlite3.Connection]:
+) -> Generator[sqlite3.Connection]:
   path = _project_path(root, name)
   _require_existing_project_file(path)
   conn: sqlite3.Connection | None = None

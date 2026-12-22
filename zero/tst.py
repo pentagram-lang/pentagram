@@ -4,7 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -22,7 +22,7 @@ def ram_temp_base() -> Path:
 
 
 @contextmanager
-def ram_tempdir(prefix: str = 'zero-test-') -> Iterator[Path]:
+def ram_tempdir(prefix: str = 'zero-test-') -> Generator[Path]:
   root = Path(tempfile.mkdtemp(prefix=prefix, dir=ram_temp_base()))
   try:
     yield root

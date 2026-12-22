@@ -45,12 +45,12 @@ Check validators (`zero/doc_lint.py`, `zero/commit_message.py`, and `zero/repo_p
 
 The command-plane and project suites use function-based pytest modules in `zero/` and `proj/`. `pyproject.toml` configures `[tool.pytest.ini_options]` with `testpaths = ["zero", "proj"]`, `python_files = ["*_test.py"]`, `python_classes = []`, `xfail_strict = true`, and `addopts = ["--strict-markers", "--durations=0", "--durations-min=0"]`, reporting every test duration.
 
-Use `0 check ztest` for `zero/` tests and `0 check ptest` for `proj/` tests. Grouped `0 check` runs both suites. See [setup](../setup.md) for when `nix shell .#default -c` is needed to supply pytest and pytest-xdist instead of the installed profile.
+Use `0 check ztest` for `zero/` tests and `0 check ptest` for `proj/` tests. Grouped `0 check` runs both suites; see [setup](../setup.md) if running outside an active Devenv shell.
 
 ```sh
-nix shell .#default -c 0 check ztest -k commit_message
-nix shell .#default -c 0 check ztest --nodeid doc_lint_test.py::test_companion_naming_and_pairing
-nix shell .#default -c 0 check ptest -k goals
+0 check ztest -k commit_message
+0 check ztest --nodeid doc_lint_test.py::test_companion_naming_and_pairing
+0 check ptest -k goals
 ```
 
 Both test commands accept `-k` keyword expressions, `-m` marker expressions, repeated `--nodeid` selectors, and `--parallel` / `--no-parallel`:

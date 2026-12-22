@@ -1,4 +1,3 @@
-{ rust-overlay }:
 final: prev:
 
 let
@@ -15,10 +14,16 @@ let
 
     cargoLock.lockFile = "${src}/Cargo.lock";
 
+    # Skip upstream tests that require external fixtures outside the Nix sandbox.
     doCheck = false;
 
     nativeBuildInputs = [ final.pkg-config ];
-    buildInputs = [ final.openssl ];
+    buildInputs = [
+      final.openssl
+      final.libgit2
+      final.libssh2
+      final.zlib
+    ];
 
     meta = with final.lib; {
       description = "A fix tool for cargo";
@@ -65,18 +70,27 @@ let
 
     if [ "$has_override" -eq 0 ]; then
       case "$subcmd" in
-        fmt|check|output-file-paths|output-resolved-config|output-format-times|lsp|editor-info|editor-service)
+        fmt|check|file-paths|resolved-config|incremental-state|format-times|output-file-paths|output-resolved-config|output-format-times|lsp|editor-info|editor-service)
           before=()
           after=()
           seen_sep=0
+          skip_next=0
           for arg in "$@"; do
-            if [ "$seen_sep" -eq 0 ] && [ "$arg" = "--" ]; then
+            if [ "$seen_sep" -eq 1 ]; then
+              after+=("$arg")
+            elif [ "$skip_next" -eq 1 ]; then
+              skip_next=0
+              before+=("$arg")
+            elif [ "$arg" = "--" ]; then
               seen_sep=1
               after+=("$arg")
-            elif [ "$seen_sep" -eq 0 ]; then
-              before+=("$arg")
             else
-              after+=("$arg")
+              case "$arg" in
+                -c|--config|-L|--log-level)
+                  skip_next=1
+                  ;;
+              esac
+              before+=("$arg")
             fi
           done
           exec ${prev.dprint}/bin/dprint "''${before[@]}" --plugins ${final.lib.escapeShellArgs dprintPlugins} "''${after[@]}"
@@ -86,8 +100,7 @@ let
     exec ${prev.dprint}/bin/dprint "$@"
   '';
 in
-(import rust-overlay final prev)
-// {
+{
   inherit cargo-fixit;
 
   git-cliff = prev.git-cliff.overrideAttrs (old: {

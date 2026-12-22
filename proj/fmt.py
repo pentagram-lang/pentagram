@@ -26,7 +26,7 @@ from proj.model import (
 HANDOFF_TEXT_LIMIT = 1000
 
 type JsonValue = (
-  None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
+  bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 )
 
 
