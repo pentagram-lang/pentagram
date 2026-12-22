@@ -364,7 +364,7 @@ async fn test_run_harness_directory_empty() {
     err.to_string(),
     format!("No .penta files found in {}", dir.path.display())
   );
-  assert!(output.is_empty());
+  assert_eq!(output, []);
 }
 
 #[tokio::test]

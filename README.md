@@ -20,7 +20,7 @@ The [contribution guide](CONTRIBUTING.md) sets the acceptance baseline for every
 
 ## Setup
 
-The [setup guide](setup.md) walks through installing Nix and the repository profile, choosing between installed tools and `nix shell .#default -c`, and initializing a colocated Jujutsu checkout. It also introduces the external workflow CLIs outside `.#default` (`jj`, `rg`, `bk`, `gh`, and agent provider CLIs), making it the entry point for configuring a new checkout or upgrading the profile.
+The [setup guide](setup.md) walks through installing Nix and Devenv, activating the checkout's Devenv shell with `devenv hook` and `devenv allow` (or running commands through `devenv shell --`), and initializing a colocated Jujutsu checkout. It also introduces the workflow CLIs outside Devenv (`jj`, `rg`, `gh`, and agent provider CLIs), making it the entry point for configuring a new checkout or upgrading Nix or Devenv.
 
 ## Bootstrap
 

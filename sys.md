@@ -57,7 +57,7 @@ Handle operator questions literally, and use whatever research is needed to deve
 
 ## Tools
 
-`0` and `zero` are Nix-installed aliases on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, and the [project command reference](proj/cli.md) for `0 proj`. Start from these common commands:
+`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, and the [project command reference](proj/cli.md) for `0 proj`. Start from these common commands:
 
 - `0 fix` applies standard lint fixes and formatting.
 - `0 check <check>` runs a single focused check (see [checks and tests](zero/checks.md) for subcommands and test filters).
@@ -66,7 +66,7 @@ Handle operator questions literally, and use whatever research is needed to deve
 - `0 proj list` identifies unarchived projects.
 - `0 proj handoff NAME` reads a project's compact session handoff, including its `Required reading` entries.
 
-See [setup](setup.md) for when commands require `nix shell .#default -c COMMAND...` rather than the installed repository profile.
+See [setup](setup.md) for activating the Devenv shell or running commands through `devenv --no-tui shell -- COMMAND...` when the Devenv shell is not already active.
 
 Validate changes with evidence proportionate to their risk and the claims being made. Start with focused relevant checks and broaden only when the affected boundary warrants it.
 

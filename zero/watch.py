@@ -32,6 +32,7 @@ from zero.lib import (
 
 IGNORED_DIRS = frozenset(
   {
+    '.devenv',
     '.git',
     '.jj',
     '.tmp',

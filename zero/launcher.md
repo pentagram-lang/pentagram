@@ -1,8 +1,8 @@
 # Launcher and layout
 
-The `zero/` package implements Pentagram's `0` command plane. The Nix profile exposes the entrypoint as both `zero` and `0`. Both names invoke the same command plane, and `0` is the working command name across repository documentation, automation, and `--help`.
+The `zero/` package implements Pentagram's `0` command plane. The Devenv environment exposes the entrypoint as both `zero` and `0`. Both names invoke the same command plane, and `0` is the working command name across repository documentation, automation, and `--help`.
 
-See [setup](../setup.md) for installing the repository profile or running commands through `nix shell .#default -c`.
+See [setup](../setup.md) for activating the Devenv shell or running commands through `devenv shell --`.
 
 ## Package layout
 

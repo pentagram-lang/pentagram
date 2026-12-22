@@ -38,7 +38,7 @@ fn test_generation_lifecycle() {
 
   db.functions[0].generation = Generation::OldOnly;
   commit_engine_generation(&mut db);
-  assert!(db.functions.is_empty());
+  assert_eq!(db.functions, []);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn test_test_result_lifecycle() {
   assert_eq!(db.test_results, expected_after_commit_1);
 
   commit_engine_generation(&mut db);
-  assert!(db.test_results.is_empty());
+  assert_eq!(db.test_results, []);
 }
 
 #[test]

@@ -1,0 +1,67 @@
+{
+  "nodes": {
+    "devenv": {
+      "locked": {
+        "dir": "src/modules",
+        "lastModified": 1797789313,
+        "narHash": "sha256-fF2sBDn9twosvV3O+x+3DPx2D8o2iIx3dL3NMfWnMMA=",
+        "owner": "cachix",
+        "repo": "devenv",
+        "rev": "16e9fae1ebbb34c5a8d5a80722a89ad012d45ce5",
+        "type": "github"
+      },
+      "original": {
+        "dir": "src/modules",
+        "owner": "cachix",
+        "repo": "devenv",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797905975,
+        "narHash": "sha256-C+mAaO4tVgcZD/RCCDUNQC4ghvII9NiG6ENCBCrK1G8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d9c974f367eb9e8caebccc1d1098adfa87e2b4f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d9c974f367eb9e8caebccc1d1098adfa87e2b4f2",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "devenv": "devenv",
+        "nixpkgs": "nixpkgs",
+        "rust-overlay": "rust-overlay"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797842411,
+        "narHash": "sha256-8nGcDiriZBI7ROvf+UuLGXMeDtNvRxAADfAHt90TKMo=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

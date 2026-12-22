@@ -1,75 +1,85 @@
 # Setup
 
-Install Nix before building Pentagram or running repository checks, then either install the repository profile or run commands through `nix shell .#default -c`. When using Jujutsu, also initialize a colocated checkout.
+Install Nix and Devenv before building Pentagram or running repository checks, then activate the checkout's Devenv shell automatically with `devenv hook` and `devenv allow` (or run commands through `devenv shell --`). When using Jujutsu, also initialize a colocated checkout.
 
-## Nix package manager
+## Nix and Devenv
 
-1. Install Nix 2.32.4 with the Determinate Systems 3.14.0 installer:
+1. Install Nix 2.35.6 with the Determinate Systems 3.25.0 installer:
 
    ```sh
-   curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix/tag/v3.14.0 | sh -s -- install
+   curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix/tag/v3.25.0 | sh -s -- install
    ```
 
 2. Start a new shell, or source `/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh` in the current shell, so `nix` is on `PATH`.
-3. To install the repository tools onto `PATH` permanently, run `nix profile add .` from the repository checkout root (where `flake.nix` lives):
+3. Install Devenv 2.4.0 into your Nix profile from the `nixpkgs` revision pinned in [`devenv.yaml`](devenv.yaml):
 
    ```sh
-   nix profile add .
+   nix profile add github:NixOS/nixpkgs/d9c974f367eb9e8caebccc1d1098adfa87e2b4f2#devenv
    ```
 
-Both `nix profile add .` and `nix shell .#default` build the same flake output, `packages.default` (`pentagram-profile` in [`flake.nix`](flake.nix)). The flake defines no `devShells`.
+4. Hook Devenv into your interactive shell (for example, `zsh`; `devenv hook` also supports `bash` and `fish`), start a new shell or source your shell config so the hook takes effect, and run `devenv allow` from the repository checkout root:
+
+   ```sh
+   echo 'eval "$(devenv hook zsh)"' >> "$HOME/.zshrc"
+   # Start a new shell (or source "$HOME/.zshrc"), then from the repository root:
+   devenv allow
+   ```
+
+[`devenv.yaml`](devenv.yaml) enforces `require_version: '2.4.0'` and sets `reload: false` so Watchman remains the sole file watcher.
 
 ### Upgrade
 
-1. **Nix:** uninstall, then reinstall it.
+- **Nix:** uninstall Nix, then reinstall Nix and Devenv (steps 1–3 above, because uninstalling Nix removes the Nix profile).
 
-   ```sh
-   /nix/nix-installer uninstall
-   # Then run the install command above
-   ```
+  ```sh
+  /nix/nix-installer uninstall
+  # Then run steps 1-3 above
+  ```
 
-2. **Profile:** list your installed profile elements, identify the repository element's `Name:` value (`<PROFILE-NAME>`), and upgrade it whenever `flake.nix`, `flake.lock`, or `nix/*.nix` changes.
+- **Devenv:** when `require_version` or `inputs.nixpkgs.url` in [`devenv.yaml`](devenv.yaml) changes, remove the old profile entry and install Devenv from the updated `nixpkgs` revision (`<REV>`):
 
-   ```sh
-   nix profile list
-   nix profile upgrade <PROFILE-NAME>
-   ```
+  ```sh
+  nix profile remove devenv
+  nix profile add github:NixOS/nixpkgs/<REV>#devenv
+  ```
 
-## Profile environment and `nix shell`
+## Devenv shell
 
-Once the repository profile is installed and up to date, `0`, `zero`, and the other `.#default` tools are available directly on `PATH` without a `nix shell` prefix.
+Once `devenv hook` is configured and the checkout is allowed, entering the checkout activates the Devenv shell automatically and puts `0`, `zero`, and the other repository tools directly on `PATH`. Repository documentation and command examples assume an active Devenv shell.
 
-Use `nix shell .#default -c COMMAND...` when the profile is not installed, when exercising local changes to `flake.nix`, `flake.lock`, or `nix/*.nix` before upgrading the profile, or when you need a shell pinned strictly to the checkout's flake closure (as in CI and automated runs):
+When running commands outside an active Devenv shell—or in non-interactive, automated, or agent runs—invoke them through `devenv shell -- COMMAND...`, or `devenv --no-tui shell -- COMMAND...` (placing `--no-tui` before `shell`) when plain stdout and stderr are needed:
 
 ```sh
-nix shell .#default -c 0 check --skip-commit
+devenv --no-tui shell -- 0 check --skip-commit
 ```
+
+Because Devenv 2.4.0 bundles upstream Nix 2.35 while Determinate Nix 3.25.0 enables `cnsa` and `provenance` in `/etc/nix/nix.conf`, local `devenv` invocations emit harmless `unknown experimental feature` warnings. In ordinary non-root shells, `devenv` delegates substitution to `determinate-nixd` and needs no extra Nix flags; trusted-user or root invocations configuring extra substituters (as in [Buildkite CI](.buildkite/README.md)) must also override `trusted-public-keys`.
 
 The [command-plane guide](zero/README.md) documents `0` commands, Python test selection, timing, parallel execution, and watch mode.
 
-### `.#default` tool inventory
+### Devenv tool inventory
 
-The `packages.default` environment joins five overlays from `nix/`:
+[`devenv.nix`](devenv.nix) disables Cachix (`cachix.enable = false`), applies six overlays (`inputs.rust-overlay.overlays.default` and the five overlays in `nix/`), and installs five repository packages alongside `buildkite-cli` (`bk`), using the `nixpkgs` and `rust-overlay` inputs pinned in [`devenv.yaml`](devenv.yaml) and [`devenv.lock`](devenv.lock):
 
 - **Rust and repository tooling ([`nix/rust.nix`](nix/rust.nix)):** nightly Rust toolchain (`rust-bin.nightly.latest.default` with `rust-src` and `rust-analyzer`), `cargo-fixit` 0.1.7, `cocogitto` (`cog`), `git-cliff`, and `dprint`.
 - **File watching ([`nix/watchman.nix`](nix/watchman.nix)):** `watchman`.
 - **Python and Git tooling ([`nix/python.nix`](nix/python.nix)):** Python 3.13 (`python313`) with `click`, `markdown-it-py`, `pytest`, `pytest-xdist`, `pywatchman`, and `wcwidth`, alongside `ruff`, `ty`, and `gitMinimal` (`git`).
 - **Nix tooling ([`nix/nix.nix`](nix/nix.nix)):** `nixfmt` and `nil`.
 - **Command-plane launcher ([`nix/zero.nix`](nix/zero.nix)):** `zero` and its `0` alias.
+- **Buildkite CLI ([`devenv.nix`](devenv.nix)):** `buildkite-cli` (`bk`), authenticated externally via `bk configure` or `BUILDKITE_API_TOKEN`; see [Buildkite CI](.buildkite/README.md).
 
 Three choices in [`nix/rust.nix`](nix/rust.nix) differ from upstream defaults:
 
 - **Nightly Rust:** [`rustfmt.toml`](rustfmt.toml) sets `unstable_features = true` for formatting rules that require a nightly toolchain, and `rust-src` and `rust-analyzer` stay aligned with that toolchain.
-- **`git-cliff` build flags:** overriding `cargoBuildFlags` with `--no-default-features --features integrations` disables `update-informer` so `git cliff` never makes unconditional network checks for updates.
-- **Offline `dprint` wrapper:** `pentagram-dprint` injects locked `nixpkgs` `dprint-plugins` (`dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml`) via `--plugins` on formatting and editor subcommands unless the caller passes `--plugins`, allowing `dprint` to run offline from the flake closure without downloading `.wasm` plugins at runtime.
+- **`git-cliff` build flags:** appending `--no-default-features --features integrations` to `cargoBuildFlags` disables `update-informer` so `git cliff` never makes unconditional network checks for updates.
+- **Offline `dprint` wrapper:** `pentagram-dprint` injects locked `nixpkgs` `dprint-plugins` (`dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml`) via `--plugins` on `fmt`, `check`, `file-paths`, `resolved-config`, `incremental-state`, `format-times`, the legacy `output-*` aliases, `lsp`, `editor-info`, and `editor-service`—unless the caller passes `--plugins`, `-h`/`--help`, `-V`/`--version`, or `-v`—allowing `dprint` to run offline from the Nix store without downloading `.wasm` plugins at runtime.
 
 ## External workflow tools
 
-Repository workflows also use CLI tools installed and configured outside `.#default`:
+Repository workflows also use CLI tools installed and configured outside Devenv:
 
 - **`jj` (Jujutsu):** colocated source control, governed by [source control](source-control.md).
 - **`rg` (ripgrep):** ignore-respecting repository search.
-- **`bk` (Buildkite CLI):** inspecting CI build state, governed by [Buildkite CI](.buildkite/README.md).
 - **`gh` (GitHub CLI):** querying pull requests and upstream GitHub issues.
 - **Agent provider CLIs (`agy`, `codex`, and `claude`):** coding-agent harnesses launched through `0 agent`, governed by the [agent launchers](zero/agent/README.md) guide.
 

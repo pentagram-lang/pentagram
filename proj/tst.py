@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -17,7 +17,7 @@ def ram_temp_base() -> Path:
 
 
 @contextmanager
-def ram_tempdir(prefix: str = 'proj-test-') -> Iterator[Path]:
+def ram_tempdir(prefix: str = 'proj-test-') -> Generator[Path]:
   root = Path(tempfile.mkdtemp(prefix=prefix, dir=ram_temp_base()))
   try:
     yield root

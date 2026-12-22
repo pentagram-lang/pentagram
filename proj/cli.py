@@ -5,7 +5,7 @@ import json
 import shlex
 import sqlite3
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -104,7 +104,7 @@ def _root(ctx: click.Context) -> Path:
 
 
 @contextmanager
-def _guard() -> Iterator[None]:
+def _guard() -> Generator[None]:
   try:
     yield
   except (ProjectError, OSError, sqlite3.Error) as err:
