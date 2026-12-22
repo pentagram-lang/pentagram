@@ -33,6 +33,7 @@ from zero.cli import (
 )
 from zero.lib import (
   PYTEST_PARALLEL_THRESHOLD,
+  Diagnostic,
   ZeroError,
   btest_cmd,
   git_ls_files,
@@ -141,6 +142,7 @@ def test_cli_help_renders_aliases_and_descriptions(shm_repo: Path) -> None:
     'lint (l)',
     'policy (p)',
     'test (t)',
+    'vendor (v)',
   ):
     assert expected in check_help.output
 
@@ -214,6 +216,8 @@ def test_fix_aborts_on_first_failure(shm_repo: Path) -> None:
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -244,6 +248,8 @@ def test_fix_aborts_on_first_failure(shm_repo: Path) -> None:
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -257,8 +263,17 @@ def test_fix_aborts_on_first_failure(shm_repo: Path) -> None:
   ]
 
 
-def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
+def test_check_non_short_circuit_and_skip_commit(
+  shm_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
   calls: list[list[str]] = []
+  vendor_calls: list[Path] = []
+
+  def fake_check_vendor(repo: Path) -> list[Diagnostic]:
+    vendor_calls.append(repo)
+    return []
+
+  monkeypatch.setattr('zero.cli.check_vendor', fake_check_vendor)
 
   def fail_first(cmd: Sequence[str], _cwd: Path | None) -> int:
     calls.append(list(cmd))
@@ -279,6 +294,8 @@ def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '-p',
       'boot_shell',
       '--all-targets',
@@ -302,6 +319,8 @@ def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -312,10 +331,21 @@ def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
     ['pytest', 'zero'],
     ['pytest', 'proj'],
     list(btest_cmd()),
-    ['cargo', 'run', '-p', 'boot_shell', '--', 'test', 'core'],
+    [
+      'cargo',
+      'run',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+      '--',
+      'test',
+      'core',
+    ],
     ['cog', 'check'],
   ]
   assert calls == expected_all
+  assert vendor_calls == [shm_repo]
 
   run_git(
     ['commit', '--allow-empty', '-q', '-m', 'wip: bad'],
@@ -329,6 +359,7 @@ def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
   )
   assert ok is True
   assert calls == expected_all[:-1]
+  assert vendor_calls == [shm_repo, shm_repo]
   assert (
     do_check_all(
       shm_repo,
@@ -337,6 +368,7 @@ def test_check_non_short_circuit_and_skip_commit(shm_repo: Path) -> None:
     )
     is False
   )
+  assert vendor_calls == [shm_repo, shm_repo, shm_repo]
 
 
 def test_check_commit_displays_head_sha_and_subject(
@@ -495,10 +527,22 @@ def test_pytest_nodeid_validation_and_btest_argv(
     ['pytest', '-n', 'auto', 'zero/lib_test.py::test_a'],
     list(btest_cmd()),
     list(btest_cmd('boot_shell', 'test_x', nocapture=True, exact=True)),
-    ['cargo', 'run', '-p', 'boot_shell', '--', 'test', 'core'],
     [
       'cargo',
       'run',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+      '--',
+      'test',
+      'core',
+    ],
+    [
+      'cargo',
+      'run',
+      '--offline',
+      '--locked',
       '-p',
       'boot_shell',
       '--',
@@ -579,6 +623,7 @@ def test_check_all_handles_unborn_head_without_aborting(
     env = scrub_git_environ(monkeypatch, home)
     init_git_repo(unborn, env=env)
     (unborn / 'README.md').write_text('# Root\n', encoding='utf-8')
+    monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
     calls: list[list[str]] = []
     ok = do_check_all(
       unborn,
@@ -586,7 +631,92 @@ def test_check_all_handles_unborn_head_without_aborting(
       runner=lambda cmd, _cwd: calls.append(list(cmd)) or 0,
     )
     assert ok is False
-    assert calls[-1] == ['cog', 'check']
+    assert calls == [
+      ['cargo', 'fmt', '--', '--check'],
+      ['ruff', 'format', '--check'],
+      ['dprint', 'check'],
+      ['ruff', 'check'],
+      [
+        'cargo',
+        'clippy',
+        '--offline',
+        '--locked',
+        '--all-targets',
+        '--all-features',
+        '--',
+        '-D',
+        'warnings',
+      ],
+      ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
+      ['pytest', 'zero'],
+      ['pytest', 'proj'],
+      list(btest_cmd()),
+      [
+        'cargo',
+        'run',
+        '--offline',
+        '--locked',
+        '-p',
+        'boot_shell',
+        '--',
+        'test',
+        'core',
+      ],
+      ['cog', 'check'],
+    ]
+
+
+def test_check_all_contains_count_pytest_tests_error(
+  shm_repo: Path,
+  monkeypatch: pytest.MonkeyPatch,
+  capsys: pytest.CaptureFixture[str],
+) -> None:
+  bad_test = shm_repo / 'zero' / 'bad_test.py'
+  bad_test.write_bytes(b'\xff\xfe')
+  monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
+  calls: list[list[str]] = []
+  ok = do_check_all(
+    shm_repo,
+    skip_commit=True,
+    runner=lambda cmd, _cwd: calls.append(list(cmd)) or 0,
+  )
+  assert ok is False
+  captured = capsys.readouterr()
+  assert '[FAIL] ztest (' in captured.out
+  assert '[PASS] ptest (' in captured.out
+  assert 'Error: Failed to read zero/bad_test.py:' in captured.err
+  assert calls == [
+    ['cargo', 'fmt', '--', '--check'],
+    ['ruff', 'format', '--check'],
+    ['dprint', 'check'],
+    ['nixfmt', '--check', '--', 'a.nix'],
+    ['ruff', 'check'],
+    [
+      'cargo',
+      'clippy',
+      '--offline',
+      '--locked',
+      '--all-targets',
+      '--all-features',
+      '--',
+      '-D',
+      'warnings',
+    ],
+    ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
+    ['pytest', 'proj'],
+    list(btest_cmd()),
+    [
+      'cargo',
+      'run',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+      '--',
+      'test',
+      'core',
+    ],
+  ]
 
 
 def test_agent_passthrough_and_aliases(
@@ -753,6 +883,7 @@ def test_check_all_reuses_single_git_inventory(
   monkeypatch.setattr('zero.lib.git_ls_files', forbidden_ls)
   monkeypatch.setattr('zero.repo_policy.git_ls_files', forbidden_ls)
   monkeypatch.setattr('zero.doc_lint.git_ls_files', forbidden_ls)
+  monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
 
   ok = do_check_all(
     shm_repo, skip_commit=True, runner=lambda _cmd, _cwd: 0
@@ -765,7 +896,7 @@ def test_check_all_reuses_single_git_inventory(
   def failing_ls(_repo: Path) -> list[str]:
     nonlocal fail_calls
     fail_calls += 1
-    raise ZeroError('git ls-files failed: broken')
+    raise ZeroError('Failed to run git ls-files: broken')
 
   monkeypatch.setattr('zero.cli.git_ls_files', failing_ls)
   monkeypatch.setattr('zero.lib.git_ls_files', failing_ls)
@@ -802,6 +933,8 @@ def test_check_all_reuses_single_git_inventory(
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -812,7 +945,17 @@ def test_check_all_reuses_single_git_inventory(
     ['pytest', 'zero'],
     ['pytest', 'proj'],
     list(btest_cmd()),
-    ['cargo', 'run', '-p', 'boot_shell', '--', 'test', 'core'],
+    [
+      'cargo',
+      'run',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+      '--',
+      'test',
+      'core',
+    ],
   ]
 
 
@@ -947,3 +1090,39 @@ def test_main_wires_default_root_to_proj_from_subdirectory(
     assert not (nested / '.tmp').exists()
   finally:
     os.chdir(prev)
+
+
+def test_check_vendor_subcommand_and_alias(
+  shm_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  seen: list[Path] = []
+  results: list[list[Diagnostic] | ZeroError] = [
+    [],
+    [Diagnostic('vendor', 'directory does not exist')],
+    ZeroError('Failed to run cargo metadata: boom'),
+  ]
+
+  def fake_check_vendor(repo: Path) -> list[Diagnostic]:
+    seen.append(repo)
+    outcome = results.pop(0)
+    if isinstance(outcome, ZeroError):
+      raise outcome
+    return outcome
+
+  monkeypatch.setattr('zero.cli.check_vendor', fake_check_vendor)
+  runner = CliRunner()
+
+  ok = runner.invoke(cli, ['check', 'vendor'], obj=shm_repo)
+  assert ok.exit_code == 0
+  assert '[PASS] vendor (' in ok.output
+
+  fail = runner.invoke(cli, ['c', 'v'], obj=shm_repo)
+  assert fail.exit_code == 1
+  assert 'vendor: directory does not exist' in fail.output
+  assert '[FAIL] vendor (' in fail.output
+
+  err = runner.invoke(cli, ['c', 'v'], obj=shm_repo)
+  assert err.exit_code == 1
+  assert 'Error: Failed to run cargo metadata: boom' in err.output
+  assert '[FAIL] vendor (' in err.output
+  assert seen == [shm_repo, shm_repo, shm_repo]

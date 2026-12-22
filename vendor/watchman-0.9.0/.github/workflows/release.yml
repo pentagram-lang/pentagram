@@ -1,0 +1,54 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+#
+# This source code is licensed under the MIT license found in the
+# LICENSE file in the root directory of this source tree.
+
+name: release
+
+on:
+  push:
+    tags:
+    - v*
+
+permissions:
+  contents: read  #  to fetch code (actions/checkout)
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux.yml
+    with:
+      release: ${{ github.ref_name }}
+
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      release: ${{ github.ref_name }}
+
+  macos:
+    uses: ./.github/workflows/macos.yml
+    with:
+      release: ${{ github.ref_name }}
+
+  # Creating the release only once its packages exist keeps the latest release
+  # one with binaries for every platform.
+  publish:
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  #  to create the release and upload its assets
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+    - uses: actions/download-artifact@v7
+      with:
+        pattern: "*-packages"
+        merge-multiple: true
+        path: dist
+    - name: Create the release
+      run: >
+        gh release view "$TAG"
+        || gh release create "$TAG" --verify-tag --title "$TAG" --notes ""
+    - name: Upload the packages
+      run: gh release upload "$TAG" dist/* --clobber

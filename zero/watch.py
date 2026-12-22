@@ -18,6 +18,7 @@ from zero.lib import (
   btest_cmd,
   clippy_cmd,
   dprint_cmd,
+  is_vendor_snapshot_path,
   nix_files,
   nix_fmt_cmd,
   py_fmt_cmd,
@@ -47,7 +48,14 @@ IGNORED_DIRS = frozenset(
 )
 
 _SUBSCRIPTION_NAME = 'pentagram-watch'
-_BOOT_SHELL_BUILD_CMD = ('cargo', 'build', '-p', 'boot_shell')
+_BOOT_SHELL_BUILD_CMD = (
+  'cargo',
+  'build',
+  '--offline',
+  '--locked',
+  '-p',
+  'boot_shell',
+)
 _MAX_DRAIN_PDUS = 256
 
 WatchEvent = tuple[str, ...] | None
@@ -85,6 +93,8 @@ def _normalize_rel_path(raw: str) -> PurePosixPath | None:
   if norm in ('', '.'):
     return None
   if any(part in IGNORED_DIRS for part in posix.parts):
+    return None
+  if is_vendor_snapshot_path(norm):
     return None
   return PurePosixPath(norm)
 
@@ -180,10 +190,14 @@ class PywatchmanSession:
     try:
       self._client = pywatchman.client(timeout=5.0)
       watch_res = self._client.query('watch-project', str(repo.resolve()))
+      if not isinstance(watch_res, dict):
+        raise WatchmanError('watch-project returned invalid response.')
       watch_root = watch_res.get('watch')
       if not isinstance(watch_root, str) or not watch_root:
         raise WatchmanError('watch-project returned invalid watch root.')
       clock_res = self._client.query('clock', watch_root)
+      if not isinstance(clock_res, dict):
+        raise WatchmanError('clock returned invalid response.')
       clock = clock_res.get('clock')
       if not isinstance(clock, str) or not clock:
         raise WatchmanError('clock returned invalid clock value.')
@@ -196,11 +210,21 @@ class PywatchmanSession:
             'anyof',
             *(['dirname', d] for d in sorted(IGNORED_DIRS)),
             *(['name', d] for d in sorted(IGNORED_DIRS)),
+            [
+              'match',
+              'vendor/*/**',
+              'wholename',
+              {'includedotfiles': True},
+            ],
           ],
         ],
       }
       relative_path = watch_res.get('relative_path')
-      if isinstance(relative_path, str) and relative_path:
+      if relative_path is not None and not isinstance(relative_path, str):
+        raise WatchmanError(
+          'watch-project returned invalid relative_path.'
+        )
+      if relative_path:
         sub_opts['relative_root'] = relative_path
       self._client.query(
         'subscribe', watch_root, _SUBSCRIPTION_NAME, sub_opts

@@ -76,7 +76,7 @@ Use harness-provided search tools when available, or `rg` / `rg --files` in shel
 
 ## Source control
 
-Agents must use Jujutsu (`jj`) and follow the [source control](source-control.md) workflow for every direct repository operation. Always pass `--git` to `jj diff`, never invoke Git directly, and run `jj status` before `0` commands that read exported Git state (`0 fix`, `0 fix fmt`, `0 watch` / `0 --watch`, grouped `0 check`, and `0 check` `fmt`, `policy`, `doc`, `commit`, `history`, or `changelog`); [source control: colocated Git export](source-control.md#colocated-git-export) explains why. Repository automation may use Git only through its documented interoperability boundary.
+Agents must use Jujutsu (`jj`) and follow the [source control](source-control.md) workflow for every direct repository operation. Always pass `--git` to `jj diff`, never invoke Git directly, and run `jj status` before `0` commands that read exported Git state (`0 fix`, `0 fix fmt`, `0 watch` / `0 --watch`, grouped `0 check`, and `0 check` `fmt`, `policy`, `doc`, `vendor`, `commit`, `history`, or `changelog`); [source control: colocated Git export](source-control.md#colocated-git-export) explains why. Repository automation may use Git only through its documented interoperability boundary.
 
 When starting or resuming authorized mutating project work, run `jj status`, run `jj git fetch --remote origin`, and inspect existing work before rebasing onto `main@origin` (`main@origin` is locally recorded state and `jj rebase` does not fetch). Read-only investigations and shared-workspace subagents must not fetch or rebase unless explicitly instructed.
 

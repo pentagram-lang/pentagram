@@ -14,7 +14,9 @@ In a colocated Jujutsu checkout, run `jj status` before `0 check policy` so expo
 
 - **Banned agent files and directories:** basenames `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, and `GEMINI.md`, plus any path containing an `.agents`, `.claude`, `.codex`, or `.gemini` directory component.
 - **Directory `test` ban:** any directory component containing `test` (case-insensitive). Use `tst` when testing is the subject.
-- **Malformed or orphaned test filenames:** any file basename containing `test` (case-insensitive) that does not match `<stem>_test.<comp_ext>` or `<stem>.test.<comp_ext>` alongside a non-test sibling `<stem>.<subj_ext>` in the same directory. `<stem>`, `<comp_ext>`, and `<subj_ext>` must be non-empty and contain neither `.` nor case-insensitive `test`.
+- **Malformed or orphaned test filenames:** any file basename containing `test` (case-insensitive) that does not match `<stem>_test.<comp_ext>` or `<stem>.test.<comp_ext>` (with literal lowercase `_test` and `.test.` markers) alongside a non-test sibling `<stem>.<subj_ext>` in the same directory. `<stem>`, `<comp_ext>`, and `<subj_ext>` must be non-empty and contain neither `.` nor case-insensitive `test`.
+
+Third-party snapshot paths under `vendor/<snapshot>/...` (matched by `is_vendor_snapshot_path`) remain checked for banned agent files and directories, but are exempt from the directory `test` ban and malformed or orphaned test filename rules. Top-level files in `vendor/` (such as `vendor/README.md` and `vendor/dup.toml`) remain subject to all three classes.
 
 ## Fixed-name boundary
 

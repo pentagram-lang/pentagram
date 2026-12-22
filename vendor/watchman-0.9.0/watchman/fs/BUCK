@@ -1,0 +1,103 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+
+oncall("scm_client_infra")
+
+cpp_library(
+    name = "fd",
+    srcs = [
+        "FSDetect.cpp",
+        "FileDescriptor.cpp",
+        "FileInformation.cpp",
+        "Pipe.cpp",
+        "WindowsTime.cpp",
+    ],
+    headers = [
+        "FSDetect.h",
+        "FileDescriptor.h",
+        "FileInformation.h",
+        "Pipe.h",
+        "WindowsTime.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:event",
+        "//eden/common/utils:fsdetect",
+        "//watchman/portability:winerror",
+    ],
+    exported_deps = [
+        "fbcode//eden/common/utils:file_utils",
+        "fbcode//watchman:prelude",
+        "fbcode//watchman:result",
+        "fbcode//watchman:string",
+        "fbsource//xplat/folly:range",
+        "fbsource//xplat/folly/portability:sys_time",
+    ],
+    exported_external_deps = [
+        ("glibc", None, "rt"),
+    ],
+)
+
+cpp_library(
+    name = "fs",
+    srcs = [
+        "FileSystem.cpp",
+        "UnixDirHandle.cpp",
+        "WinDirHandle.cpp",
+    ],
+    headers = [
+        "DirHandle.h",
+        "FileSystem.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:string",
+        "//watchman:config",
+        "//watchman:logging",
+        "//watchman:prelude",
+        "//watchman:stream",
+        "//watchman:string",
+        "//watchman/portability:winerror",
+    ],
+    exported_deps = [
+        ":fd",
+        "//watchman:result",
+    ],
+)
+
+cpp_library(
+    name = "parallel_walk",
+    srcs = [
+        "ParallelWalk.cpp",
+    ],
+    headers = [
+        "ParallelWalk.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly/concurrency:unbounded_queue",
+        "fbsource//xplat/folly/executors:cpu_thread_pool_executor",
+        "fbsource//xplat/folly/system:hardware_concurrency",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:exception_wrapper",
+        "fbsource//xplat/folly:fbstring",
+        ":fd",
+        ":fs",
+    ],
+)
+
+cpp_binary(
+    name = "pwalk",
+    srcs = [
+        "ParallelWalkMain.cpp",
+    ],
+    deps = [
+        "fbsource//xplat/folly/init:init",
+        ":fs",
+        ":parallel_walk",
+    ],
+)

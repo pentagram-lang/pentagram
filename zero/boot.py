@@ -23,6 +23,18 @@ def run_boot(
   try:
     if repo is not None:
       os.chdir(repo)
-    execvp('cargo', ['cargo', 'run', '-p', 'boot_shell', '--', *args])
+    execvp(
+      'cargo',
+      [
+        'cargo',
+        'run',
+        '--offline',
+        '--locked',
+        '-p',
+        'boot_shell',
+        '--',
+        *args,
+      ],
+    )
   except OSError as err:
     raise ZeroError(f'Failed to launch boot_shell: {err}') from err

@@ -18,5 +18,6 @@
     "newLineKind": "lf",
     "cargo.applyConventions": true
   },
+  "excludes": ["vendor/*/"],
   "incremental": true
 }
