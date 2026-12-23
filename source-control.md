@@ -25,7 +25,7 @@ jj diff --git --from BASE --to RESULT
 
 In a colocated checkout, Jujutsu keeps `.git/HEAD` detached at `@-` rather than checking out a Git branch, and populates `.git/index` (`--cached`) with every path in `@-` plus intent-to-add entries for paths newly tracked in `@`.
 
-Running `jj status` snapshots the working copy into `@` and refreshes exported Git `HEAD` and `.git/index`. Run `jj status` before any Git-backed tool reads repository state (`0 fix`, `0 fix fmt`, `0 watch` / `0 --watch`, grouped `0 check`, and `0 check` `fmt`, `policy`, `doc`, `commit`, `history`, or `changelog`).
+Running `jj status` snapshots the working copy into `@` and refreshes exported Git `HEAD` and `.git/index`. Run `jj status` before any Git-backed tool reads repository state (`0 fix`, `0 fix fmt`, `0 watch` / `0 --watch`, grouped `0 check`, and `0 check` `fmt`, `policy`, `doc`, `vendor`, `commit`, `history`, or `changelog`).
 
 Deleting or running `jj file untrack` on a path present in `@-` records `D <path>` in `@` while keeping that path in `--cached` until `@-` no longer contains it. Deleting or untracking a path added only in `@` removes it from `--cached` once Jujutsu snapshots and exports `@`.
 

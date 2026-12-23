@@ -1,0 +1,1060 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+load("@fbcode_macros//build_defs:native_rules.bzl", "buck_filegroup")
+load("@fbcode_macros//build_defs:python_unittest.bzl", "python_unittest")
+load("@fbsource//tools/target_determinator/macros:ci.bzl", "ci")
+load("//cpe/nupkg_builder:nupkg.bzl", "nupkg")
+
+oncall("fbcode_buck2_contbuilds")
+
+# Our node tests need access to the source tree, so export the
+# relevant directory.
+buck_filegroup(
+    name = "node-sources",
+    srcs = glob(["node/**/*"]),
+)
+
+# Wraps the generated config.h file in a library rule that we can
+# depend upon.
+cpp_library(
+    name = "config_h",
+    headers = {
+        "config.h": "//watchman/facebook:config.h",
+    },
+)
+
+cpp_library(
+    name = "prelude",
+    headers = [
+        "Constants.h",
+        "watchman_preprocessor.h",
+        "watchman_system.h",
+        "watchman_time.h",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/portability:sys_time",
+        "fbsource//xplat/folly/portability:sys_types",
+        "fbsource//xplat/folly/portability:unistd",
+        ":config_h",
+        "//common/base:build_info",
+    ],
+    exported_external_deps = [
+        ("glibc", None, "rt"),
+    ],
+)
+
+cpp_library(
+    name = "close_random_fds",
+    srcs = ["CloseRandomFds.cpp"],
+    headers = ["CloseRandomFds.h"],
+    deps = [
+        # Configuration is consulted by the non-/proc fallback scan.
+        ":config",
+        ":prelude",
+        "fbsource//xplat/folly/portability:dirent",
+        "fbsource//xplat/folly/portability:fcntl",
+        "fbsource//xplat/folly/portability:sys_resource",
+        "fbsource//xplat/folly/portability:unistd",
+    ],
+)
+
+cpp_library(
+    name = "child_process",
+    srcs = ["ChildProcess.cpp"],
+    headers = ["ChildProcess.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:string",
+        ":logging",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/futures:core",
+        ":prelude",
+        ":string",
+        "//watchman/fs:fd",
+        "//watchman/portability:posixspawn",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "bser",
+    srcs = ["bser.cpp"],
+    headers = ["bser.h"],
+    deps = [
+        ":logging",
+    ],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "clock",
+    srcs = ["Clock.cpp"],
+    headers = ["Clock.h"],
+    deps = [
+        "fbsource//xplat/folly:overload",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:sys_time",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:synchronized",
+        ":logging",
+    ],
+)
+
+cpp_library(
+    name = "config",
+    srcs = ["WatchmanConfig.cpp"],
+    headers = ["WatchmanConfig.h"],
+    deps = [
+        "fbsource//xplat/folly:exception_string",
+        "fbsource//xplat/folly:synchronized",
+        ":errors",
+        ":logging",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:portability",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+# Maybe this could be merged with ":sockname"
+cpp_library(
+    name = "connect",
+    srcs = ["Connect.cpp"],
+    headers = ["Connect.h"],
+    deps = [
+        ":config",
+        ":sockname",
+        ":stream",
+    ],
+    exported_deps = [
+        ":result",
+    ],
+)
+
+cpp_library(
+    name = "content_hash",
+    srcs = ["ContentHash.cpp"],
+    headers = ["ContentHash.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        ":hash",
+        ":logging",
+        ":stream",
+        ":thread_pool",
+        "//watchman/fs:fs",
+    ],
+    exported_deps = [
+        ":prelude",
+        ":string",
+        ":util",
+    ],
+    external_deps = [
+        ("openssl", None, "crypto"),
+    ],
+)
+
+cpp_library(
+    name = "cookie",
+    headers = ["Cookie.h"],
+    exported_deps = [
+        ":string",
+    ],
+)
+
+cpp_library(
+    name = "errors",
+    srcs = ["Errors.cpp"],
+    headers = ["Errors.h"],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+    ],
+)
+
+cpp_library(
+    name = "flag_map",
+    srcs = [
+        "FlagMap.cpp",
+    ],
+    headers = [
+        "FlagMap.h",
+    ],
+)
+
+cpp_library(
+    name = "hash",
+    headers = ["Hash.h"],
+)
+
+cpp_library(
+    name = "ignore",
+    srcs = ["IgnoreSet.cpp"],
+    headers = ["IgnoreSet.h"],
+    exported_deps = [
+        ":string",
+        "//watchman/thirdparty/libart/src:art",
+    ],
+)
+
+cpp_library(
+    name = "logging",
+    srcs = [
+        "LogConfig.cpp",
+        "Logging.cpp",
+        "PubSub.cpp",
+    ],
+    headers = [
+        "LogConfig.h",
+        "Logging.h",
+        "PubSub.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:thread_local",
+        "fbsource//xplat/folly/debugging/symbolizer:symbolizer",
+        "fbsource//xplat/folly/portability:sys_time",
+        "fbsource//xplat/folly/system:thread_name",
+        "//watchman/portability:backtrace",
+    ],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/portability:windows",
+        ":prelude",
+        ":string",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+    external_deps = [
+        ("glibc", None, "pthread"),
+    ],
+)
+
+cpp_library(
+    name = "serde",
+    headers = ["Serde.h"],
+    exported_deps = [
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "shutdown",
+    srcs = ["Shutdown.cpp"],
+    headers = [
+        "Shutdown.h",
+    ],
+    deps = [
+        ":stream",
+    ],
+)
+
+cpp_library(
+    name = "string",
+    srcs = ["string.cpp"],
+    headers = ["watchman_string.h"],
+    deps = [
+        "//watchman/thirdparty/jansson:utf",
+    ],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:fbstring",
+        ":prelude",
+    ],
+)
+
+cpp_library(
+    name = "view",
+    srcs = [
+        "root/dir.cpp",
+        "root/file.cpp",
+    ],
+    headers = [
+        "watchman_dir.h",
+        "watchman_file.h",
+    ],
+    exported_deps = [
+        ":clock",
+        ":string",
+        "//watchman/fs:fd",
+    ],
+)
+
+cpp_library(
+    name = "pathutils",
+    srcs = [
+        "PathUtils.cpp",
+    ],
+    headers = [
+        "PathUtils.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:fcntl",
+        "fbsource//xplat/folly/portability:filesystem",
+        "fbsource//xplat/folly/portability:sys_stat",
+        "fbsource//xplat/folly/portability:unistd",
+        ":config",
+        ":logging",
+        ":string",
+        ":userdir",
+        ":watchmanlib",
+        "//watchman/fs:fs",
+    ],
+)
+
+cpp_library(
+    name = "pending",
+    srcs = [
+        "PendingCollection.cpp",
+    ],
+    headers = [
+        "PendingCollection.h",
+    ],
+    deps = [
+        ":cookie",
+        ":logging",
+        ":view",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/futures:core",
+        ":string",
+        "//eden/common/utils:option_set",
+        "//watchman/thirdparty/libart/src:art",
+    ],
+)
+
+cpp_library(
+    name = "poison",
+    srcs = ["Poison.cpp"],
+    headers = ["Poison.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        ":config",
+        ":logging",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:synchronized",
+        ":string",
+    ],
+)
+
+cpp_library(
+    name = "result",
+    headers = ["Result.h"],
+    exported_deps = [
+        "fbsource//xplat/folly:unit",
+    ],
+)
+
+cpp_library(
+    name = "scm",
+    srcs = [
+        "scm/Git.cpp",
+        "scm/Mercurial.cpp",
+        "scm/SCM.cpp",
+    ],
+    headers = [
+        "scm/Git.h",
+        "scm/Mercurial.h",
+        "scm/SCM.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:sys_time",
+        ":command_registry",
+        ":logging",
+        ":sockname",
+        "//watchman/fs:fd",
+        "//watchman/fs:fs",
+    ],
+    exported_deps = [
+        ":child_process",
+        ":errors",
+        ":prelude",
+        ":string",
+        ":util",
+    ],
+)
+
+cpp_library(
+    name = "util",
+    srcs = [
+        "ProcessUtil.cpp",
+    ],
+    headers = [
+        "LRUCache.h",
+        "MapUtil.h",
+        "ProcessUtil.h",
+        "RingBuffer.h",
+    ],
+    deps = [
+        "//eden/common/utils:process_info_cache",
+    ],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/concurrency/container:lock_free_ring_buffer",
+        "fbsource//xplat/folly/futures:core",
+        "fbsource//xplat/folly/portability:sys_types",
+        ":config",
+    ],
+)
+
+# TODO: maybe Command.h and Command.cpp should live in PDU target.
+cpp_library(
+    name = "command_registry",
+    srcs = [
+        "Command.cpp",
+        "CommandRegistry.cpp",
+    ],
+    headers = [
+        "Command.h",
+        "CommandRegistry.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:string",
+        ":errors",
+        ":logging",
+        ":stream",
+        "//watchman/fs:fd",
+    ],
+    exported_deps = [
+        ":pdu",
+        ":prelude",
+        ":result",
+        ":serde",
+        "//eden/common/utils:option_set",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "options",
+    srcs = [
+        "Options.cpp",
+    ],
+    headers = [
+        "Options.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        ":command_registry",
+        ":config",
+        ":logging",
+        "//watchman/portability:getopt",
+    ],
+)
+
+cpp_library(
+    name = "perf_sample",
+    srcs = ["PerfSample.cpp"],
+    headers = ["PerfSample.h"],
+    deps = [
+        "fbsource//xplat/folly:synchronized",
+        ":child_process",
+        ":config",
+        ":logging",
+        ":options",
+        ":prelude",
+        ":sockname",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly/portability:sys_time",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "sockname",
+    srcs = ["sockname.cpp"],
+    headers = ["sockname.h"],
+    deps = [
+        ":options",
+    ],
+)
+
+cpp_library(
+    # @autodeps-skip
+    name = "stream",
+    srcs = [
+        "stream.cpp",
+        "stream_stdout.cpp",
+        "stream_unix.cpp",
+        "stream_win.cpp",
+    ],
+    headers = [
+        "watchman_stream.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly/net:network_socket",
+        ":config",
+        ":logging",
+        ":prelude",
+        "//watchman/portability:winerror",
+    ],
+    exported_deps = [
+        "//watchman/fs:fd",
+    ] + select({
+        "DEFAULT": [],
+        "ovr_config//os:windows": [
+            "//eden/common/utils/windows:win_util",
+        ],
+    }),
+)
+
+cpp_library(
+    name = "thread_pool",
+    srcs = ["ThreadPool.cpp"],
+    headers = ["ThreadPool.h"],
+    deps = [
+        ":logging",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:executor",
+        ":prelude",
+    ],
+)
+
+cpp_library(
+    name = "pdu",
+    srcs = [
+        "PDU.cpp",
+    ],
+    headers = [
+        "PDU.h",
+    ],
+    deps = [
+        "fbsource//xplat/folly:range",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:string",
+        ":bser",
+        ":logging",
+        ":prelude",
+        ":stream",
+        "//watchman/portability:winerror",
+    ],
+    exported_deps = [
+        ":result",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "cookie_sync",
+    srcs = [
+        "CookieSync.cpp",
+    ],
+    headers = [
+        "CookieSync.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        ":logging",
+        ":stream",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/futures:core",
+        ":cookie",
+        ":string",
+        "//watchman/fs:fs",
+    ],
+)
+
+cpp_library(
+    name = "signal_handler",
+    srcs = [
+        "SignalHandler.cpp",
+    ],
+    headers = [
+        "SignalHandler.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        ":logging",
+        ":shutdown",
+    ],
+)
+
+cpp_library(
+    name = "symlink_targets",
+    srcs = ["SymlinkTargets.cpp"],
+    headers = ["SymlinkTargets.h"],
+    deps = [
+        ":hash",
+        ":thread_pool",
+        "//watchman/fs:fs",
+    ],
+    exported_deps = [
+        ":clock",
+        ":prelude",
+        ":string",
+        ":util",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "query",
+    srcs = [
+        "query/FileResult.cpp",
+        "query/GlobEscaping.cpp",
+        "query/GlobTree.cpp",
+        "query/LocalFileResult.cpp",
+        "query/Query.cpp",
+        "query/QueryResult.cpp",
+    ],
+    headers = [
+        "query/FileResult.h",
+        "query/GlobEscaping.h",
+        "query/GlobTree.h",
+        "query/LocalFileResult.h",
+        "query/Query.h",
+        "query/QueryExpr.h",
+        "query/QueryResult.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:range",
+        ":content_hash",
+    ],
+    exported_deps = [
+        ":client_context",
+        ":clock",
+        ":string",
+        "//watchman/fs:fd",
+        "//watchman/fs:fs",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "eden_sha1",
+    headers = ["watcher/EdenSha1.h"],
+    exported_deps = [":query"],
+)
+
+cpp_library(
+    name = "parse",
+    srcs = [
+        "query/TermRegistry.cpp",
+        "query/base.cpp",
+        "query/dirname.cpp",
+        "query/empty.cpp",
+        "query/intcompare.cpp",
+        "query/match.cpp",
+        "query/name.cpp",
+        "query/pcre.cpp",
+        "query/since.cpp",
+        "query/suffix.cpp",
+        "query/type.cpp",
+    ],
+    headers = [
+        "query/TermRegistry.h",
+        "query/intcompare.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//third-party/pcre2:pcre2-8",
+        "fbsource//xplat/folly:overload",
+        ":command_registry",
+        ":errors",
+        ":query",
+        "//watchman/fs:fd",
+        "//watchman/fs:fs",
+        "//watchman/thirdparty/wildmatch:wildmatch",
+    ],
+    exported_deps = [
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "userdir",
+    srcs = ["UserDir.cpp"],
+    headers = ["UserDir.h"],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:unistd",
+        ":logging",
+        ":options",
+        "//eden/common/utils:stringconv",
+        "//watchman/fs:fs",
+        "//watchman/portability:winerror",
+    ],
+    exported_deps = select({
+        "DEFAULT": [],
+        "ovr_config//os:windows": [
+            "fbsource//third-party/toolchains/win:ole32.lib",
+            "fbsource//third-party/toolchains/win:shell32.lib",
+        ],
+    }),
+)
+
+cpp_library(
+    name = "root",
+    srcs = [
+        "QueryableView.cpp",
+        "TriggerCommand.cpp",
+        "query/QueryContext.cpp",
+        "query/eval.cpp",
+        "query/fieldlist.cpp",
+        "query/glob.cpp",
+        "query/parse.cpp",
+        "root/init.cpp",
+        "root/reap.cpp",
+        "root/sync.cpp",
+        "root/threading.cpp",
+        "root/watchlist.cpp",
+    ],
+    headers = [
+        "QueryableView.h",
+        "TriggerCommand.h",
+        "query/QueryContext.h",
+        "query/eval.h",
+        "query/parse.h",
+        "root/Root.h",
+        "root/watchlist.h",
+    ],
+    deps = [
+        "fbcode//eden/common/utils:process_info_cache",
+        "fbcode//watchman:client_context",
+        "fbcode//watchman:command_registry",
+        "fbcode//watchman:errors",
+        "fbcode//watchman:parse",
+        "fbcode//watchman:pdu",
+        "fbcode//watchman:prelude",
+        "fbcode//watchman:scm",
+        "fbcode//watchman:shutdown",
+        "fbcode//watchman:sockname",
+        "fbcode//watchman:stream",
+        "fbcode//watchman:userdir",
+        "fbcode//watchman:view",
+        "fbcode//watchman/fs:fd",
+        "fbcode//watchman/thirdparty/wildmatch:wildmatch",
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:constexpr_math",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:string",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:stop_watch",
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/futures:core",
+        ":child_process",
+        ":clock",
+        ":config",
+        ":cookie_sync",
+        ":ignore",
+        ":logging",
+        ":pending",
+        ":perf_sample",
+        ":query",
+        ":serde",
+        ":string",
+        "//watchman/fs:fs",
+        "//watchman/saved_state:saved_state",
+        "//watchman/telemetry:telemetry",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "watcher",
+    srcs = ["watcher/Watcher.cpp"],
+    headers = ["watcher/Watcher.h"],
+    exported_deps = [
+        "fbsource//xplat/folly/futures:core",
+        ":pending",
+        "//watchman/fs:fs",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_library(
+    name = "inmemoryview",
+    srcs = [
+        "InMemoryView.cpp",
+        "root/ageout.cpp",
+        "root/iothread.cpp",
+        "root/notifythread.cpp",
+        "root/warnerr.cpp",
+    ],
+    headers = [
+        "InMemoryView.h",
+        "root/warnerr.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        ":errors",
+        ":logging",
+        ":poison",
+        ":thread_pool",
+        ":view",
+        ":watcher",
+        "//watchman/fs:parallel_walk",
+        "//watchman/telemetry:telemetry",
+        "//watchman/thirdparty/wildmatch:wildmatch",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:synchronized",
+        ":config",
+        ":content_hash",
+        ":cookie_sync",
+        ":pending",
+        ":perf_sample",
+        ":prelude",
+        ":query",
+        ":result",
+        ":root",
+        ":string",
+        ":symlink_targets",
+        ":util",
+        "//watchman/fs:fs",
+    ],
+)
+
+# The bulk of the watchman implementation lives in this library
+cpp_library(
+    name = "watchmanlib",
+    srcs = [
+        "Client.cpp",
+        "GroupLookup.cpp",
+        "SanityCheck.cpp",
+        "XattrUtils.cpp",
+        "cmds/debug.cpp",
+        "cmds/find.cpp",
+        "cmds/heapprof.cpp",
+        "cmds/info.cpp",
+        "cmds/log.cpp",
+        "cmds/query.cpp",
+        "cmds/since.cpp",
+        "cmds/state.cpp",
+        "cmds/subscribe.cpp",
+        "cmds/trigger.cpp",
+        "cmds/watch.cpp",
+        "listener.cpp",
+        "listener-user.cpp",
+        "root/resolve.cpp",
+        "root/warnerr.cpp",
+        "state.cpp",
+        "watcher/WatcherRegistry.cpp",
+        "watcher/eden.cpp",
+        "watcher/fsevents.cpp",
+        "watcher/inotify.cpp",
+        "watcher/kqueue.cpp",
+        "watcher/kqueue_and_fsevents.cpp",
+        "watcher/portfs.cpp",
+        "watcher/win32.cpp",
+    ],
+    headers = [
+        "Client.h",
+        "GroupLookup.h",
+        "SanityCheck.h",
+        "XattrUtils.h",
+        "listener.h",
+        "root/resolve.h",
+        "root/warnerr.h",
+        "state.h",
+        "watcher/WatcherRegistry.h",
+        "watcher/fsevents.h",
+        "watcher/kqueue.h",
+        "watchman_cmd.h",
+    ],
+    # We use constructors to declare commands rather than maintaining
+    # static tables of things.  Ensure that they don't get stripped
+    # out of the final binary!
+    link_whole = True,
+    deps = [
+        "fbsource//third-party/cpptoml:cpptoml",
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:fbstring",
+        "fbsource//xplat/folly:map_util",
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:stop_watch",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly:synchronized",
+        "fbsource//xplat/folly/chrono:conv",
+        "fbsource//xplat/folly/futures:core",
+        "fbsource//xplat/folly/io/async:async_base",
+        "fbsource//xplat/folly/io/async:async_socket",
+        "fbsource//xplat/folly/io/async:event_base_manager",
+        "fbsource//xplat/folly/logging:logging",
+        "fbsource//xplat/folly/memory:malloc",
+        "fbsource//xplat/folly/net:network_socket",
+        "fbsource//xplat/folly/system:shell",
+        ":child_process",
+        ":client_context",
+        ":config",
+        ":connect",
+        ":eden_sha1",
+        ":errors",
+        ":flag_map",
+        ":inmemoryview",
+        ":options",
+        ":poison",
+        ":query",
+        ":root",
+        ":scm",
+        ":serde",
+        ":shutdown",
+        ":signal_handler",
+        ":sockname",
+        ":thread_pool",
+        ":view",
+        "//eden/common/utils:fsdetect",
+        "//eden/fs/service:thrift-streaming-cpp2-services",
+        "//thrift/lib/cpp2/async:header_client_channel",
+        "//thrift/lib/cpp2/async:pooled_request_channel",
+        "//thrift/lib/cpp2/async:reconnecting_request_channel",
+        "//thrift/lib/cpp2/async:retrying_request_channel",
+        "//thrift/lib/cpp2/async:rocket_client_channel",
+        "//watchman/portability:winerror",
+        "//watchman/saved_state:factory",
+        "//watchman/thirdparty/wildmatch:wildmatch",
+    ],
+    exported_deps = [
+        "fbsource//third-party/fmt:fmt",
+        ":clock",
+        ":command_registry",
+        ":logging",
+        ":pdu",
+        ":perf_sample",
+        ":prelude",
+        ":stream",
+        ":string",
+        ":util",
+        ":watcher",
+        "//eden/common/utils:process_info_cache",
+        "//watchman/fs:fd",
+        "//watchman/fs:fs",
+        "//watchman/telemetry:telemetry",
+        "//watchman/thirdparty/jansson:jansson",
+    ] + select({
+        "DEFAULT": [],
+        "ovr_config//os:macos": [
+            "fbsource//third-party/toolchains/macos:CoreFoundation",
+            "fbsource//third-party/toolchains/macos:CoreServices",
+        ],
+    }),
+)
+
+cpp_library(
+    name = "client_context",
+    headers = [
+        "ClientContext.h",
+    ],
+    exported_deps = [
+        "//eden/common/utils:process_info_cache",
+    ],
+)
+
+# and the watchman binary itself
+cpp_binary(
+    name = "watchman",
+    srcs = [
+        "ProcessLock.cpp",
+        "main.cpp",
+    ],
+    headers = [
+        "ProcessLock.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly:singleton",
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/init:init",
+        "fbsource//xplat/folly/net:network_socket",
+        "fbsource//xplat/folly/portability:fcntl",
+        "fbsource//xplat/folly/system:shell",
+        ":child_process",
+        ":clock",
+        ":close_random_fds",
+        ":command_registry",
+        ":config",
+        ":connect",
+        ":logging",
+        ":options",
+        ":pathutils",
+        ":pdu",
+        ":perf_sample",
+        ":root",
+        ":sockname",
+        ":stream",
+        ":thread_pool",
+        ":userdir",
+        ":util",
+        ":watchmanlib",
+        "//watchman/fs:fd",
+        "//watchman/fs:fs",
+    ] + select({
+        "DEFAULT": [],
+        "ovr_config//os:linux": [
+            "//watchman/facebook/saved_state:manifold_saved_state",
+        ],
+        "ovr_config//os:windows": [
+            "//watchman/thirdparty/deelevate_binding:deelevate_binding",
+        ],
+    }),
+)
+
+python_unittest(
+    name = "test_bser",
+    srcs = ["node/bser/test_bser.py"],
+    # There is no Yarn offline mirror on macOS.
+    compatible_with = [
+        "ovr_config//os:linux",
+    ],
+    env = {
+        "WATCHMAN_SRC_DIR": "$(location //watchman:node-sources)",
+        "YARN_OFFLINE": "1",
+    },
+    supports_static_listing = False,
+    deps = [
+        "//watchman/integration/lib:lib",
+    ],
+)
+
+dot_version = read_config("watchman_build_info", "dot_combined", "00000000.000000")
+
+nupkg.builder(
+    name = "fb-watchman-windows",
+    chocolatey_install_script = "facebook/windows/chocolateyinstall.ps1",
+    chocolatey_uninstall_script = "facebook/windows/chocolateyuninstall.ps1",
+    # The default version does not pass nuspec semver validation.
+    # Only release builds set the real version.
+    labels = ci.labels(ci.remove(ci.windows(), ci.mac(), "ci:diff", "ci:land", "ci:continuous")),
+    oncall = "scm_client_infra",
+    version = dot_version,
+    deps = select({
+        "DEFAULT": [],
+        "ovr_config//os:windows": [
+            "fbcode//watchman:watchman",
+            "fbcode//watchman:watchman[pdb]",
+            "fbcode//watchman/cli:cli",
+            "fbcode//watchman/python/bin:watchman-diag",
+            "fbcode//watchman/python/bin:watchman-make",
+            "fbcode//watchman/python/bin:watchman-replicate-subscription",
+            "fbcode//watchman/python/bin:watchman-wait",
+            "fbsource//third-party/rust:utils-eledo-pty-bridge",
+        ],
+    }),
+)

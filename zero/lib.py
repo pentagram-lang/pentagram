@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import posixpath
 import re
 import shlex
 import stat
@@ -8,7 +9,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 Runner = Callable[[Sequence[str], Path | None], int]
 PYTEST_SUITE_DIRS: Mapping[str, str] = {'ztest': 'zero', 'ptest': 'proj'}
@@ -70,19 +71,10 @@ def run_timed_cmd(
   return timed_step(label, lambda: runner(cmd, cwd) == 0)
 
 
-def git_ls_files(repo: Path) -> list[str]:
+def _git_ls_files(repo: Path, args: Sequence[str]) -> list[str]:
   try:
     proc = subprocess.run(
-      [
-        'git',
-        '-C',
-        str(repo),
-        'ls-files',
-        '-z',
-        '--cached',
-        '--others',
-        '--exclude-standard',
-      ],
+      ['git', '-C', str(repo), 'ls-files', '-z', *args],
       capture_output=True,
       check=True,
     )
@@ -98,7 +90,24 @@ def git_ls_files(repo: Path) -> list[str]:
     subprocess.CalledProcessError,
     UnicodeDecodeError,
   ) as err:
-    raise ZeroError(f'git ls-files failed: {err}') from err
+    raise ZeroError(f'Failed to run git ls-files: {err}') from err
+
+
+def git_ls_files(repo: Path) -> list[str]:
+  return _git_ls_files(
+    repo, ('--cached', '--others', '--exclude-standard')
+  )
+
+
+def git_ls_untracked(repo: Path, pathspec: str) -> list[str]:
+  return _git_ls_files(repo, ('-o', '--', pathspec))
+
+
+def is_vendor_snapshot_path(rel: str) -> bool:
+  if not rel:
+    return False
+  parts = PurePosixPath(posixpath.normpath(rel)).parts
+  return len(parts) >= 3 and parts[0] == 'vendor'
 
 
 def nix_files(
@@ -107,7 +116,7 @@ def nix_files(
   paths = git_ls_files(repo) if inventory is None else inventory
   kept: list[str] = []
   for rel in paths:
-    if not rel.endswith('.nix'):
+    if not rel.endswith('.nix') or is_vendor_snapshot_path(rel):
       continue
     p = repo / rel
     try:
@@ -200,6 +209,8 @@ def clippy_cmd(package: str | None = None) -> tuple[str, ...]:
   return (
     'cargo',
     'clippy',
+    '--offline',
+    '--locked',
     *cargo_package_args(package),
     '--all-targets',
     '--all-features',
@@ -278,6 +289,8 @@ def btest_cmd(
     '--config',
     'build.rustflags=["-D", "warnings"]',
     'test',
+    '--offline',
+    '--locked',
     *cargo_package_args(package),
     *([test_name] if test_name else []),
     '--',
@@ -286,4 +299,14 @@ def btest_cmd(
 
 
 def core_test_cmd(path: str = 'core') -> tuple[str, ...]:
-  return ('cargo', 'run', '-p', 'boot_shell', '--', 'test', path)
+  return (
+    'cargo',
+    'run',
+    '--offline',
+    '--locked',
+    '-p',
+    'boot_shell',
+    '--',
+    'test',
+    path,
+  )

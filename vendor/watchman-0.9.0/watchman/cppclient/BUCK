@@ -1,0 +1,57 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
+load("@fbcode_macros//build_defs:cpp_library.bzl", "cpp_library")
+
+oncall("scm_client_infra")
+
+cpp_binary(
+    name = "cli",
+    srcs = ["CLI.cpp"],
+    deps = [
+        "fbsource//xplat/folly/init:init",
+        "fbsource//xplat/folly/io/async:scoped_event_base_thread",
+        "fbsource//xplat/folly/json:dynamic",
+        ":cppclient",
+    ],
+)
+
+cpp_library(
+    name = "cppclient",
+    srcs = [
+        "WatchmanClient.cpp",
+        "WatchmanConnection.cpp",
+        "WatchmanResponseError.cpp",
+    ],
+    headers = [
+        "WatchmanClient.h",
+        "WatchmanConnection.h",
+    ],
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//third-party/glog:glog",
+        "fbsource//xplat/folly:network_address",
+        "fbsource//xplat/folly/executors:inline_executor",
+        "fbsource//xplat/folly/json/bser:bser",
+    ],
+    exported_deps = [
+        "fbsource//xplat/folly:exception_wrapper",
+        "fbsource//xplat/folly:executor",
+        "fbsource//xplat/folly:optional",
+        "fbsource//xplat/folly:try",
+        "fbsource//xplat/folly/futures:core",
+        "fbsource//xplat/folly/io:iobuf",
+        "fbsource//xplat/folly/io/async:async_base",
+        "fbsource//xplat/folly/io/async:async_socket",
+        "fbsource//xplat/folly/json:dynamic",
+    ] + select({
+        "DEFAULT": [],
+        "ovr_config//os:linux": [
+            "fbsource//xplat/folly:subprocess",
+        ],
+        "ovr_config//os:macos": [
+            "fbsource//xplat/folly:subprocess",
+        ],
+        "ovr_config//os:windows": [
+            "//eden/common/utils:process",
+        ],
+    }),
+)

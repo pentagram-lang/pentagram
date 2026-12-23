@@ -112,6 +112,8 @@ _BTEST_CMD = (
   '--config',
   'build.rustflags=["-D", "warnings"]',
   'test',
+  '--offline',
+  '--locked',
   '--',
   '-Z',
   'unstable-options',
@@ -222,6 +224,8 @@ def test_plan_watch_iteration_docs_nix_rust_and_penta() -> None:
         (
           'cargo',
           'clippy',
+          '--offline',
+          '--locked',
           '--all-targets',
           '--all-features',
           '--',
@@ -248,6 +252,8 @@ def test_plan_watch_iteration_docs_nix_rust_and_penta() -> None:
         (
           'cargo',
           'clippy',
+          '--offline',
+          '--locked',
           '--all-targets',
           '--all-features',
           '--',
@@ -282,7 +288,14 @@ def test_run_watch_initial_build_failure_and_rust_recovery(
     nonlocal build_calls
     assert cwd == shm_dir
     cmds.append(list(cmd))
-    if list(cmd) == ['cargo', 'build', '-p', 'boot_shell']:
+    if list(cmd) == [
+      'cargo',
+      'build',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+    ]:
       build_calls += 1
       return 1 if build_calls == 1 else 0
     return 1 if list(cmd) == ['cargo', 'fmt', '--', '--check'] else 0
@@ -303,11 +316,13 @@ def test_run_watch_initial_build_failure_and_rust_recovery(
   assert len(shells) == 1
   assert shells[0].stopped is True
   assert cmds == [
-    ['cargo', 'build', '-p', 'boot_shell'],
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
     ['cargo', 'fmt', '--', '--check'],
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -315,7 +330,7 @@ def test_run_watch_initial_build_failure_and_rust_recovery(
       'warnings',
     ],
     list(_BTEST_CMD),
-    ['cargo', 'build', '-p', 'boot_shell'],
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
   ]
   out = capsys.readouterr().out
   assert (
@@ -349,7 +364,14 @@ def test_run_watch_stops_stale_shell_on_failed_rust_rebuild(
     nonlocal build_calls
     assert cwd == shm_dir
     cmds.append(list(cmd))
-    if list(cmd) == ['cargo', 'build', '-p', 'boot_shell']:
+    if list(cmd) == [
+      'cargo',
+      'build',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+    ]:
       build_calls += 1
       return 0 if build_calls == 1 else 1
     return 0
@@ -371,11 +393,13 @@ def test_run_watch_stops_stale_shell_on_failed_rust_rebuild(
   assert stopped_by_step == [False, True, True, True]
   assert shells[0].stop_calls == 1
   assert cmds == [
-    ['cargo', 'build', '-p', 'boot_shell'],
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
     ['cargo', 'fmt', '--', '--check'],
     [
       'cargo',
       'clippy',
+      '--offline',
+      '--locked',
       '--all-targets',
       '--all-features',
       '--',
@@ -383,7 +407,7 @@ def test_run_watch_stops_stale_shell_on_failed_rust_rebuild(
       'warnings',
     ],
     list(_BTEST_CMD),
-    ['cargo', 'build', '-p', 'boot_shell'],
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
     ['ruff', 'format', '--check'],
     ['ruff', 'check'],
     ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
@@ -434,7 +458,9 @@ def test_run_watch_penta_ignored_while_alive_and_restarts_without_build(
   assert shells[0].stopped is False
   assert shells[1].stopped is True
   assert session.closed is True
-  assert cmds == [['cargo', 'build', '-p', 'boot_shell']]
+  assert cmds == [
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell']
+  ]
   out = capsys.readouterr().out
   assert '[test] boot_shell watcher exited (code 2)' in out
 
@@ -463,7 +489,7 @@ def test_run_watch_nix_paths_and_error_containment(
   )
   assert rc_ok == 0
   assert cmds == [
-    ['cargo', 'build', '-p', 'boot_shell'],
+    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
     ['nixfmt', '--check', '--', 'devenv.nix'],
   ]
 
@@ -484,7 +510,7 @@ def test_run_watch_nix_paths_and_error_containment(
   assert rc_err == 0
   captured = capsys.readouterr()
   assert 'Watch error: missing boot_shell' in captured.err
-  assert 'Error: git ls-files failed:' in captured.err
+  assert 'Error: Failed to run git ls-files:' in captured.err
   assert '[FAIL] nix-fmt' in captured.out
   assert '[FAIL] watch-iteration' in captured.out
 
@@ -526,12 +552,15 @@ class _FakeWatchClient:
     self.tport = _FakeTport(sock)
     self._payloads = payloads
     self.receive_calls = 0
+    self.sub_opts: dict[str, object] | None = None
 
   def query(self, *args: object) -> dict[str, object]:
     if args[0] == 'watch-project':
       return {'watch': '/repo'}
     if args[0] == 'clock':
       return {'clock': 'c:1:1'}
+    if args[0] == 'subscribe' and isinstance(args[3], dict):
+      self.sub_opts = args[3]
     return {}
 
   def getSubscription(self, _name: str) -> list[object]:
@@ -544,6 +573,52 @@ class _FakeWatchClient:
 
   def close(self) -> None:
     pass
+
+
+def test_plan_watch_iteration_vendor_scoping() -> None:
+  ignored = plan_watch_iteration(
+    [
+      'vendor/foo-1.0.0/src/lib.rs',
+      'vendor/foo-1.0.0/Cargo.toml',
+      'vendor/foo-1.0.0/Cargo.lock',
+      'vendor/foo-1.0.0/README.md',
+      'vendor/foo-1.0.0/flake.nix',
+      'vendor/foo-1.0.0/tool.py',
+      'vendor/foo-1.0.0/meta.json',
+      './vendor/foo-1.0.0/a.md',
+      'vendor\\foo-1.0.0\\b.toml',
+    ],
+    nix_paths=['devenv.nix'],
+    python_exe='py3',
+  )
+  assert ignored == WatchPlan(
+    steps=(), rust_changed=False, penta_changed=False
+  )
+
+  vendor_readme = plan_watch_iteration(
+    ['vendor/README.md'],
+    nix_paths=[],
+    python_exe='py3',
+  )
+  assert vendor_readme == WatchPlan(
+    steps=(
+      ('dprint', ('dprint', 'check')),
+      ('doc-lint', ('py3', '-m', 'zero', 'check', 'doc')),
+    ),
+    rust_changed=False,
+    penta_changed=False,
+  )
+
+  vendor_dup = plan_watch_iteration(
+    ['vendor/dup.toml'],
+    nix_paths=[],
+    python_exe='py3',
+  )
+  assert vendor_dup == WatchPlan(
+    steps=(('dprint', ('dprint', 'check')),),
+    rust_changed=False,
+    penta_changed=False,
+  )
 
 
 def test_pywatchman_drain_bound_and_malformed_files(
@@ -560,6 +635,17 @@ def test_pywatchman_drain_bound_and_malformed_files(
   try:
     next_client = _FakeWatchClient(sock_a, [{'files': ['a.py']}])
     session = PywatchmanSession(shm_dir)
+    assert next_client.sub_opts is not None
+    expr = next_client.sub_opts['expression']
+    assert isinstance(expr, list)
+    assert expr[0] == 'not'
+    assert expr[1][0] == 'anyof'
+    assert [
+      'match',
+      'vendor/*/**',
+      'wholename',
+      {'includedotfiles': True},
+    ] in expr[1]
     monkeypatch.setattr(
       'zero.watch.select.select',
       lambda rlist, _w, _x, _t: (rlist, [], []),
@@ -593,3 +679,50 @@ def test_pywatchman_drain_bound_and_malformed_files(
   finally:
     sock_a.close()
     sock_b.close()
+
+
+def test_pywatchman_malformed_init_responses(
+  shm_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  class _StubClient:
+    def __init__(
+      self, watch_res: object, clock_res: object = None
+    ) -> None:
+      self._watch_res = watch_res
+      self._clock_res: object = (
+        {'clock': 'c:1:1'} if clock_res is None else clock_res
+      )
+      self.closed = False
+
+    def query(self, *args: object) -> object:
+      if args[0] == 'watch-project':
+        return self._watch_res
+      if args[0] == 'clock':
+        return self._clock_res
+      return {}
+
+    def close(self) -> None:
+      self.closed = True
+
+  cases: list[tuple[_StubClient, str]] = [
+    (
+      _StubClient('not-a-dict'),
+      r'^watch-project returned invalid response\.$',
+    ),
+    (
+      _StubClient({'watch': '/repo'}, 'not-a-dict'),
+      r'^clock returned invalid response\.$',
+    ),
+    (
+      _StubClient({'watch': '/repo', 'relative_path': 123}),
+      r'^watch-project returned invalid relative_path\.$',
+    ),
+  ]
+  for client, pattern in cases:
+    monkeypatch.setattr(
+      'zero.watch.pywatchman.client',
+      lambda *, timeout, _c=client: _c,
+    )
+    with pytest.raises(WatchmanError, match=pattern):
+      PywatchmanSession(shm_dir)
+    assert client.closed is True

@@ -629,3 +629,36 @@ def test_nested_empty_assert_bullet_and_image_alt_text(
       3,
     ),
   ]
+
+
+def test_vendor_snapshot_scoping(shm_repo: Path) -> None:
+  _write(
+    shm_repo,
+    'README.md',
+    '# Root\n\n## Vendor\n\n[Vendor](vendor/README.md)\n',
+  )
+  _write(shm_repo, 'vendor/README.md', '# Vendor\n')
+  _write(shm_repo, 'vendor/dup.toml', 'version = 1\n')
+  _write(
+    shm_repo,
+    'vendor/foo-1.0.0/README.md',
+    '## Bad heading\n\n[broken](missing.md)\n',
+  )
+  _write(shm_repo, 'vendor/foo-1.0.0/notes.md', '### Skipped H3\n')
+  _write(shm_repo, 'vendor/foo-1.0.0/bad_test.md', 'not a companion\n')
+  _write(shm_repo, 'vendor/foo-1.0.0/nested/deep.md', 'orphan\n')
+  assert check_docs(shm_repo) == []
+
+  _write(shm_repo, 'vendor/README.md', '## Not H1\n')
+  assert check_docs(shm_repo) == [
+    Diagnostic('vendor/README.md', 'first heading must be H1, found H2', 1)
+  ]
+
+  _write(shm_repo, 'vendor/README.md', '# Vendor\n')
+  _write(shm_repo, 'vendor/extra.md', '# Extra\n')
+  assert check_docs(shm_repo) == [
+    Diagnostic(
+      'vendor/README.md',
+      'missing H2 index section linking to vendor/extra.md',
+    )
+  ]

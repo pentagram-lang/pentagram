@@ -15,6 +15,7 @@ from zero.lib import (
   Diagnostic,
   ZeroError,
   git_ls_files,
+  is_vendor_snapshot_path,
   parse_dot_test_companion_stem,
   parse_non_test_sibling_stem,
 )
@@ -54,6 +55,8 @@ def _inventoried_files(
   )
   kept: list[str] = []
   for rel in entries:
+    if is_vendor_snapshot_path(rel):
+      continue
     p = repo / rel
     try:
       st = p.stat()

@@ -9,6 +9,7 @@ from zero.lib import (
   Diagnostic,
   ZeroError,
   git_ls_files,
+  is_vendor_snapshot_path,
   parse_non_test_sibling_stem,
   parse_test_companion_stem,
 )
@@ -29,7 +30,7 @@ def check_repo_paths(paths: Sequence[str]) -> list[Diagnostic]:
   dir_stems: dict[tuple[str, ...], set[str]] = defaultdict(set)
   for rel in paths:
     parts = PurePosixPath(rel).parts
-    if not parts:
+    if not parts or is_vendor_snapshot_path(rel):
       continue
     stem = parse_non_test_sibling_stem(parts[-1])
     if stem is not None:
@@ -41,10 +42,11 @@ def check_repo_paths(paths: Sequence[str]) -> list[Diagnostic]:
     if not parts:
       continue
     dirs, name = parts[:-1], parts[-1]
+    in_vendor_snapshot = is_vendor_snapshot_path(rel)
     for d in dirs:
       if d in BANNED_DIRS:
         diags.append(Diagnostic(rel, f'prohibited agent directory {d!r}'))
-      elif 'test' in d.lower():
+      elif not in_vendor_snapshot and 'test' in d.lower():
         diags.append(
           Diagnostic(
             rel,
@@ -55,7 +57,7 @@ def check_repo_paths(paths: Sequence[str]) -> list[Diagnostic]:
       diags.append(
         Diagnostic(rel, f'prohibited agent instruction file {name!r}')
       )
-    if 'test' in name.lower():
+    if not in_vendor_snapshot and 'test' in name.lower():
       stem = parse_test_companion_stem(name)
       if stem is None:
         diags.append(

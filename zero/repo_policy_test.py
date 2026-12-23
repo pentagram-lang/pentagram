@@ -191,3 +191,50 @@ def test_check_repo_policy_lstat_permission_error_fails_closed(
     ZeroError, match=r'Failed to stat secret\.md: .*denied'
   ):
     check_repo_policy(repo, inventory=['secret.md'])
+
+
+def test_vendor_snapshot_policy_scoping() -> None:
+  paths = [
+    'vendor/README.md',
+    'vendor/dup.toml',
+    'vendor/test.md',
+    'vendor/foo-1.0.0/tests/helper.rs',
+    'vendor/foo-1.0.0/src/test_helper.rs',
+    'vendor/foo-1.0.0/src/foo_test.rs',
+    'vendor/foo-1.0.0/AGENTS.md',
+    'vendor/foo-1.0.0/.claude/foo',
+    'vendor/foo-1.0.0/tests/.gemini/CLAUDE.md',
+    'vendor/AGENTS.md',
+    'vendor/.codex/config.toml',
+  ]
+  assert check_repo_paths(paths) == [
+    Diagnostic(
+      'vendor/test.md',
+      "invalid test filename 'test.md'; "
+      'expected <stem>_test.<ext> or <stem>.test.<ext>',
+    ),
+    Diagnostic(
+      'vendor/foo-1.0.0/AGENTS.md',
+      "prohibited agent instruction file 'AGENTS.md'",
+    ),
+    Diagnostic(
+      'vendor/foo-1.0.0/.claude/foo',
+      "prohibited agent directory '.claude'",
+    ),
+    Diagnostic(
+      'vendor/foo-1.0.0/tests/.gemini/CLAUDE.md',
+      "prohibited agent directory '.gemini'",
+    ),
+    Diagnostic(
+      'vendor/foo-1.0.0/tests/.gemini/CLAUDE.md',
+      "prohibited agent instruction file 'CLAUDE.md'",
+    ),
+    Diagnostic(
+      'vendor/AGENTS.md',
+      "prohibited agent instruction file 'AGENTS.md'",
+    ),
+    Diagnostic(
+      'vendor/.codex/config.toml',
+      "prohibited agent directory '.codex'",
+    ),
+  ]

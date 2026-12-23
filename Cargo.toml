@@ -10,6 +10,7 @@ members = [
   "boot/shell",
   "boot/tst",
 ]
+exclude = ["vendor"]
 resolver = "2"
 
 [workspace.package]
@@ -23,8 +24,8 @@ repository = "https://github.com/pentagram-lang/pentagram"
 description = "The Pentagram programming language"
 
 [workspace.dependencies]
-anyhow = "1.0"
-blake3 = "1.5"
+anyhow = { version = "1.0", default-features = false, features = ["std"] }
+blake3 = { version = "1.5", default-features = false, features = ["std"] }
 boot_analyze = { path = "boot/analyze" }
 boot_db = { path = "boot/db" }
 boot_engine = { path = "boot/engine" }
@@ -33,46 +34,46 @@ boot_lex = { path = "boot/lex" }
 boot_parse = { path = "boot/parse" }
 boot_resolve = { path = "boot/resolve" }
 boot_tst = { path = "boot/tst" }
-clap = { version = "4.5", features = ["derive"] }
-pretty_assertions = "1.4"
-rustyline-async = "0.4"
-tokio = { version = "1.43", features = ["full"] }
-watchman_client = "0.9"
+clap = { version = "4.5", default-features = false, features = ["color", "derive", "error-context", "help", "std", "suggestions", "usage"] }
+pretty_assertions = { version = "1.4", default-features = false, features = ["std"] }
+rustyline-async = { version = "0.4", default-features = false, features = ["emacs"] }
+tokio = { version = "1.43", default-features = false, features = ["fs", "macros", "rt-multi-thread"] }
+watchman_client = { version = "0.9", features = [] }
 
 [workspace.lints.rust]
-future-incompatible = "warn"
-let-underscore = "warn"
-nonstandard-style = "warn"
-refining-impl-trait = "warn"
+future_incompatible = "warn"
+let_underscore = "warn"
+nonstandard_style = "warn"
+refining_impl_trait = "warn"
 unused = { level = "warn", priority = -1 }
 
 # Allowed by default
-absolute-paths-not-starting-with-crate = "warn"
-dead-code = "warn"
-deprecated-in-future = "warn"
-elided-lifetimes-in-paths = "warn"
-explicit-outlives-requirements = "warn"
-ffi-unwind-calls = "warn"
-keyword-idents = "warn"
-macro-use-extern-crate = "warn"
-meta-variable-misuse = "warn"
-missing-abi = "warn"
-missing-copy-implementations = "warn"
-missing-debug-implementations = "warn"
-single-use-lifetimes = "warn"
-trivial-casts = "warn"
-trivial-numeric-casts = "warn"
-unit-bindings = "warn"
-unreachable-pub = "warn"
-unsafe-code = "warn"
-unsafe-op-in-unsafe-fn = "warn"
-unused-crate-dependencies = "warn"
-unused-extern-crates = "warn"
-unused-import-braces = "warn"
-unused-lifetimes = "warn"
-unused-macro-rules = "warn"
-unused-qualifications = "warn"
-variant-size-differences = "warn"
+absolute_paths_not_starting_with_crate = "warn"
+dead_code = "warn"
+deprecated_in_future = "warn"
+elided_lifetimes_in_paths = "warn"
+explicit_outlives_requirements = "warn"
+ffi_unwind_calls = "warn"
+keyword_idents = "warn"
+macro_use_extern_crate = "warn"
+meta_variable_misuse = "warn"
+missing_abi = "warn"
+missing_copy_implementations = "warn"
+missing_debug_implementations = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
+unreachable_pub = "warn"
+unsafe_code = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+unused_crate_dependencies = "warn"
+unused_extern_crates = "warn"
+unused_import_braces = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+unused_qualifications = "warn"
+variant_size_differences = "warn"
 
 [workspace.lints.clippy]
 cargo = { level = "warn", priority = -1 }
@@ -102,3 +103,102 @@ pub_without_shorthand = "warn"
 self_named_module_files = "warn"
 try_err = "warn"
 unwrap_in_result = "warn"
+
+[patch.crates-io]
+ansi-width = { path = "vendor/ansi-width-0.1.0" }
+anstream = { path = "vendor/anstyle-1.0.13/crates/anstream" }
+anstyle = { path = "vendor/anstyle-1.0.13/crates/anstyle" }
+anstyle-parse = { path = "vendor/anstyle-1.0.13/crates/anstyle-parse" }
+anstyle-query = { path = "vendor/anstyle-1.0.13/crates/anstyle-query" }
+anstyle-wincon = { path = "vendor/anstyle-1.0.13/crates/anstyle-wincon" }
+anyhow = { path = "vendor/anyhow-1.0.100" }
+arrayref = { path = "vendor/arrayref-0.3.9" }
+arrayvec = { path = "vendor/arrayvec-0.7.6" }
+bitflags = { path = "vendor/bitflags-2.10.0" }
+blake3 = { path = "vendor/blake3-1.8.2" }
+byteorder = { path = "vendor/byteorder-1.5.0" }
+bytes = { path = "vendor/bytes-1.11.0" }
+cc = { path = "vendor/cc-rs-1.2.50" }
+cfg-if = { path = "vendor/cfg-if-1.0.4" }
+clap = { path = "vendor/clap-4.5.53" }
+clap_builder = { path = "vendor/clap-4.5.53/clap_builder" }
+clap_derive = { path = "vendor/clap-4.5.53/clap_derive" }
+clap_lex = { path = "vendor/clap-4.5.53/clap_lex" }
+colorchoice = { path = "vendor/anstyle-1.0.13/crates/colorchoice" }
+constant_time_eq = { path = "vendor/constant_time_eq-0.3.1" }
+convert_case = { path = "vendor/convert_case-0.10.0" }
+crossterm = { path = "vendor/crossterm-0.29.0" }
+crossterm_winapi = { path = "vendor/crossterm_winapi-0.9.1" }
+derive_more = { path = "vendor/derive_more-2.1.0" }
+derive_more-impl = { path = "vendor/derive_more-2.1.0/impl" }
+diff = { path = "vendor/diff-0.1.13" }
+document-features = { path = "vendor/document-features-0.2.12" }
+errno = { path = "vendor/errno-0.3.14" }
+find-msvc-tools = { path = "vendor/cc-rs-1.2.50/find-msvc-tools" }
+futures = { path = "vendor/futures-rs-0.3.31/futures" }
+futures-channel = { path = "vendor/futures-rs-0.3.31/futures-channel" }
+futures-core = { path = "vendor/futures-rs-0.3.31/futures-core" }
+futures-executor = { path = "vendor/futures-rs-0.3.31/futures-executor" }
+futures-io = { path = "vendor/futures-rs-0.3.31/futures-io" }
+futures-macro = { path = "vendor/futures-rs-0.3.31/futures-macro" }
+futures-sink = { path = "vendor/futures-rs-0.3.31/futures-sink" }
+futures-task = { path = "vendor/futures-rs-0.3.31/futures-task" }
+futures-util = { path = "vendor/futures-rs-0.3.31/futures-util" }
+heck = { path = "vendor/heck-0.5.0" }
+is_terminal_polyfill = { path = "vendor/is_terminal_polyfill-1.70.2" }
+libc = { path = "vendor/libc-0.2.178" }
+linux-raw-sys = { path = "vendor/linux-raw-sys-0.11.0" }
+litrs = { path = "vendor/litrs-1.0.0" }
+lock_api = { path = "vendor/parking_lot-0.12.5/lock_api" }
+log = { path = "vendor/log-0.4.29" }
+maplit = { path = "vendor/maplit-1.0.2" }
+memchr = { path = "vendor/memchr-2.7.6" }
+mio = { path = "vendor/mio-1.1.1" }
+once_cell_polyfill = { path = "vendor/once_cell_polyfill-1.70.2" }
+parking_lot = { path = "vendor/parking_lot-0.12.5" }
+parking_lot_core = { path = "vendor/parking_lot-0.12.5/core" }
+pin-project = { path = "vendor/pin-project-1.1.10" }
+pin-project-internal = { path = "vendor/pin-project-1.1.10/pin-project-internal" }
+pin-project-lite = { path = "vendor/pin-project-lite-0.2.16" }
+pin-utils = { path = "vendor/pin-utils-0.1.0" }
+pretty_assertions = { path = "vendor/pretty_assertions-1.4.1/pretty_assertions" }
+proc-macro2 = { path = "vendor/proc-macro2-1.0.103" }
+quote = { path = "vendor/quote-1.0.42" }
+redox_syscall = { path = "vendor/redox_syscall-0.5.18" }
+rustc_version = { path = "vendor/rustc_version-0.4.1" }
+rustix = { path = "vendor/rustix-1.1.2" }
+rustyline-async = { path = "vendor/rustyline-async-0.4.7" }
+scopeguard = { path = "vendor/scopeguard-1.2.0" }
+semver = { path = "vendor/semver-1.0.27" }
+serde = { path = "vendor/serde-1.0.228/serde" }
+serde_bser = { path = "vendor/watchman-0.9.0/watchman/rust/serde_bser" }
+serde_bytes = { path = "vendor/serde_bytes-0.11.19" }
+serde_core = { path = "vendor/serde-1.0.228/serde_core" }
+serde_derive = { path = "vendor/serde-1.0.228/serde_derive" }
+shlex = { path = "vendor/shlex-1.3.0" }
+signal-hook = { path = "vendor/signal-hook-0.3.18" }
+signal-hook-mio = { path = "vendor/signal-hook-0.3.18/signal-hook-mio" }
+signal-hook-registry = { path = "vendor/signal-hook-0.3.18/signal-hook-registry" }
+slab = { path = "vendor/slab-0.4.11" }
+smallvec = { path = "vendor/smallvec-1.15.1" }
+socket2 = { path = "vendor/socket2-0.6.3" }
+strsim = { path = "vendor/strsim-0.11.1" }
+syn = { path = "vendor/syn-2.0.111" }
+thingbuf = { path = "vendor/thingbuf-0.1.6" }
+thiserror = { path = "vendor/thiserror-2.0.17" }
+thiserror-impl = { path = "vendor/thiserror-2.0.17/impl" }
+tokio = { path = "vendor/tokio-1.48.0/tokio" }
+tokio-macros = { path = "vendor/tokio-1.48.0/tokio-macros" }
+tokio-util = { path = "vendor/tokio-1.48.0/tokio-util" }
+unicode-ident = { path = "vendor/unicode-ident-1.0.22" }
+unicode-segmentation = { path = "vendor/unicode-segmentation-1.12.0" }
+unicode-width = { path = "vendor/unicode-width-0.1.14" }
+utf8parse = { path = "vendor/vte-0.2.2/utf8parse" }
+wasi = { path = "vendor/wasi-0.11.1+wasi-snapshot-preview1" }
+watchman_client = { path = "vendor/watchman-0.9.0/watchman/rust/watchman_client" }
+winapi = { path = "vendor/winapi-rs-0.3.9" }
+winapi-i686-pc-windows-gnu = { path = "vendor/winapi-rs-0.3.9/i686" }
+winapi-x86_64-pc-windows-gnu = { path = "vendor/winapi-rs-0.3.9/x86_64" }
+windows-link = { path = "vendor/windows-rs-0.61.2/crates/libs/link" }
+windows-sys = { path = "vendor/windows-rs-0.61.2/crates/libs/sys" }
+yansi = { path = "vendor/yansi-1.0.1" }

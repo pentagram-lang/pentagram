@@ -20,6 +20,8 @@ from zero.lib import (
   dprint_cmd,
   find_repo_root,
   git_ls_files,
+  git_ls_untracked,
+  is_vendor_snapshot_path,
   nix_files,
   nix_fmt_cmd,
   parse_dot_test_companion_stem,
@@ -114,12 +116,21 @@ def test_git_ls_files_and_nix_files(
   repo = shm_dir / 'repo'
   env = scrub_git_environ(monkeypatch, home)
   init_git_repo(repo, env=env)
-  (repo / '.gitignore').write_text('ignored.nix\n', encoding='utf-8')
+  (repo / '.gitignore').write_text(
+    'ignored.nix\nvendor/ignored.o\n', encoding='utf-8'
+  )
   (repo / 'a.nix').write_text('{}\n', encoding='utf-8')
   (repo / 'deleted.nix').write_text('{}\n', encoding='utf-8')
   (repo / 'ignored.nix').write_text('{}\n', encoding='utf-8')
   (repo / 'sub').mkdir()
   (repo / 'sub' / 'b.nix').write_text('{}\n', encoding='utf-8')
+  (repo / 'vendor').mkdir()
+  (repo / 'vendor' / 'top.nix').write_text('{}\n', encoding='utf-8')
+  (repo / 'vendor' / 'ignored.o').write_text('bin\n', encoding='utf-8')
+  (repo / 'vendor' / 'foo-1.0.0').mkdir()
+  (repo / 'vendor' / 'foo-1.0.0' / 'flake.nix').write_text(
+    '{}\n', encoding='utf-8'
+  )
   (repo / 'link.nix').symlink_to('a.nix')
   (repo / 'readme.md').write_text('# Hi\n', encoding='utf-8')
 
@@ -134,9 +145,16 @@ def test_git_ls_files_and_nix_files(
     'link.nix',
     'readme.md',
     'sub/b.nix',
+    'vendor/foo-1.0.0/flake.nix',
+    'vendor/top.nix',
   ]
-  assert nix_files(repo, inv) == ['a.nix', 'sub/b.nix']
-  assert nix_files(repo) == ['a.nix', 'sub/b.nix']
+  assert git_ls_untracked(repo, 'vendor') == [
+    'vendor/foo-1.0.0/flake.nix',
+    'vendor/ignored.o',
+    'vendor/top.nix',
+  ]
+  assert nix_files(repo, inv) == ['a.nix', 'sub/b.nix', 'vendor/top.nix']
+  assert nix_files(repo) == ['a.nix', 'sub/b.nix', 'vendor/top.nix']
 
   (repo / 'plain.txt').write_text('file', encoding='utf-8')
   assert nix_files(repo, ['plain.txt/missing.nix']) == []
@@ -154,6 +172,27 @@ def test_git_ls_files_and_nix_files(
     nix_files(repo, ['a.nix'])
 
 
+def test_is_vendor_snapshot_path() -> None:
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0/Cargo.toml') is True
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0/src/lib.rs') is True
+  assert is_vendor_snapshot_path('./vendor/foo-1.0.0/a.md') is True
+  assert is_vendor_snapshot_path('vendor/.claude/foo') is True
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0/./a.rs') is True
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0/sub/../lib.rs') is True
+
+  assert is_vendor_snapshot_path('vendor/README.md') is False
+  assert is_vendor_snapshot_path('vendor/dup.toml') is False
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0') is False
+  assert is_vendor_snapshot_path('vendor') is False
+  assert is_vendor_snapshot_path('vendor/') is False
+  assert is_vendor_snapshot_path('vendor/a/../README.md') is False
+  assert is_vendor_snapshot_path('vendor/../foo/bar.md') is False
+  assert is_vendor_snapshot_path('vendor/foo-1.0.0/..') is False
+  assert is_vendor_snapshot_path('sub/vendor/foo-1.0.0/a.md') is False
+  assert is_vendor_snapshot_path('/vendor/foo-1.0.0/a.md') is False
+  assert is_vendor_snapshot_path('') is False
+
+
 def test_run_cmd_oserror_and_git_ls_files_error(
   capsys: pytest.CaptureFixture[str],
   shm_dir: Path,
@@ -166,7 +205,7 @@ def test_run_cmd_oserror_and_git_ls_files_error(
 
   non_git = shm_dir / 'plain'
   non_git.mkdir()
-  with pytest.raises(ZeroError, match='git ls-files failed'):
+  with pytest.raises(ZeroError, match='Failed to run git ls-files:'):
     git_ls_files(non_git)
 
   def bad_utf8_run(
@@ -178,7 +217,7 @@ def test_run_cmd_oserror_and_git_ls_files_error(
     )
 
   monkeypatch.setattr('zero.lib.subprocess.run', bad_utf8_run)
-  with pytest.raises(ZeroError, match='git ls-files failed'):
+  with pytest.raises(ZeroError, match='Failed to run git ls-files:'):
     git_ls_files(shm_dir)
 
 
@@ -226,6 +265,8 @@ def test_filename_grammar_and_command_builders() -> None:
   assert clippy_cmd('boot_shell') == (
     'cargo',
     'clippy',
+    '--offline',
+    '--locked',
     '-p',
     'boot_shell',
     '--all-targets',
@@ -279,6 +320,8 @@ def test_filename_grammar_and_command_builders() -> None:
     '--config',
     'build.rustflags=["-D", "warnings"]',
     'test',
+    '--offline',
+    '--locked',
     '--',
     '-Z',
     'unstable-options',
@@ -289,6 +332,8 @@ def test_filename_grammar_and_command_builders() -> None:
     '--config',
     'build.rustflags=["-D", "warnings"]',
     'test',
+    '--offline',
+    '--locked',
     '-p',
     'boot_shell',
     't',
@@ -302,6 +347,8 @@ def test_filename_grammar_and_command_builders() -> None:
   assert core_test_cmd() == (
     'cargo',
     'run',
+    '--offline',
+    '--locked',
     '-p',
     'boot_shell',
     '--',
@@ -311,6 +358,8 @@ def test_filename_grammar_and_command_builders() -> None:
   assert core_test_cmd('core/math.test.penta') == (
     'cargo',
     'run',
+    '--offline',
+    '--locked',
     '-p',
     'boot_shell',
     '--',

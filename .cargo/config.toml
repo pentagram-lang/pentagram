@@ -1,0 +1,8 @@
+[net]
+offline = true
+
+[unstable]
+profile-rustflags = true
+
+[profile.dev.package."*"]
+rustflags = ["--cap-lints", "allow"]

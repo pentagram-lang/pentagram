@@ -28,14 +28,24 @@ def test_run_boot_forwards_args() -> None:
     run_boot(['--watch', 'core'], execvp=_fake_execvp)
   assert (exc_info.value.file, exc_info.value.argv) == (
     'cargo',
-    ['cargo', 'run', '-p', 'boot_shell', '--', '--watch', 'core'],
+    [
+      'cargo',
+      'run',
+      '--offline',
+      '--locked',
+      '-p',
+      'boot_shell',
+      '--',
+      '--watch',
+      'core',
+    ],
   )
 
   with pytest.raises(_ExecCalled) as empty_exc:
     run_boot([], execvp=_fake_execvp)
   assert (empty_exc.value.file, empty_exc.value.argv) == (
     'cargo',
-    ['cargo', 'run', '-p', 'boot_shell', '--'],
+    ['cargo', 'run', '--offline', '--locked', '-p', 'boot_shell', '--'],
   )
 
 
@@ -52,7 +62,16 @@ def test_run_boot_chdirs_to_repo_and_wraps_os_error(
       assert exc_info.value.cwd == repo.resolve()
       assert (exc_info.value.file, exc_info.value.argv) == (
         'cargo',
-        ['cargo', 'run', '-p', 'boot_shell', '--', '--help'],
+        [
+          'cargo',
+          'run',
+          '--offline',
+          '--locked',
+          '-p',
+          'boot_shell',
+          '--',
+          '--help',
+        ],
       )
     finally:
       os.chdir(prev)

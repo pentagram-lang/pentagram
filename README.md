@@ -30,6 +30,10 @@ The [bootstrap workspace](boot/README.md) (`boot/`) implements Pentagram's early
 
 The [core library](core/README.md) (`core/`) collects Pentagram's initial `.penta` programs and language tests (`*.test.penta`), exercised through the bootstrap shell with `0 check test` and watched via `0 watch`. Contributors turn there when working on core language behaviour or authoring `.penta` test cases.
 
+## Vendored dependencies
+
+[Vendored dependencies](vendor/README.md) (`vendor/`) holds upstream Git snapshots of `boot/`'s third-party Rust crates for offline, locked Cargo builds, validated with `0 check vendor`.
+
 ## Subtractive design
 
 [Subtractive design](rm/README.md) governs how contributors keep the repository limited to what the current system requires, removing unused material rather than preserving speculative support. It applies whenever a change adds, reshapes, or repairs code, documentation, or supporting configuration.

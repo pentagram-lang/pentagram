@@ -16,7 +16,7 @@ Run a manual code verification of `0 watch` against the live host Watchman daemo
 
 - `0 watch` connects to the live Watchman daemon without `Watchman error:` diagnostics, passes `[PASS] boot-shell-build`, and spawns `target/debug/boot_shell test --watch core`.
 - The `.py` edit triggers one timed `watch-iteration` running `py-fmt`, `py-lint`, `type`, and `ztest` as a single-process `pytest` subprocess (`pytest zero`, without `-n auto`), completing with `[PASS] watch-iteration`.
-- The `.penta` edit triggers live `boot_shell` test output without re-running `cargo build -p boot_shell`.
+- The `.penta` edit triggers live `boot_shell` test output without re-running `cargo build --offline --locked -p boot_shell`.
 - Sending `SIGINT` causes `0 watch` to exit with code `0` and terminates the recorded `boot_shell` child process with no orphan process remaining.
 
 ## Live stale boot_shell teardown and unbuilt .penta notice

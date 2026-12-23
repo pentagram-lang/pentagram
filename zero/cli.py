@@ -41,6 +41,7 @@ from zero.lib import (
   ty_check_cmd,
 )
 from zero.repo_policy import check_repo_policy
+from zero.vendor import check_vendor
 from zero.watch import run_watch
 
 
@@ -287,6 +288,10 @@ def do_check_doc(
   return _run_diag_check('doc-lint', lambda: check_docs(repo, inventory))
 
 
+def do_check_vendor(repo: Path) -> bool:
+  return _run_diag_check('vendor', lambda: check_vendor(repo))
+
+
 def do_check_commit(repo: Path) -> bool:
   def _step() -> bool:
     try:
@@ -338,22 +343,30 @@ def do_check_pytest(
   suite_dir = PYTEST_SUITE_DIRS[suite]
   rewritten = [validate_nodeid(suite_dir, nid) for nid in nodeids]
   filtered = bool(keyword or marker or rewritten)
-  test_count = (
-    count_pytest_tests(repo, suite_dir)
-    if parallel is None and not filtered
-    else None
-  )
-  cmd = list(
-    pytest_cmd(
-      suite,
-      keyword=keyword,
-      marker=marker,
-      targets=rewritten,
-      parallel=parallel,
-      test_count=test_count,
+
+  def _step() -> bool:
+    try:
+      test_count = (
+        count_pytest_tests(repo, suite_dir)
+        if parallel is None and not filtered
+        else None
+      )
+    except ZeroError as err:
+      click.echo(f'Error: {err}', err=True)
+      return False
+    cmd = list(
+      pytest_cmd(
+        suite,
+        keyword=keyword,
+        marker=marker,
+        targets=rewritten,
+        parallel=parallel,
+        test_count=test_count,
+      )
     )
-  )
-  return run_timed_cmd(suite, cmd, cwd=repo, runner=runner)
+    return runner(cmd, repo) == 0
+
+  return timed_step(suite, _step)
 
 
 def do_check_btest(
@@ -446,6 +459,7 @@ def do_check_all(
       lambda: do_check_type(repo, runner),
       policy_step,
       doc_step,
+      lambda: do_check_vendor(repo),
       lambda: do_check_pytest('ztest', repo, runner=runner),
       lambda: do_check_pytest('ptest', repo, runner=runner),
       lambda: do_check_btest(repo, runner=runner),
@@ -631,6 +645,7 @@ def fix_lint_cmd(ctx: click.Context, package: str | None) -> None:
     'l': 'lint',
     'p': 'policy',
     'd': 'doc',
+    'v': 'vendor',
     'bt': 'btest',
     't': 'test',
     'm': 'commit',
@@ -705,6 +720,19 @@ def check_policy_cmd(ctx: click.Context) -> None:
 @click.pass_context
 def check_doc_cmd(ctx: click.Context) -> None:
   _exit_on_fail(do_check_doc(_repo(ctx)))
+
+
+@check_group.command(
+  'vendor',
+  help=(
+    'Validate vendored Cargo snapshots, dup.toml, hygiene, '
+    'manifest closure, and SPDX licences.'
+  ),
+  short_help='Validate vendored Cargo snapshots and closure.',
+)
+@click.pass_context
+def check_vendor_cmd(ctx: click.Context) -> None:
+  _exit_on_fail(do_check_vendor(_repo(ctx)))
 
 
 def _pytest_command(suite: str, description: str) -> click.Command:

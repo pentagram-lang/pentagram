@@ -1,0 +1,27 @@
+load("@fbcode_macros//build_defs:python_binary.bzl", "python_binary")
+
+oncall("scm_client_infra")
+
+python_binary(
+    name = "watchman-make",
+    main_function = "pywatchman.watchman_make.main",
+    deps = ["//watchman/python/pywatchman:pywatchman"],
+)
+
+python_binary(
+    name = "watchman-wait",
+    main_function = "pywatchman.watchman_wait.main",
+    deps = ["//watchman/python/pywatchman:pywatchman"],
+)
+
+python_binary(
+    name = "watchman-diag",
+    main_function = "pywatchman.watchman_diag.main",
+    deps = ["//watchman/python/pywatchman:pywatchman"],
+)
+
+python_binary(
+    name = "watchman-replicate-subscription",
+    main_function = "pywatchman.watchman_replicate_subscription.main",
+    deps = ["//watchman/python/pywatchman:pywatchman"],
+)

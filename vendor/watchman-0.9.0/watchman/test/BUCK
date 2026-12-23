@@ -1,0 +1,483 @@
+load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")
+load("@fbcode_macros//build_defs:cpp_unittest.bzl", "cpp_unittest")
+load("@fbsource//tools/build_defs/testinfra:network_access_utils.bzl", "network_access_utils")
+
+oncall("scm_client_infra")
+
+cpp_unittest(
+    name = "art",
+    srcs = [
+        "ArtTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly/logging:logging",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman/thirdparty/libart/src:art",
+    ],
+)
+
+cpp_unittest(
+    name = "eden_sha1",
+    srcs = ["EdenSha1Test.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:eden_sha1",
+        "//watchman:query",
+    ],
+)
+
+cpp_unittest(
+    name = "ignore",
+    srcs = [
+        "IgnoreTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:sys_time",
+        "//watchman:ignore",
+        "//watchman:prelude",
+    ],
+)
+
+cpp_unittest(
+    name = "inmemoryview",
+    srcs = ["InMemoryViewTest.cpp"],
+    network_access = network_access_utils.none(),
+    supports_static_listing = False,
+    deps = [
+        "fbsource//xplat/folly/executors:manual_executor",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:inmemoryview",
+        "//watchman:query",
+        "//watchman:root",
+        "//watchman:view",
+        "//watchman:watcher",
+        "//watchman/fs:fd",
+        "//watchman/test/lib:lib",
+    ],
+)
+
+cpp_unittest(
+    name = "failstostart",
+    srcs = ["FailsToStartViewTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/executors:manual_executor",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:inmemoryview",
+        "//watchman:query",
+        "//watchman:root",
+        "//watchman:view",
+        "//watchman:watcher",
+        "//watchman/fs:fd",
+        "//watchman/test/lib:lib",
+    ],
+)
+
+cpp_unittest(
+    name = "json",
+    srcs = ["JsonTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "serde",
+    srcs = ["SerdeTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:serde",
+    ],
+)
+
+cpp_binary(
+    name = "json-bench",
+    srcs = ["JsonBenchmark.cpp"],
+    deps = [
+        "fbsource//third-party/benchmark:benchmark",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "pendingcollection",
+    srcs = [
+        "PendingCollectionTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/logging:logging",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:logging",
+        "//watchman:pending",
+    ],
+)
+
+cpp_unittest(
+    name = "perfsample",
+    srcs = [
+        "PerfSampleTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:config",
+        "//watchman:perf_sample",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "fsdetect",
+    srcs = [
+        "FSDetectTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman/fs:fd",
+    ],
+)
+
+cpp_unittest(
+    name = "clockspec",
+    srcs = ["ClockSpecTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:clock",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "string",
+    srcs = [
+        "StringTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:string",
+    ],
+)
+
+cpp_unittest(
+    name = "structured_logger_exit",
+    srcs = ["StructuredLoggerExitTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman/telemetry:telemetry",
+    ],
+)
+
+cpp_unittest(
+    name = "log",
+    srcs = ["LogTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:logging",
+    ],
+)
+
+cpp_unittest(
+    name = "pdu",
+    srcs = ["PduTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:unit",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:pdu",
+        "//watchman:stream",
+        "//watchman/fs:fd",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "bser",
+    srcs = [
+        "BserTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/logging:logging",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:sys_mman",  # @manual
+        "//watchman:bser",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "wildmatch",
+    srcs = [
+        "WildmatchTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:string",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:prelude",
+        "//watchman/thirdparty/jansson:jansson",
+        "//watchman/thirdparty/wildmatch:wildmatch",
+    ],
+)
+
+cpp_unittest(
+    name = "childproc",
+    srcs = [
+        "ChildProcTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:windows",  # @manual
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:child_process",
+    ],
+)
+
+cpp_unittest(
+    name = "result",
+    srcs = [
+        "ResultTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:result",
+    ],
+)
+
+cpp_unittest(
+    name = "ringbuffer",
+    srcs = ["RingBufferTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:util",
+    ],
+)
+
+cpp_unittest(
+    name = "cache",
+    srcs = [
+        "CacheTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/executors:manual_executor",
+        "fbsource//xplat/folly/init:init",
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:util",
+    ],
+)
+
+cpp_unittest(
+    name = "maputil",
+    srcs = [
+        "MapUtilTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:string",
+        "//watchman:util",
+    ],
+)
+
+cpp_unittest(
+    name = "mercurial",
+    srcs = [
+        "MercurialTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:stdlib",
+        "fbsource//xplat/folly/testing:test_util",
+        "//watchman:config",
+        "//watchman:scm",
+    ],
+)
+
+cpp_unittest(
+    name = "localsavedstateinterface",
+    srcs = [
+        "LocalSavedStateInterfaceTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:errors",
+        "//watchman/saved_state:saved_state",
+        "//watchman/test/lib:lib",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "globupperbound",
+    srcs = [
+        "GlobUpperBoundTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    supports_static_listing = False,
+    deps = [
+        "fbsource//third-party/fmt:fmt",
+        "fbsource//xplat/folly/portability:gmock",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:parse",
+        "//watchman:query",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "returnonlyfiles",
+    srcs = [
+        "ReturnOnlyFilesTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gmock",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:parse",
+        "//watchman:query",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "suffixquery",
+    srcs = [
+        "SuffixQueryTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gmock",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:parse",
+        "//watchman:query",
+        "//watchman/thirdparty/jansson:jansson",
+    ],
+)
+
+cpp_unittest(
+    name = "close_random_fds",
+    srcs = [
+        "CloseRandomFdsTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:fcntl",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:unistd",
+        "//watchman:close_random_fds",
+    ],
+)
+
+cpp_unittest(
+    name = "pathutils",
+    srcs = [
+        "PathUtilsTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:exception",
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:random",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:stdlib",
+        "fbsource//xplat/folly/portability:sys_types",
+        "fbsource//xplat/folly/portability:unistd",
+        "fbsource//xplat/folly/testing:test_util",
+        "fbsource//xplat/folly/testing:test_utils",
+        "//watchman:pathutils",
+    ],
+)
+
+cpp_unittest(
+    name = "sanity_check",
+    srcs = ["SanityCheckTest.cpp"],
+    compatible_with = [
+        "ovr_config//os:linux",
+    ],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/io:fs_util",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:unistd",
+        "fbsource//xplat/folly/testing:test_util",
+        "//watchman:watchmanlib",
+    ],
+)
+
+cpp_unittest(
+    name = "watcherselectiondarwin",
+    srcs = [
+        "WatcherSelectionDarwinTest.cpp",
+    ],
+    network_access = network_access_utils.none(),
+    supports_static_listing = False,
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:command_registry",
+        "//watchman:config",
+        "//watchman:config_h",
+        "//watchman:root",
+        "//watchman:watchmanlib",
+        "//watchman/test/lib:lib",
+    ],
+)
+
+cpp_unittest(
+    name = "crawl_other_mounts",
+    srcs = ["CrawlOtherMountsTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly/portability:gtest",
+        "//watchman:inmemoryview",
+        "//watchman:query",
+        "//watchman:root",
+        "//watchman/test/lib:lib",
+    ],
+)
+
+cpp_unittest(
+    name = "watchman_config",
+    srcs = ["WatchmanConfigTest.cpp"],
+    network_access = network_access_utils.none(),
+    deps = [
+        "fbsource//xplat/folly:file_util",
+        "fbsource//xplat/folly:portability",
+        "fbsource//xplat/folly:scope_guard",
+        "fbsource//xplat/folly/portability:gtest",
+        "fbsource//xplat/folly/portability:stdlib",
+        "fbsource//xplat/folly/testing:test_util",
+        "//watchman:config",
+        "//watchman:string",
+    ],
+)
