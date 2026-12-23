@@ -1,0 +1,14 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "pretty_assertions",
+    version = "1.4.1",
+    edition = "2018",
+    deps = [
+        "//:diff",
+        "//:yansi",
+    ],
+    features = [
+        "std",
+    ],
+)

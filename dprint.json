@@ -4,7 +4,8 @@
     "indentWidth": 2,
     "useTabs": false,
     "newLineKind": "lf",
-    "trailingCommas": "jsonc"
+    "trailingCommas": "jsonc",
+    "associations": ["**/.watchmanconfig"]
   },
   "markdown": {
     "lineWidth": 75,
@@ -15,8 +16,7 @@
     "lineWidth": 75,
     "indentWidth": 2,
     "useTabs": false,
-    "newLineKind": "lf",
-    "cargo.applyConventions": true
+    "newLineKind": "lf"
   },
   "excludes": ["vendor/*/"],
   "incremental": true

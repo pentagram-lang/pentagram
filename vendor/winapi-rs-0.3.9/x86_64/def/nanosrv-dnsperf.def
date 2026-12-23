@@ -1,5 +1,0 @@
-LIBRARY dnsperf.dll
-EXPORTS
-CloseDnsPerformanceData @3
-CollectDnsPerformanceData @2
-OpenDnsPerformanceData @1

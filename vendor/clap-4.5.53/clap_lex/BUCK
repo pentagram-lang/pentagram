@@ -1,0 +1,6 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "clap_lex",
+    version = "0.7.6",
+)

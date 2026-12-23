@@ -1,0 +1,6 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "litrs",
+    version = "1.0.0",
+)

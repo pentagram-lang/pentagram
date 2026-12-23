@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "pin-project-lite",
+    version = "0.2.16",
+    edition = "2018",
+)

@@ -1,0 +1,13 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "libc",
+    version = "0.2.178",
+    features = [
+        "default",
+        "std",
+    ],
+    rustc_flags = [
+        "--cfg=freebsd12",
+    ],
+)

@@ -1,4 +1,0 @@
-LIBRARY mfsrcsnk.dll
-EXPORTS
-MFCreateAVIMediaSink@16
-MFCreateWAVEMediaSink@12

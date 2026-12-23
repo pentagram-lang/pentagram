@@ -1,0 +1,12 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "tokio-macros",
+    version = "2.6.0",
+    proc_macro = True,
+    deps = [
+        "//:proc-macro2",
+        "//:quote",
+        "//:syn",
+    ],
+)

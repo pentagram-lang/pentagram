@@ -1,3 +1,0 @@
-LIBRARY CoreMessaging.dll
-EXPORTS
-CreateDispatcherQueueController@16

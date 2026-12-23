@@ -1,3 +1,0 @@
-LIBRARY HrtfApo.dll
-EXPORTS
-CreateHrtfApo @1

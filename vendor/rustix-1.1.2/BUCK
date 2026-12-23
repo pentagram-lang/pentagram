@@ -1,0 +1,41 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "rustix",
+    version = "1.1.2",
+    deps = [
+        "//:bitflags",
+        "//:libc",
+    ] + select({
+        "@prelude//os/constraints:macos": [],
+        "DEFAULT": [
+            "//:linux-raw-sys",
+        ],
+    }),
+    named_deps = {
+        "libc_errno": "//:errno",
+    },
+    features = [
+        "alloc",
+        "std",
+        "stdio",
+        "termios",
+    ],
+    rustc_flags = [
+        "--cfg=lower_upper_exp_for_non_zero",
+        "--cfg=rustc_diagnostics",
+        "--cfg=static_assertions",
+    ] + select({
+        "@prelude//os/constraints:macos": [
+            "--cfg=apple",
+            "--cfg=bsd",
+            "--cfg=libc",
+        ],
+        "DEFAULT": [
+            "--cfg=linux_kernel",
+            "--cfg=linux_like",
+            "--cfg=linux_raw",
+            "--cfg=linux_raw_dep",
+        ],
+    }),
+)

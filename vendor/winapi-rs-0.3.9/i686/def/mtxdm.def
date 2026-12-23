@@ -1,3 +1,0 @@
-LIBRARY MTxDM.dll
-EXPORTS
-GetDispenserManager

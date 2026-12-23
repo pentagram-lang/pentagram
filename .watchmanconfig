@@ -1,0 +1,16 @@
+{
+  "ignore_dirs": [
+    "/.buck-cache",
+    "/.buckd",
+    "/.devenv",
+    ".git",
+    ".jj",
+    "/.nix-cache",
+    "/.pytest_cache",
+    "/.ruff_cache",
+    "/.tmp",
+    "__pycache__",
+    "/buck-out",
+    "/result"
+  ]
+}

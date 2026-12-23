@@ -1,0 +1,19 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "tokio-util",
+    version = "0.7.16",
+    deps = [
+        "//:bytes",
+        "//:futures-core",
+        "//:futures-sink",
+        "//:pin-project-lite",
+        "//:tokio",
+    ],
+    features = [
+        "codec",
+        "default",
+        "io",
+        "io-util",
+    ],
+)

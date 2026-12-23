@@ -1,0 +1,13 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "lock_api",
+    version = "0.4.14",
+    deps = [
+        "//:scopeguard",
+    ],
+    features = [
+        "atomic_usize",
+        "default",
+    ],
+)

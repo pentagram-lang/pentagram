@@ -1,0 +1,561 @@
+load("//:rules.bzl", "alias")
+
+alias(
+    name = "ansi-width",
+    actual = "//ansi-width-0.1.0:ansi-width",
+)
+
+alias(
+    name = "ansi_width",
+    actual = "//ansi-width-0.1.0:ansi-width",
+)
+
+alias(
+    name = "anstream",
+    actual = "//anstyle-1.0.13/crates/anstream:anstream",
+)
+
+alias(
+    name = "anstyle",
+    actual = "//anstyle-1.0.13/crates/anstyle:anstyle",
+)
+
+alias(
+    name = "anstyle-parse",
+    actual = "//anstyle-1.0.13/crates/anstyle-parse:anstyle-parse",
+)
+
+alias(
+    name = "anstyle-query",
+    actual = "//anstyle-1.0.13/crates/anstyle-query:anstyle-query",
+)
+
+alias(
+    name = "anstyle_parse",
+    actual = "//anstyle-1.0.13/crates/anstyle-parse:anstyle-parse",
+)
+
+alias(
+    name = "anstyle_query",
+    actual = "//anstyle-1.0.13/crates/anstyle-query:anstyle-query",
+)
+
+alias(
+    name = "anyhow",
+    actual = "//anyhow-1.0.100:anyhow",
+)
+
+alias(
+    name = "arrayref",
+    actual = "//arrayref-0.3.9:arrayref",
+)
+
+alias(
+    name = "arrayvec",
+    actual = "//arrayvec-0.7.6:arrayvec",
+)
+
+alias(
+    name = "bitflags",
+    actual = "//bitflags-2.10.0:bitflags",
+)
+
+alias(
+    name = "blake3",
+    actual = "//blake3-1.8.2:blake3",
+)
+
+alias(
+    name = "byteorder",
+    actual = "//byteorder-1.5.0:byteorder",
+)
+
+alias(
+    name = "bytes",
+    actual = "//bytes-1.11.0:bytes",
+)
+
+alias(
+    name = "cfg-if",
+    actual = "//cfg-if-1.0.4:cfg-if",
+)
+
+alias(
+    name = "cfg_if",
+    actual = "//cfg-if-1.0.4:cfg-if",
+)
+
+alias(
+    name = "clap",
+    actual = "//clap-4.5.53:clap",
+)
+
+alias(
+    name = "clap_builder",
+    actual = "//clap-4.5.53/clap_builder:clap_builder",
+)
+
+alias(
+    name = "clap_derive",
+    actual = "//clap-4.5.53/clap_derive:clap_derive",
+)
+
+alias(
+    name = "clap_lex",
+    actual = "//clap-4.5.53/clap_lex:clap_lex",
+)
+
+alias(
+    name = "colorchoice",
+    actual = "//anstyle-1.0.13/crates/colorchoice:colorchoice",
+)
+
+alias(
+    name = "constant_time_eq",
+    actual = "//constant_time_eq-0.3.1:constant_time_eq",
+)
+
+alias(
+    name = "convert_case",
+    actual = "//convert_case-0.10.0:convert_case",
+)
+
+alias(
+    name = "crossterm",
+    actual = "//crossterm-0.29.0:crossterm",
+)
+
+alias(
+    name = "derive_more",
+    actual = "//derive_more-2.1.0:derive_more",
+)
+
+alias(
+    name = "derive_more-impl",
+    actual = "//derive_more-2.1.0/impl:derive_more-impl",
+)
+
+alias(
+    name = "derive_more_impl",
+    actual = "//derive_more-2.1.0/impl:derive_more-impl",
+)
+
+alias(
+    name = "diff",
+    actual = "//diff-0.1.13:diff",
+)
+
+alias(
+    name = "document-features",
+    actual = "//document-features-0.2.12:document-features",
+)
+
+alias(
+    name = "document_features",
+    actual = "//document-features-0.2.12:document-features",
+)
+
+alias(
+    name = "errno",
+    actual = "//errno-0.3.14:errno",
+)
+
+alias(
+    name = "futures",
+    actual = "//futures-rs-0.3.31/futures:futures",
+)
+
+alias(
+    name = "futures-channel",
+    actual = "//futures-rs-0.3.31/futures-channel:futures-channel",
+)
+
+alias(
+    name = "futures-core",
+    actual = "//futures-rs-0.3.31/futures-core:futures-core",
+)
+
+alias(
+    name = "futures-executor",
+    actual = "//futures-rs-0.3.31/futures-executor:futures-executor",
+)
+
+alias(
+    name = "futures-io",
+    actual = "//futures-rs-0.3.31/futures-io:futures-io",
+)
+
+alias(
+    name = "futures-macro",
+    actual = "//futures-rs-0.3.31/futures-macro:futures-macro",
+)
+
+alias(
+    name = "futures-sink",
+    actual = "//futures-rs-0.3.31/futures-sink:futures-sink",
+)
+
+alias(
+    name = "futures-task",
+    actual = "//futures-rs-0.3.31/futures-task:futures-task",
+)
+
+alias(
+    name = "futures-util",
+    actual = "//futures-rs-0.3.31/futures-util:futures-util",
+)
+
+alias(
+    name = "futures_channel",
+    actual = "//futures-rs-0.3.31/futures-channel:futures-channel",
+)
+
+alias(
+    name = "futures_core",
+    actual = "//futures-rs-0.3.31/futures-core:futures-core",
+)
+
+alias(
+    name = "futures_executor",
+    actual = "//futures-rs-0.3.31/futures-executor:futures-executor",
+)
+
+alias(
+    name = "futures_io",
+    actual = "//futures-rs-0.3.31/futures-io:futures-io",
+)
+
+alias(
+    name = "futures_macro",
+    actual = "//futures-rs-0.3.31/futures-macro:futures-macro",
+)
+
+alias(
+    name = "futures_sink",
+    actual = "//futures-rs-0.3.31/futures-sink:futures-sink",
+)
+
+alias(
+    name = "futures_task",
+    actual = "//futures-rs-0.3.31/futures-task:futures-task",
+)
+
+alias(
+    name = "futures_util",
+    actual = "//futures-rs-0.3.31/futures-util:futures-util",
+)
+
+alias(
+    name = "heck",
+    actual = "//heck-0.5.0:heck",
+)
+
+alias(
+    name = "is_terminal_polyfill",
+    actual = "//is_terminal_polyfill-1.70.2:is_terminal_polyfill",
+)
+
+alias(
+    name = "libc",
+    actual = "//libc-0.2.178:libc",
+)
+
+alias(
+    name = "linux-raw-sys",
+    actual = "//linux-raw-sys-0.11.0:linux-raw-sys",
+)
+
+alias(
+    name = "linux_raw_sys",
+    actual = "//linux-raw-sys-0.11.0:linux-raw-sys",
+)
+
+alias(
+    name = "litrs",
+    actual = "//litrs-1.0.0:litrs",
+)
+
+alias(
+    name = "lock_api",
+    actual = "//parking_lot-0.12.5/lock_api:lock_api",
+)
+
+alias(
+    name = "log",
+    actual = "//log-0.4.29:log",
+)
+
+alias(
+    name = "maplit",
+    actual = "//maplit-1.0.2:maplit",
+)
+
+alias(
+    name = "memchr",
+    actual = "//memchr-2.7.6:memchr",
+)
+
+alias(
+    name = "mio",
+    actual = "//mio-1.1.1:mio",
+)
+
+alias(
+    name = "parking_lot",
+    actual = "//parking_lot-0.12.5:parking_lot",
+)
+
+alias(
+    name = "parking_lot_core",
+    actual = "//parking_lot-0.12.5/core:parking_lot_core",
+)
+
+alias(
+    name = "pin-project",
+    actual = "//pin-project-1.1.10:pin-project",
+)
+
+alias(
+    name = "pin-project-internal",
+    actual = "//pin-project-1.1.10/pin-project-internal:pin-project-internal",
+)
+
+alias(
+    name = "pin-project-lite",
+    actual = "//pin-project-lite-0.2.16:pin-project-lite",
+)
+
+alias(
+    name = "pin-utils",
+    actual = "//pin-utils-0.1.0:pin-utils",
+)
+
+alias(
+    name = "pin_project",
+    actual = "//pin-project-1.1.10:pin-project",
+)
+
+alias(
+    name = "pin_project_internal",
+    actual = "//pin-project-1.1.10/pin-project-internal:pin-project-internal",
+)
+
+alias(
+    name = "pin_project_lite",
+    actual = "//pin-project-lite-0.2.16:pin-project-lite",
+)
+
+alias(
+    name = "pin_utils",
+    actual = "//pin-utils-0.1.0:pin-utils",
+)
+
+alias(
+    name = "pretty_assertions",
+    actual = "//pretty_assertions-1.4.1/pretty_assertions:pretty_assertions",
+)
+
+alias(
+    name = "proc-macro2",
+    actual = "//proc-macro2-1.0.103:proc-macro2",
+)
+
+alias(
+    name = "proc_macro2",
+    actual = "//proc-macro2-1.0.103:proc-macro2",
+)
+
+alias(
+    name = "quote",
+    actual = "//quote-1.0.42:quote",
+)
+
+alias(
+    name = "rustix",
+    actual = "//rustix-1.1.2:rustix",
+)
+
+alias(
+    name = "rustyline-async",
+    actual = "//rustyline-async-0.4.7:rustyline-async",
+)
+
+alias(
+    name = "rustyline_async",
+    actual = "//rustyline-async-0.4.7:rustyline-async",
+)
+
+alias(
+    name = "scopeguard",
+    actual = "//scopeguard-1.2.0:scopeguard",
+)
+
+alias(
+    name = "serde",
+    actual = "//serde-1.0.228/serde:serde",
+)
+
+alias(
+    name = "serde_bser",
+    actual = "//watchman-0.9.0/watchman/rust/serde_bser:serde_bser",
+)
+
+alias(
+    name = "serde_bytes",
+    actual = "//serde_bytes-0.11.19:serde_bytes",
+)
+
+alias(
+    name = "serde_core",
+    actual = "//serde-1.0.228/serde_core:serde_core",
+)
+
+alias(
+    name = "serde_derive",
+    actual = "//serde-1.0.228/serde_derive:serde_derive",
+)
+
+alias(
+    name = "signal-hook",
+    actual = "//signal-hook-0.3.18:signal-hook",
+)
+
+alias(
+    name = "signal-hook-mio",
+    actual = "//signal-hook-0.3.18/signal-hook-mio:signal-hook-mio",
+)
+
+alias(
+    name = "signal-hook-registry",
+    actual = "//signal-hook-0.3.18/signal-hook-registry:signal-hook-registry",
+)
+
+alias(
+    name = "signal_hook",
+    actual = "//signal-hook-0.3.18:signal-hook",
+)
+
+alias(
+    name = "signal_hook_mio",
+    actual = "//signal-hook-0.3.18/signal-hook-mio:signal-hook-mio",
+)
+
+alias(
+    name = "signal_hook_registry",
+    actual = "//signal-hook-0.3.18/signal-hook-registry:signal-hook-registry",
+)
+
+alias(
+    name = "slab",
+    actual = "//slab-0.4.11:slab",
+)
+
+alias(
+    name = "smallvec",
+    actual = "//smallvec-1.15.1:smallvec",
+)
+
+alias(
+    name = "socket2",
+    actual = "//socket2-0.6.3:socket2",
+)
+
+alias(
+    name = "strsim",
+    actual = "//strsim-0.11.1:strsim",
+)
+
+alias(
+    name = "syn",
+    actual = "//syn-2.0.111:syn",
+)
+
+alias(
+    name = "thingbuf",
+    actual = "//thingbuf-0.1.6:thingbuf",
+)
+
+alias(
+    name = "thiserror",
+    actual = "//thiserror-2.0.17:thiserror",
+)
+
+alias(
+    name = "thiserror-impl",
+    actual = "//thiserror-2.0.17/impl:thiserror-impl",
+)
+
+alias(
+    name = "thiserror_impl",
+    actual = "//thiserror-2.0.17/impl:thiserror-impl",
+)
+
+alias(
+    name = "tokio",
+    actual = "//tokio-1.48.0/tokio:tokio",
+)
+
+alias(
+    name = "tokio-macros",
+    actual = "//tokio-1.48.0/tokio-macros:tokio-macros",
+)
+
+alias(
+    name = "tokio-util",
+    actual = "//tokio-1.48.0/tokio-util:tokio-util",
+)
+
+alias(
+    name = "tokio_macros",
+    actual = "//tokio-1.48.0/tokio-macros:tokio-macros",
+)
+
+alias(
+    name = "tokio_util",
+    actual = "//tokio-1.48.0/tokio-util:tokio-util",
+)
+
+alias(
+    name = "unicode-ident",
+    actual = "//unicode-ident-1.0.22:unicode-ident",
+)
+
+alias(
+    name = "unicode-segmentation",
+    actual = "//unicode-segmentation-1.12.0:unicode-segmentation",
+)
+
+alias(
+    name = "unicode-width",
+    actual = "//unicode-width-0.1.14:unicode-width",
+)
+
+alias(
+    name = "unicode_ident",
+    actual = "//unicode-ident-1.0.22:unicode-ident",
+)
+
+alias(
+    name = "unicode_segmentation",
+    actual = "//unicode-segmentation-1.12.0:unicode-segmentation",
+)
+
+alias(
+    name = "unicode_width",
+    actual = "//unicode-width-0.1.14:unicode-width",
+)
+
+alias(
+    name = "utf8parse",
+    actual = "//vte-0.2.2/utf8parse:utf8parse",
+)
+
+alias(
+    name = "watchman_client",
+    actual = "//watchman-0.9.0/watchman/rust/watchman_client:watchman_client",
+)
+
+alias(
+    name = "yansi",
+    actual = "//yansi-1.0.1:yansi",
+)

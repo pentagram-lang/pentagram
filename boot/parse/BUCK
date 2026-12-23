@@ -1,0 +1,12 @@
+load("@buck//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "boot_parse",
+    deps = [
+        "//boot/db:boot_db",
+    ],
+    test_deps = [
+        "//boot/lex:boot_lex",
+        "vendor//:pretty_assertions",
+    ],
+)

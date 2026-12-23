@@ -1,4 +1,0 @@
-LIBRARY drttransport.dll
-EXPORTS
-DrtCreateIpv6UdpTransport@20
-DrtDeleteIpv6UdpTransport@4

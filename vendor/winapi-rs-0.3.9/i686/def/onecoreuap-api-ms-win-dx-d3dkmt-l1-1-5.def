@@ -1,3 +1,0 @@
-LIBRARY api-ms-win-dx-d3dkmt-l1-1-5.dll
-EXPORTS
-D3DKMTDispMgrOperation@4

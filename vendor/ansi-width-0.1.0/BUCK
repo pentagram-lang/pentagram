@@ -1,0 +1,12 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "ansi-width",
+    version = "0.1.0",
+    extra_srcs = [
+        "README.md",
+    ],
+    deps = [
+        "//:unicode-width",
+    ],
+)

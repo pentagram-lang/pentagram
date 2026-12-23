@@ -27,14 +27,13 @@ def test_run_boot_forwards_args() -> None:
   with pytest.raises(_ExecCalled) as exc_info:
     run_boot(['--watch', 'core'], execvp=_fake_execvp)
   assert (exc_info.value.file, exc_info.value.argv) == (
-    'cargo',
+    'buck2',
     [
-      'cargo',
+      'buck2',
       'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
+      '-m',
+      'debug',
+      '//boot/shell:boot_shell',
       '--',
       '--watch',
       'core',
@@ -44,8 +43,8 @@ def test_run_boot_forwards_args() -> None:
   with pytest.raises(_ExecCalled) as empty_exc:
     run_boot([], execvp=_fake_execvp)
   assert (empty_exc.value.file, empty_exc.value.argv) == (
-    'cargo',
-    ['cargo', 'run', '--offline', '--locked', '-p', 'boot_shell', '--'],
+    'buck2',
+    ['buck2', 'run', '-m', 'debug', '//boot/shell:boot_shell', '--'],
   )
 
 
@@ -61,14 +60,13 @@ def test_run_boot_chdirs_to_repo_and_wraps_os_error(
         run_boot(['--help'], repo=repo, execvp=_fake_execvp)
       assert exc_info.value.cwd == repo.resolve()
       assert (exc_info.value.file, exc_info.value.argv) == (
-        'cargo',
+        'buck2',
         [
-          'cargo',
+          'buck2',
           'run',
-          '--offline',
-          '--locked',
-          '-p',
-          'boot_shell',
+          '-m',
+          'debug',
+          '//boot/shell:boot_shell',
           '--',
           '--help',
         ],
@@ -77,11 +75,11 @@ def test_run_boot_chdirs_to_repo_and_wraps_os_error(
       os.chdir(prev)
 
   def fail_execvp(_file: str, _argv: Sequence[str]) -> Never:
-    raise FileNotFoundError('cargo not found')
+    raise FileNotFoundError('buck2 not found')
 
   with pytest.raises(
     ZeroError,
-    match=r'^Failed to launch boot_shell: cargo not found$',
+    match=r'^Failed to launch boot_shell: buck2 not found$',
   ):
     run_boot([], execvp=fail_execvp)
 

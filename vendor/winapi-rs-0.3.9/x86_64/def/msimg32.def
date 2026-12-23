@@ -1,5 +1,0 @@
-LIBRARY MSIMG32.dll
-EXPORTS
-AlphaBlend
-GradientFill
-TransparentBlt

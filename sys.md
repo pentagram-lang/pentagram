@@ -59,7 +59,7 @@ Handle operator questions literally, and use whatever research is needed to deve
 
 `0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, and the [project command reference](proj/cli.md) for `0 proj`. Start from these common commands:
 
-- `0 fix` applies standard lint fixes and formatting.
+- `0 fix` formats the repository.
 - `0 check <check>` runs a single focused check (see [checks and tests](zero/checks.md) for subcommands and test filters).
 - `0 check --skip-commit` runs all validation checks except commit-message and history validation.
 - `0 check` runs the complete check cycle, including commit-message and history validation (use when finalizing a commit for merge).

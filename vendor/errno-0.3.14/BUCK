@@ -1,0 +1,13 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "errno",
+    version = "0.3.14",
+    edition = "2018",
+    deps = [
+        "//:libc",
+    ],
+    features = [
+        "std",
+    ],
+)

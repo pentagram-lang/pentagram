@@ -1,4 +1,0 @@
-LIBRARY api-ms-win-core-sysinfo-l1-2-4.dll
-EXPORTS
-GetSystemTimeAdjustmentPrecise@12
-SetSystemTimeAdjustmentPrecise@12

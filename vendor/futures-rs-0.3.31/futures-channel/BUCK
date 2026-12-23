@@ -1,0 +1,17 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-channel",
+    version = "0.3.31",
+    edition = "2018",
+    deps = [
+        "//:futures-core",
+        "//:futures-sink",
+    ],
+    features = [
+        "alloc",
+        "futures-sink",
+        "sink",
+        "std",
+    ],
+)

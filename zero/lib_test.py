@@ -12,14 +12,20 @@ from zero.lib import (
   PYTEST_PARALLEL_THRESHOLD,
   Diagnostic,
   ZeroError,
+  apply_buck_fmt_diffs,
+  boot_shell_build_cmd,
   btest_cmd,
-  cargo_package_args,
-  clippy_cmd,
+  buck_fmt_check_cmd,
+  buck_fmt_diff_cmd,
+  buck_lint_cmd,
+  buck_uquery,
+  buildifier_cmd,
   core_test_cmd,
   count_pytest_tests,
   dprint_cmd,
   find_repo_root,
   git_ls_untracked,
+  is_starlark_path,
   is_vendor_snapshot_path,
   nix_files,
   nix_fmt_cmd,
@@ -29,10 +35,13 @@ from zero.lib import (
   py_fmt_cmd,
   py_lint_cmd,
   pytest_cmd,
+  read_workspace,
   repo_files,
+  resolve_boot_package_target,
+  resolve_boot_shell_bin,
   run_cmd,
   run_timed_cmd,
-  rust_fmt_cmd,
+  starlark_files,
   timed_step,
   ty_check_cmd,
 )
@@ -446,11 +455,6 @@ def test_filename_grammar_and_command_builders() -> None:
   assert parse_test_companion_stem('foo_test.test') is None
   assert parse_test_companion_stem('foo.Test.md') is None
 
-  assert cargo_package_args(None) == []
-  assert cargo_package_args('') == []
-  assert cargo_package_args('boot_shell') == ['-p', 'boot_shell']
-  assert rust_fmt_cmd(check=False) == ('cargo', 'fmt')
-  assert rust_fmt_cmd(check=True) == ('cargo', 'fmt', '--', '--check')
   assert py_fmt_cmd(check=False) == ('ruff', 'format')
   assert py_fmt_cmd(check=True) == ('ruff', 'format', '--check')
   assert dprint_cmd(check=False) == ('dprint', 'fmt')
@@ -462,20 +466,64 @@ def test_filename_grammar_and_command_builders() -> None:
     '--',
     'a.nix',
   )
+  assert buildifier_cmd(['BUCK', 'a.bzl'], check=True) == (
+    'buildifier',
+    '-mode=check',
+    '--',
+    'BUCK',
+    'a.bzl',
+  )
+  assert buildifier_cmd(
+    ['buck/format.bxl'], check=False, type_bzl=True
+  ) == (
+    'buildifier',
+    '-mode=fix',
+    '-type=bzl',
+    '--',
+    'buck/format.bxl',
+  )
+  assert buck_fmt_check_cmd() == (
+    'buck2',
+    'bxl',
+    '-m',
+    'debug',
+    'buck//format.bxl:check',
+  )
+  assert buck_fmt_diff_cmd() == (
+    'buck2',
+    'bxl',
+    '-m',
+    'debug',
+    'buck//format.bxl:diff',
+  )
   assert py_lint_cmd() == ('ruff', 'check')
   assert py_lint_cmd(fix=True) == ('ruff', 'check', '--fix')
-  assert clippy_cmd('boot_shell') == (
-    'cargo',
-    'clippy',
-    '--offline',
-    '--locked',
-    '-p',
-    'boot_shell',
-    '--all-targets',
-    '--all-features',
+  assert buck_lint_cmd() == (
+    'buck2',
+    'bxl',
+    '-m',
+    'debug',
+    'buck//clippy.bxl:check',
+  )
+  assert buck_lint_cmd('//boot/lex:clippy') == (
+    'buck2',
+    'bxl',
+    '-m',
+    'debug',
+    'buck//clippy.bxl:check',
     '--',
-    '-D',
-    'warnings',
+    '--target',
+    'root//boot/lex:clippy',
+  )
+  assert buck_lint_cmd('root//boot/lex:clippy') == (
+    'buck2',
+    'bxl',
+    '-m',
+    'debug',
+    'buck//clippy.bxl:check',
+    '--',
+    '--target',
+    'root//boot/lex:clippy',
   )
   assert ty_check_cmd('/py') == (
     'ty',
@@ -517,60 +565,372 @@ def test_filename_grammar_and_command_builders() -> None:
     'fast',
     'proj',
   )
-  assert btest_cmd() == (
-    'cargo',
-    '--config',
-    'build.rustflags=["-D", "warnings"]',
+  assert btest_cmd() == ('buck2', 'test', '-m', 'debug', '//boot/...')
+  assert btest_cmd(release=True) == (
+    'buck2',
     'test',
-    '--offline',
-    '--locked',
-    '--',
-    '-Z',
-    'unstable-options',
-    '--report-time',
+    '-m',
+    'release',
+    '//boot/...',
   )
-  assert btest_cmd('boot_shell', 't', nocapture=True, exact=True) == (
-    'cargo',
-    '--config',
-    'build.rustflags=["-D", "warnings"]',
+  assert btest_cmd(
+    '//boot/lex:test',
+    'test_lex_integer',
+    release=True,
+    nocapture=True,
+    exact=True,
+  ) == (
+    'buck2',
     'test',
-    '--offline',
-    '--locked',
-    '-p',
-    'boot_shell',
-    't',
+    '-m',
+    'release',
+    '//boot/lex:test',
     '--',
-    '-Z',
-    'unstable-options',
-    '--report-time',
-    '--nocapture',
-    '--exact',
+    '--test-arg=test_lex_integer',
+    '--test-arg=--exact',
+    '--test-arg=--nocapture',
   )
   assert core_test_cmd() == (
-    'cargo',
+    'buck2',
     'run',
-    '--offline',
-    '--locked',
-    '-p',
-    'boot_shell',
+    '-m',
+    'debug',
+    '//boot/shell:boot_shell',
     '--',
     'test',
     'core',
   )
-  assert core_test_cmd('core/math.test.penta') == (
-    'cargo',
+  assert core_test_cmd('core/math.test.penta', release=True) == (
+    'buck2',
     'run',
-    '--offline',
-    '--locked',
-    '-p',
-    'boot_shell',
+    '-m',
+    'release',
+    '//boot/shell:boot_shell',
     '--',
     'test',
     'core/math.test.penta',
   )
+  assert boot_shell_build_cmd() == (
+    'buck2',
+    'build',
+    '-m',
+    'debug',
+    '//boot/shell:boot_shell',
+  )
+  assert boot_shell_build_cmd(release=True, show_output=True) == (
+    'buck2',
+    'build',
+    '-m',
+    'release',
+    '--show-output',
+    '//boot/shell:boot_shell',
+  )
+  assert is_starlark_path('BUCK') is True
+  assert is_starlark_path('boot/lex/BUCK') is True
+  assert is_starlark_path('PACKAGE') is True
+  assert is_starlark_path('buck/rules.bzl') is True
+  assert is_starlark_path('buck/format.bxl') is True
+  assert is_starlark_path('README.md') is False
   err = ZeroError('boom', exit_code=2)
   assert str(err) == 'boom'
   assert err.exit_code == 2
+
+
+def test_starlark_files_filters_upstream_vendor_bucks(
+  shm_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  repo = shm_dir / 'repo'
+  for rel, content in (
+    ('PACKAGE', 'write_package()\n'),
+    ('workspace.bzl', 'rust_members = ["boot/lex"]\n'),
+    ('buck/rules.bzl', 'def rule():\n  pass\n'),
+    ('buck/format.bxl', 'def _impl(ctx):\n  pass\n'),
+    ('boot/lex/BUCK', 'load("@buck//:rules.bzl", "rust_library")\n'),
+    ('vendor/BUCK', 'load("//:rules.bzl", "alias")\n'),
+    ('vendor/rules.bzl', 'def alias():\n  pass\n'),
+    (
+      'vendor/foo-1.0.0/BUCK',
+      '# comment\n\nload("//:rules.bzl", "rust_library")\n',
+    ),
+    (
+      'vendor/bar-1.0.0/BUCK',
+      'load(\'//:rules.bzl\', "rust_library")\n',
+    ),
+    (
+      'vendor/watchman-0.9.0/watchman/BUCK',
+      'load("@fbcode_macros//build_defs:cpp_binary.bzl", "cpp_binary")\n',
+    ),
+    ('vendor/watchman-0.9.0/watchman/helper.bzl', 'x = 1\n'),
+    ('vendor/watchman-0.9.0/watchman/gen.bxl', 'x = 1\n'),
+    ('vendor/baz-1.0.0/BUCK', 'rust_library(name = "baz")\n'),
+    ('README.md', '# hi\n'),
+  ):
+    p = repo / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding='utf-8')
+  (repo / 'link.bzl').symlink_to('workspace.bzl')
+
+  build_bzl, bxl = starlark_files(repo)
+  assert build_bzl == [
+    'PACKAGE',
+    'boot/lex/BUCK',
+    'buck/rules.bzl',
+    'vendor/BUCK',
+    'vendor/bar-1.0.0/BUCK',
+    'vendor/foo-1.0.0/BUCK',
+    'vendor/rules.bzl',
+    'workspace.bzl',
+  ]
+  assert bxl == ['buck/format.bxl']
+
+  # Verify unsorted/duplicate inventory and missing paths are handled.
+  assert starlark_files(
+    repo,
+    ['buck/format.bxl', 'PACKAGE', 'PACKAGE', 'missing/BUCK'],
+  ) == (['PACKAGE'], ['buck/format.bxl'])
+
+  locked = repo / 'vendor' / 'foo-1.0.0' / 'BUCK'
+  real_read_text = Path.read_text
+
+  def deny_read(
+    self: Path,
+    encoding: str | None = None,
+    errors: str | None = None,
+    newline: str | None = None,
+  ) -> str:
+    if self == locked:
+      raise PermissionError(13, 'denied')
+    return real_read_text(
+      self, encoding=encoding, errors=errors, newline=newline
+    )
+
+  monkeypatch.setattr(Path, 'read_text', deny_read)
+  with pytest.raises(
+    ZeroError, match=r'Failed to read vendor/foo-1\.0\.0/BUCK: .*denied'
+  ):
+    starlark_files(repo, ['vendor/foo-1.0.0/BUCK'])
+
+
+def test_read_workspace_and_resolve_boot_package_target(
+  shm_dir: Path,
+) -> None:
+  repo = shm_dir / 'repo'
+  repo.mkdir()
+  with pytest.raises(ZeroError, match=r'Failed to read workspace\.bzl:'):
+    read_workspace(repo)
+
+  (repo / 'workspace.bzl').write_text('other = []\n', encoding='utf-8')
+  assert read_workspace(repo) == ()
+
+  (repo / 'workspace.bzl').write_text(
+    'rust_members = "bad"\n', encoding='utf-8'
+  )
+  with pytest.raises(ZeroError, match='expected list of relative paths'):
+    read_workspace(repo)
+
+  (repo / 'workspace.bzl').write_text(
+    'rust_members = ["../escape"]\n', encoding='utf-8'
+  )
+  with pytest.raises(
+    ZeroError, match=r'path must be relative without "\.\."'
+  ):
+    read_workspace(repo)
+
+  (repo / 'workspace.bzl').write_text(
+    'rust_members = ["boot/lex", "boot/shell"]\n', encoding='utf-8'
+  )
+  assert read_workspace(repo) == ('boot/lex', 'boot/shell')
+  assert (
+    resolve_boot_package_target(repo, 'boot_lex', 'test')
+    == '//boot/lex:test'
+  )
+  assert (
+    resolve_boot_package_target(repo, 'lex', 'clippy')
+    == '//boot/lex:clippy'
+  )
+  assert (
+    resolve_boot_package_target(repo, 'boot/shell', 'test')
+    == '//boot/shell:test'
+  )
+  assert (
+    resolve_boot_package_target(repo, '//boot/lex:test', 'clippy')
+    == '//boot/lex:test'
+  )
+  assert (
+    resolve_boot_package_target(repo, 'root//boot/lex', 'clippy')
+    == '//boot/lex:clippy'
+  )
+  assert (
+    resolve_boot_package_target(repo, '//boot/...', 'test') == '//boot/...'
+  )
+  with pytest.raises(ZeroError, match='Package name must not be empty'):
+    resolve_boot_package_target(repo, '  ', 'test')
+  with pytest.raises(ZeroError, match='Invalid Buck2 target'):
+    resolve_boot_package_target(repo, '//../bad:test', 'test')
+  with pytest.raises(ZeroError, match='Invalid Buck2 target'):
+    resolve_boot_package_target(repo, '//boot/lex:', 'test')
+  with pytest.raises(ZeroError, match='Invalid Buck2 target'):
+    resolve_boot_package_target(repo, 'root//boot/lex:  ', 'test')
+  with pytest.raises(ZeroError, match="Unknown package 'missing'"):
+    resolve_boot_package_target(repo, 'missing', 'test')
+
+
+def test_buck_uquery_apply_diffs_and_resolve_boot_shell_bin(
+  shm_dir: Path,
+  monkeypatch: pytest.MonkeyPatch,
+  capsys: pytest.CaptureFixture[str],
+) -> None:
+  repo = shm_dir / 'repo'
+  repo.mkdir()
+  diff_a = repo / 'a.diff'
+  diff_a.write_text('diff --git a/x b/x\n', encoding='utf-8')
+  diff_b = repo / 'b.diff'
+  diff_b.write_text('diff --git a/y b/y\n', encoding='utf-8')
+  empty_diff = repo / 'empty.diff'
+  empty_diff.write_text('', encoding='utf-8')
+
+  def fake_uquery_ok(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    assert cmd == ['buck2', 'uquery', '//boot/...']
+    assert cwd == repo
+    assert capture_output is True
+    assert check is False
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=b'//boot/shell:boot_shell\n//boot/lex:boot_lex\n//boot/lex:boot_lex\n\n',
+      stderr=b'',
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_uquery_ok)
+  assert buck_uquery(repo, '//boot/...') == [
+    '//boot/lex:boot_lex',
+    '//boot/shell:boot_shell',
+  ]
+
+  def fake_uquery_fail(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd), returncode=1, stdout=b'', stderr=b'bad query\n'
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_uquery_fail)
+  with pytest.raises(ZeroError, match=r'buck2 uquery failed: bad query'):
+    buck_uquery(repo, 'bad')
+
+  def fake_diff_ok(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    assert cmd == ['buck2', 'bxl', '-m', 'debug', 'buck//format.bxl:diff']
+    assert cwd == repo
+    assert capture_output is True
+    assert check is False
+    stdout = f'{diff_a}\n{diff_a}\n{empty_diff}\n{repo / "missing.diff"}\n'
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=stdout.encode('utf-8'),
+      stderr=b'',
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_diff_ok)
+  applied_cmds: list[list[str]] = []
+
+  def rec(cmd: Sequence[str], cwd: Path | None) -> int:
+    assert cwd == repo
+    applied_cmds.append(list(cmd))
+    return 0
+
+  assert apply_buck_fmt_diffs(repo, runner=rec) is True
+  assert applied_cmds == [['git', 'apply', '--', str(diff_a)]]
+  assert 'Applied format diffs to 1 package(s).' in capsys.readouterr().out
+
+  assert apply_buck_fmt_diffs(repo, runner=lambda _c, _d: 1) is False
+  assert capsys.readouterr().out == ''
+
+  def fake_diff_two(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=f'{diff_a}\n{diff_b}\n'.encode(),
+      stderr=b'',
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_diff_two)
+  partial_calls = 0
+
+  def fail_second(_cmd: Sequence[str], _cwd: Path | None) -> int:
+    nonlocal partial_calls
+    partial_calls += 1
+    return 0 if partial_calls == 1 else 1
+
+  assert apply_buck_fmt_diffs(repo, runner=fail_second) is False
+  assert partial_calls == 2
+  assert 'Applied format diffs to 1 package(s).' in capsys.readouterr().out
+
+  def fake_diff_fail(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd), returncode=2, stdout=b'', stderr=b'bxl boom\n'
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_diff_fail)
+  with pytest.raises(ZeroError, match=r'buck-fmt diff failed: bxl boom'):
+    apply_buck_fmt_diffs(repo)
+
+  def fake_build_ok(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    assert cmd == [
+      'buck2',
+      'build',
+      '-m',
+      'release',
+      '--show-output',
+      '//boot/shell:boot_shell',
+    ]
+    assert cwd == repo
+    assert capture_output is True
+    assert check is False
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=(
+        b'root//boot/shell:boot_shell '
+        b'buck-out/v2/art/root/abc/boot/shell/__boot_shell__/boot_shell\n'
+      ),
+      stderr=b'',
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_build_ok)
+  assert (
+    resolve_boot_shell_bin(repo, release=True)
+    == repo
+    / 'buck-out/v2/art/root/abc/boot/shell/__boot_shell__/boot_shell'
+  )
+
+  def fake_build_empty(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd), returncode=0, stdout=b'', stderr=b''
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', fake_build_empty)
+  with pytest.raises(
+    ZeroError,
+    match=r'Failed to resolve boot_shell output path from buck2 build\.',
+  ):
+    resolve_boot_shell_bin(repo)
 
 
 def test_count_pytest_tests(

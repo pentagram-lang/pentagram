@@ -1,5 +1,0 @@
-LIBRARY mtxex.dll
-EXPORTS
-GetObjectContext
-MTSCreateActivity
-SafeRef

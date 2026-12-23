@@ -1,0 +1,11 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-task",
+    version = "0.3.31",
+    edition = "2018",
+    features = [
+        "alloc",
+        "std",
+    ],
+)

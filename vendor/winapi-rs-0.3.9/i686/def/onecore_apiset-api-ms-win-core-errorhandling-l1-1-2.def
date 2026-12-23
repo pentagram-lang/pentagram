@@ -1,3 +1,0 @@
-LIBRARY api-ms-win-core-errorhandling-l1-1-2.dll
-EXPORTS
-RaiseFailFastException@12

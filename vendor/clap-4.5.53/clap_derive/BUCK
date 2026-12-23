@@ -1,0 +1,19 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "clap_derive",
+    version = "4.5.49",
+    extra_srcs = [
+        "README.md",
+    ],
+    proc_macro = True,
+    deps = [
+        "//:heck",
+        "//:proc-macro2",
+        "//:quote",
+        "//:syn",
+    ],
+    features = [
+        "default",
+    ],
+)

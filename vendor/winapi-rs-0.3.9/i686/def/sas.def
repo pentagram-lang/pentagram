@@ -1,3 +1,0 @@
-LIBRARY SAS.dll
-EXPORTS
-SendSAS@4

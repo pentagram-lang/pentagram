@@ -1,0 +1,13 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "parking_lot",
+    version = "0.12.5",
+    deps = [
+        "//:lock_api",
+        "//:parking_lot_core",
+    ],
+    features = [
+        "default",
+    ],
+)

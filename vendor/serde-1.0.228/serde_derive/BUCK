@@ -1,0 +1,18 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "serde_derive",
+    version = "1.0.228",
+    proc_macro = True,
+    deps = [
+        "//:proc-macro2",
+        "//:quote",
+        "//:syn",
+    ],
+    features = [
+        "default",
+    ],
+    rustc_flags = [
+        "--cfg=check_cfg",
+    ],
+)

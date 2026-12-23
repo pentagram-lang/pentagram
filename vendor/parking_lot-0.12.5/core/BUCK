@@ -1,0 +1,11 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "parking_lot_core",
+    version = "0.9.12",
+    deps = [
+        "//:cfg-if",
+        "//:libc",
+        "//:smallvec",
+    ],
+)

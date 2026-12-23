@@ -1,3 +1,0 @@
-LIBRARY MMDevAPI.DLL
-EXPORTS
-ActivateAudioInterfaceAsync@20 @17

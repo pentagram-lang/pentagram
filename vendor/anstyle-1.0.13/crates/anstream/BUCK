@@ -1,0 +1,19 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "anstream",
+    version = "0.6.21",
+    deps = [
+        "//:anstyle",
+        "//:anstyle-parse",
+        "//:anstyle-query",
+        "//:colorchoice",
+        "//:is_terminal_polyfill",
+        "//:utf8parse",
+    ],
+    features = [
+        "auto",
+        "default",
+        "wincon",
+    ],
+)

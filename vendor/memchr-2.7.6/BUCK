@@ -1,0 +1,11 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "memchr",
+    version = "2.7.6",
+    features = [
+        "alloc",
+        "default",
+        "std",
+    ],
+)

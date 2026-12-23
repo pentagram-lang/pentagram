@@ -1,0 +1,23 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "clap",
+    version = "4.5.53",
+    extra_srcs = [
+        "examples/demo.md",
+        "examples/demo.rs",
+    ],
+    deps = [
+        "//:clap_builder",
+        "//:clap_derive",
+    ],
+    features = [
+        "color",
+        "derive",
+        "error-context",
+        "help",
+        "std",
+        "suggestions",
+        "usage",
+    ],
+)

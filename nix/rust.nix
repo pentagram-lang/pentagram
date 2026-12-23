@@ -1,37 +1,6 @@
 final: prev:
 
 let
-  cargo-fixit = final.rustPlatform.buildRustPackage rec {
-    pname = "cargo-fixit";
-    version = "0.1.7";
-
-    src = final.fetchFromGitHub {
-      owner = "crate-ci";
-      repo = "cargo-fixit";
-      rev = "v${version}";
-      hash = "sha256-doEsRmsakdazMlHYtr/bgAHpXkoZhxfwUPTKHu3vmHY=";
-    };
-
-    cargoLock.lockFile = "${src}/Cargo.lock";
-
-    # Skip upstream tests that require external fixtures outside the Nix sandbox.
-    doCheck = false;
-
-    nativeBuildInputs = [ final.pkg-config ];
-    buildInputs = [
-      final.openssl
-      final.libgit2
-      final.libssh2
-      final.zlib
-    ];
-
-    meta = with final.lib; {
-      description = "A fix tool for cargo";
-      homepage = "https://crates.io/crates/cargo-fixit";
-      license = licenses.mit;
-    };
-  };
-
   dprintPlugins = final.dprint-plugins.getPluginList (p: [
     p.dprint-plugin-json
     p.dprint-plugin-markdown
@@ -101,8 +70,6 @@ let
   '';
 in
 {
-  inherit cargo-fixit;
-
   git-cliff = prev.git-cliff.overrideAttrs (old: {
     # Disable update-informer to prevent unconditional network checks.
     cargoBuildFlags = (old.cargoBuildFlags or [ ]) ++ [
@@ -121,7 +88,21 @@ in
           "rust-analyzer"
         ];
       })
-      cargo-fixit
+      final.cocogitto
+      final.git-cliff
+      pentagram-dprint
+    ];
+  };
+
+  pentagram-rust-ci = final.symlinkJoin {
+    name = "pentagram-rust-ci";
+    paths = [
+      (final.rust-bin.nightly.latest.minimal.override {
+        extensions = [
+          "rustfmt"
+          "clippy"
+        ];
+      })
       final.cocogitto
       final.git-cliff
       pentagram-dprint

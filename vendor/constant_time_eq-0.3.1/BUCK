@@ -1,0 +1,6 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "constant_time_eq",
+    version = "0.3.1",
+)

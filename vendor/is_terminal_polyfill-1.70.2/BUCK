@@ -1,0 +1,9 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "is_terminal_polyfill",
+    version = "1.70.2",
+    features = [
+        "default",
+    ],
+)

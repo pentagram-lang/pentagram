@@ -1,0 +1,16 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "document-features",
+    version = "0.2.12",
+    edition = "2018",
+    crate_root = "lib.rs",
+    srcs = ["lib.rs"],
+    proc_macro = True,
+    deps = [
+        "//:litrs",
+    ],
+    features = [
+        "default",
+    ],
+)

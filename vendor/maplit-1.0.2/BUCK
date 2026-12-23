@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "maplit",
+    version = "1.0.2",
+    edition = "2015",
+)

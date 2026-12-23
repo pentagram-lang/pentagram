@@ -1,0 +1,11 @@
+load("@buck//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "boot_db",
+    deps = [
+        "vendor//:blake3",
+    ],
+    test_deps = [
+        "vendor//:pretty_assertions",
+    ],
+)

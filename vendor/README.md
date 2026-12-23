@@ -1,12 +1,14 @@
 # Vendored dependencies
 
-This directory stores upstream Git snapshots for the third-party Rust crates used by Pentagram's bootstrap workspace, enabling offline, locked Cargo builds without registry or Git fetches. Each snapshot adds `.vendor.toml`, strips forbidden metadata and agent files, and permits only minimal manifest normalizations when needed. Every snapshot follows the contract enforced by [`zero/vendor.py`](../zero/vendor.py) and checked by `0 check vendor` (alias `0 c v`).
+This directory stores upstream Git snapshots for the third-party Rust crates used by Pentagram's bootstrap crates, enabling offline Buck2 builds without registry or Git fetches. Each snapshot adds `.vendor.toml`, strips forbidden metadata and agent files, and provides Buck2 build definitions using [`rules.bzl`](rules.bzl). Every snapshot follows the provenance, hygiene, reachability, and licence contract enforced by [`zero/vendor.py`](../zero/vendor.py) (`0 check vendor`, alias `0 c v`), while [`zero/buck.py`](../zero/buck.py) (`0 check buck`, alias `0 c b`) validates `vendor/BUCK` and active `vendor/**/BUCK` build files.
 
 ## Layout and active closure
 
-Each immediate child snapshot directory uses the form `<name>-<version>`, split at the first `-[0-9]` boundary with a non-empty name and version and no leading dot. The only permitted top-level non-directory entries in `vendor/` are this `README.md` and [`dup.toml`](dup.toml); symlinks and hidden directories are rejected at the top level.
+Each immediate child snapshot directory uses the form `<name>-<version>`, split at the first `-[0-9]` boundary with a non-empty name and version and no leading dot. The only permitted top-level non-directory entries in `vendor/` are this `README.md`, [`dup.toml`](dup.toml), [`BUCK`](BUCK), and [`rules.bzl`](rules.bzl); symlinks and hidden directories are rejected at the top level.
 
-Only third-party crates in Pentagram's active [`boot/`](../boot/README.md) Cargo feature closure are vendored. Because `cargo metadata --locked --offline --format-version=1` runs without `--filter-platform`, the active closure spans target-conditional crates for all target platforms present in `Cargo.lock`, not only the host OS. Optional dependencies behind disabled features remain intentionally unvendored until those features are enabled. Snapshot directories that supply no active package reported by `cargo metadata` are unused and must be removed.
+Only third-party crates in Pentagram's active Linux and macOS [`boot/`](../boot/README.md) Buck2 closure are vendored. Optional and platform-specific dependencies behind inactive targets remain intentionally unvendored until needed. For example, `blake3` builds its pure-Rust implementation (`features = ["pure", "std"]`, with `x86_64` cfg flags via `select()`), and `rustix` selects `//:linux-raw-sys` and the matching platform `--cfg` flags between `@prelude//os/constraints:macos` and Linux (`DEFAULT`).
+
+Reachability is determined by `buck2 uquery 'deps(//boot/..., 100, target_deps() + exec_deps())'`. Snapshot directories that supply no target reachable from `//boot/...` are unused and must be removed.
 
 ## Snapshot provenance
 
@@ -33,19 +35,20 @@ version = 1
 # justification = "Concrete technical blocker explaining why normalization is not currently feasible."
 ```
 
-## Cargo integration and manifest normalization
+## Buck2 integration
 
-Root [`Cargo.toml`](../Cargo.toml) sets `exclude = ["vendor"]` under `[workspace]` so vendored crates and monorepos stay outside the workspace. Root `[workspace.dependencies]` declares crates.io version requirements redirected via `[patch.crates-io]` alongside local workspace-member path dependencies; entries may not specify `git`, `registry`, or paths resolving outside the repository, into `vendor/`, or to a directory lacking `Cargo.toml`.
+[`rules.bzl`](rules.bzl) defines the two rules used across `vendor/`:
 
-Root `[patch.crates-io]` maps every active vendored crate one-to-one (unique `(name, version)` identity and unique target manifest) to a local `vendor/` path. Patch entries may not use `git` or `registry` sources or go unused; each entry must specify a non-empty string `path` resolving to a crate directory inside `vendor/` with a `[package]` table whose `version` is a string or `{ workspace = true }`, and if an entry sets `package`, its value must match the target manifest's `[package].name`.
+- `rust_library`: requires `name` and semver `version` (`X.Y.Z`, stripping optional `-<prerelease>` and `+<build>` suffixes before requiring three non-empty ASCII-digit components) and rejects `visibility` overrides so every vendored crate stays `PUBLIC`. It defaults `edition = "2021"`, `crate` to `name` with `-` replaced by `_`, `crate_root = "src/lib.rs"`, and `srcs` to `native.glob(["src/**/*.rs"])` (plus `extra_srcs`). It prepends `--cap-lints=allow` to `rustc_flags`, sets `CARGO_PKG_NAME`, `CARGO_PKG_VERSION`, `CARGO_PKG_VERSION_MAJOR`, `CARGO_PKG_VERSION_MINOR`, and `CARGO_PKG_VERSION_PATCH` (overridable via `env`), materializes flat files listed in `out_dir_files` through a `{name}-out` genrule bound to `OUT_DIR` (accepting only flat safe filenames using `[A-Za-z0-9._-]`, excluding empty names, `.`, and `..`), and for `proc_macro = True` defines the library as `_{name}` behind a `rust_proc_macro_alias` named `{name}` (wiring both `actual_exec` and `actual_plugin`).
+- `alias`: wraps Buck2's `alias` with `PUBLIC` visibility.
 
-Workspace member manifests (`boot/*/Cargo.toml`, and root `Cargo.toml` if it declares package dependencies) may declare only local path dependencies resolving inside the repository to a directory containing `Cargo.toml`, or declared `workspace = true` dependencies. Active vendored packages reported by `cargo metadata` (not inactive manifests inside monorepo snapshots) may retain upstream version declarations for Cargo patching and upstream `workspace = true` declarations, may not specify `git` or `registry` sources, and must keep every path dependency resolving inside the repository to a directory containing `Cargo.toml`. These rules apply across `dependencies`, `dev-dependencies`, `build-dependencies`, and target-scoped equivalents.
+[`BUCK`](BUCK) contains only `load("//:rules.bzl", "alias")` and sorted `alias(name = ..., actual = ...)` declarations mapping every active vendored crate to its target. When a crate name contains `-`, `BUCK` declares both the hyphenated alias and its `_` form.
 
-`0 check vendor` (`zero/vendor.py`) rejects any non-null `source` entry in [`Cargo.lock`](../Cargo.lock) or `cargo metadata` output (not only registry or Git sources) and verifies that `Cargo.lock` matches the exact `(name, version)` package set reported by `cargo metadata`.
+An active vendored `BUCK` file is one whose first non-empty, non-comment line starts with `load("//:rules.bzl"` (or single-quoted `load('//:rules.bzl'`). Untouched upstream `BUCK` files that do not load `//:rules.bzl` (for example, the non-Pentagram `BUCK` files under `vendor/watchman-0.9.0/`) are skipped; symlinked `BUCK` files inside snapshots are rejected.
 
-[`.cargo/config.toml`](../.cargo/config.toml) configures `[net] offline = true`, `[unstable] profile-rustflags = true`, and `[profile.dev.package."*"] rustflags = ["--cap-lints", "allow"]`. `[net] offline = true` applies to all Cargo invocations in the repository (including `cargo fixit` in `0 fix lint`), while `[profile.dev.package."*"]` caps non-workspace dependency lints in the `dev` profile and profiles that inherit from it (such as `test`), not in `--release` or `bench` profiles. Dependency-resolving Cargo commands invoked by `zero/` (`build`, `clippy`, `metadata`, `run`, and `test`) also pass `--offline` and `--locked` explicitly.
+Active vendored `BUCK` files may contain only `load()` (importing `rust_library` from `//:rules.bzl`) and `rust_library()` calls with keyword arguments (no positional arguments, no `**kwargs`, and no `visibility`). For `deps`, `features`, `extra_srcs`, and `rustc_flags`, each individual string-literal list (and each `select()` branch list literal, with string-literal keys and no nested `select()` or `+` inside a branch) must be sorted; `+` concatenation is allowed at the top level. `named_deps` must be a dictionary literal of string keys and string values. Dependency references in `deps` and `named_deps` must use the canonical unversioned `//:<alias>` form declared in `vendor/BUCK`, except direct `//<snapshot>...:<target>` references to snapshots listed in a `dup.toml` `[[duplicate]]` entry with at least two distinct existing snapshot directories (rejecting empty, `.`, or `..` segments and missing or empty `:target`). `0 check buck` validates `vendor/BUCK`, active `vendor/**/BUCK`, and alias parity alongside first-party `boot/*/BUCK` and `workspace.bzl` (see [build system: build file validation](../buck/README.md#build-file-validation)).
 
-Upstream Rust source remains unmodified. Minimal manifest normalizations in vendored `Cargo.toml` files—such as dropping unused features that would pull in duplicate or unneeded crates, removing Git-sourced `dev-dependencies`, or aligning a missing upstream version bump—are permitted only when necessary to keep the closure single-version and offline-valid.
+Upstream Rust source remains unmodified. Upstream `Cargo.toml` files remain inside snapshot directories solely as version and licence evidence for validation.
 
 ## Hygiene and Jujutsu tracking
 
@@ -55,9 +58,11 @@ No ignored or untracked files may remain under `vendor/`. When `.git` exists, `0
 
 ## Licence compliance and validation
 
-Every active vendored crate must declare a valid SPDX `license` expression in Cargo metadata. `zero/vendor.py` normalizes `/` to `OR`, parses `AND`, `OR`, `WITH`, and parentheses, and verifies that the expression is satisfied by its permissive allowlist. An `OR` expression passes when at least one branch is allowed; it does not validate unknown identifiers on non-selected `OR` branches.
+Every active vendored crate must keep a regular (non-symlink) upstream `Cargo.toml` beside its active `BUCK` file (without escaping the snapshot directory). Its `[package].version` must match the `BUCK` `version` attribute, and its `[package].license` must be a valid SPDX expression; both fields support `{ workspace = true }` inheritance resolved by walking parent directories up to the snapshot root for `[workspace.package]`.
+
+`zero/vendor.py` normalizes `/` to `OR`, parses `AND`, `OR`, `WITH`, and parentheses, and verifies that the expression is satisfied by its permissive allowlist. An `OR` expression passes when at least one branch is allowed; it does not validate unknown identifiers on non-selected `OR` branches.
 
 - Single licences: `0BSD`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unicode-DFS-2016`, `Unlicense`, and `Zlib`.
 - Exceptions: `Apache-2.0 WITH LLVM-exception`.
 
-Run `0 check vendor` (alias `0 c v`) to validate layout, provenance, `dup.toml`, hygiene, licence compliance, Cargo closure, and `Cargo.lock`. It also runs as part of grouped `0 check` (see [checks and tests](../zero/checks.md)). In a colocated Jujutsu checkout, run `jj status` before `0 check vendor` or grouped `0 check` so exported Git index state reflects newly tracked files.
+Run `0 check vendor` (alias `0 c v`) to validate layout and `.vendor.toml` provenance, `dup.toml`, hygiene and `git_ls_untracked`, Buck2 uquery reachability, and upstream `Cargo.toml` version and SPDX licence compliance, and run `0 check buck` (alias `0 c b`) to validate `vendor/BUCK`, active `vendor/**/BUCK`, and alias parity. Both also run as part of grouped `0 check` (see [checks and tests](../zero/checks.md)). In a colocated Jujutsu checkout, run `jj status` before `0 check vendor` or grouped `0 check` so exported Git index state reflects newly tracked files.

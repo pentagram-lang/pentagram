@@ -1,3 +1,0 @@
-LIBRARY TWINAPI.dll
-EXPORTS
-GetMetroMode@4 @8

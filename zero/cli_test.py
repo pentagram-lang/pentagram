@@ -25,9 +25,7 @@ from zero.cli import (
   do_check_lint,
   do_check_pytest,
   do_check_test,
-  do_fix_all,
-  do_fix_fmt,
-  do_fix_lint,
+  do_fix,
   main,
   validate_nodeid,
 )
@@ -45,6 +43,19 @@ from zero.tst import (
   scrub_git_environ,
 )
 
+_BUCK_FMT_CMD = ['buck2', 'bxl', '-m', 'debug', 'buck//format.bxl:check']
+_BUCK_LINT_CMD = ['buck2', 'bxl', '-m', 'debug', 'buck//clippy.bxl:check']
+_CORE_TEST_CMD = [
+  'buck2',
+  'run',
+  '-m',
+  'debug',
+  '//boot/shell:boot_shell',
+  '--',
+  'test',
+  'core',
+]
+
 
 @pytest.fixture
 def shm_repo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
@@ -54,12 +65,47 @@ def shm_repo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     repo = root / 'repo'
     env = scrub_git_environ(monkeypatch, home)
     init_git_repo(repo, env=env)
+    (repo / '.gitignore').write_text(
+      '__pycache__\n/.buckconfig.local\n/.tmp/\n/buck-out\n/result-*\n',
+      encoding='utf-8',
+    )
+    (repo / '.buckconfig').write_text(
+      '[project]\n  ignore = .git, .jj, .tmp, __pycache__, buck-out, '
+      'result-*\n',
+      encoding='utf-8',
+    )
+    (repo / '.watchmanconfig').write_text(
+      '{"ignore_dirs": [".git", ".jj", "/.tmp", "__pycache__", '
+      '"/buck-out"]}\n',
+      encoding='utf-8',
+    )
     (repo / 'zero').mkdir()
     (repo / 'zero' / '__main__.py').write_text('', encoding='utf-8')
+    (repo / 'zero' / 'watch.py').write_text(
+      "IGNORED_DIRS = frozenset({'.buckconfig.local', '.git', '.jj', "
+      "'.tmp', '__pycache__', 'buck-out'})\n",
+      encoding='utf-8',
+    )
     (repo / 'README.md').write_text('# Root\n', encoding='utf-8')
     (repo / 'a.nix').write_text('{}\n', encoding='utf-8')
+    (repo / 'workspace.bzl').write_text(
+      'rust_members = ["boot/lex", "boot/shell"]\n', encoding='utf-8'
+    )
+    (repo / 'buck').mkdir()
+    (repo / 'buck' / 'format.bxl').write_text('', encoding='utf-8')
     run_git(
-      ['add', 'README.md', 'a.nix', 'zero/__main__.py'],
+      [
+        'add',
+        '.buckconfig',
+        '.gitignore',
+        '.watchmanconfig',
+        'README.md',
+        'a.nix',
+        'buck/format.bxl',
+        'workspace.bzl',
+        'zero/__main__.py',
+        'zero/watch.py',
+      ],
       repo=repo,
       env=env,
     )
@@ -67,7 +113,7 @@ def shm_repo(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     yield repo
 
 
-def test_help_and_skip_commit_errors(shm_repo: Path) -> None:
+def test_help_and_check_option_errors(shm_repo: Path) -> None:
   runner = CliRunner()
   bare = runner.invoke(cli, [], obj=shm_repo)
   help_sub = runner.invoke(cli, ['help'], obj=shm_repo)
@@ -86,6 +132,17 @@ def test_help_and_skip_commit_errors(shm_repo: Path) -> None:
     assert res.exit_code != 0
     assert (
       '--skip-commit cannot be combined with a subcommand.' in res.output
+    )
+
+  for args in (
+    ['check', '--release', 'btest'],
+    ['c', '--debug', 'test'],
+  ):
+    res = runner.invoke(cli, args, obj=shm_repo)
+    assert res.exit_code != 0
+    assert (
+      '--release/--debug cannot be combined with a subcommand.'
+      in res.output
     )
 
 
@@ -126,14 +183,18 @@ def test_cli_help_renders_aliases_and_descriptions(shm_repo: Path) -> None:
 
   fix_help = runner.invoke(cli, ['fix', '--help'], obj=shm_repo)
   assert fix_help.exit_code == 0
-  for expected in ('fmt (f)', 'lint (l)', 'Apply lint fixes and format'):
-    assert expected in fix_help.output
+  assert 'Format Python, Markdown/JSON/TOML, Nix, Starlark' in (
+    fix_help.output
+  )
+  assert 'Commands:' not in fix_help.output
 
   check_help = runner.invoke(cli, ['check', '--help'], obj=shm_repo)
   assert check_help.exit_code == 0
   for expected in (
     '-s, --skip-commit',
+    '--release / --debug',
     'btest (bt)',
+    'buck (b)',
     'changelog (ch)',
     'commit (m)',
     'doc (d)',
@@ -159,6 +220,12 @@ def test_cli_help_renders_aliases_and_descriptions(shm_repo: Path) -> None:
   assert ptest_help.exit_code == 0
   assert "'proj/<file>_test.py::<test>'" in ptest_help.output
 
+  btest_help = runner.invoke(
+    cli, ['check', 'btest', '--help'], obj=shm_repo
+  )
+  assert btest_help.exit_code == 0
+  assert '--release / --debug' in btest_help.output
+
   test_help = runner.invoke(cli, ['check', 'test', '--help'], obj=shm_repo)
   assert test_help.exit_code == 0
   assert test_help.output == (
@@ -169,122 +236,88 @@ def test_cli_help_renders_aliases_and_descriptions(shm_repo: Path) -> None:
     "  'core').\n"
     '\n'
     'Options:\n'
-    '  --help  Show this message and exit.\n'
+    '  --release / --debug  Build and run boot_shell in release or debug '
+    'mode.\n'
+    '  --help               Show this message and exit.\n'
   )
 
 
-def test_fix_aborts_on_first_failure(shm_repo: Path) -> None:
+def test_fix_aborts_on_first_failure(
+  shm_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
   calls: list[list[str]] = []
+  buck_diff_calls = 0
+
+  def fake_apply_diffs(repo: Path, *, runner: object = None) -> bool:
+    nonlocal buck_diff_calls
+    del runner
+    assert repo == shm_repo
+    buck_diff_calls += 1
+    return True
+
+  monkeypatch.setattr('zero.cli.apply_buck_fmt_diffs', fake_apply_diffs)
 
   def fail_ruff(cmd: Sequence[str], cwd: Path | None) -> int:
     assert cwd == shm_repo
     calls.append(list(cmd))
     return 1 if cmd[:2] == ['ruff', 'format'] else 0
 
-  assert do_fix_fmt(shm_repo, runner=fail_ruff) is False
-  assert calls == [['cargo', 'fmt'], ['ruff', 'format']]
+  assert do_fix(shm_repo, runner=fail_ruff) is False
+  assert calls == [['ruff', 'format']]
+  assert buck_diff_calls == 0
 
   calls.clear()
-
-  def fail_py_lint(cmd: Sequence[str], cwd: Path | None) -> int:
-    assert cwd == shm_repo
-    calls.append(list(cmd))
-    return 1 if cmd[:2] == ['ruff', 'check'] else 0
-
-  assert do_fix_lint(shm_repo, 'boot_shell', runner=fail_py_lint) is False
-  assert calls == [['ruff', 'check', '--fix']]
-
-  calls.clear()
-  assert do_fix_all(shm_repo, runner=fail_py_lint) is False
-  assert calls == [['ruff', 'check', '--fix']]
-
-  calls.clear()
-  assert do_fix_all(shm_repo, runner=fail_ruff) is False
-  assert calls == [
-    ['ruff', 'check', '--fix'],
-    [
-      'cargo',
-      'fixit',
-      '--clippy',
-      '--broken-code',
-      '--allow-dirty',
-      '--allow-staged',
-      '--all-targets',
-      '--all-features',
-      '--workspace',
-    ],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
-    ['cargo', 'fmt'],
-    ['ruff', 'format'],
-  ]
-
-  calls.clear()
-  assert do_fix_all(
-    shm_repo, runner=lambda cmd, _cwd: calls.append(list(cmd)) or 0
+  assert (
+    do_fix(shm_repo, runner=lambda cmd, _cwd: calls.append(list(cmd)) or 0)
+    is True
   )
   assert calls == [
-    ['ruff', 'check', '--fix'],
-    [
-      'cargo',
-      'fixit',
-      '--clippy',
-      '--broken-code',
-      '--allow-dirty',
-      '--allow-staged',
-      '--all-targets',
-      '--all-features',
-      '--workspace',
-    ],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
-    ['cargo', 'fmt'],
     ['ruff', 'format'],
     ['dprint', 'fmt'],
     ['nixfmt', '--', 'a.nix'],
+    ['buildifier', '-mode=fix', '--', 'workspace.bzl'],
+    ['buildifier', '-mode=fix', '-type=bzl', '--', 'buck/format.bxl'],
   ]
+  assert buck_diff_calls == 1
+
+  def fail_diffs(_repo: Path, *, runner: object = None) -> bool:
+    del runner
+    raise ZeroError('buck-fmt diff failed: boom')
+
+  monkeypatch.setattr('zero.cli.apply_buck_fmt_diffs', fail_diffs)
+  assert do_fix(shm_repo, runner=lambda _cmd, _cwd: 0) is False
 
 
 def test_check_non_short_circuit_and_skip_commit(
   shm_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
   calls: list[list[str]] = []
+  buck_calls: list[Path] = []
   vendor_calls: list[Path] = []
+
+  def fake_check_buck(repo: Path) -> list[Diagnostic]:
+    buck_calls.append(repo)
+    return []
 
   def fake_check_vendor(repo: Path) -> list[Diagnostic]:
     vendor_calls.append(repo)
     return []
 
+  monkeypatch.setattr('zero.cli.check_buck', fake_check_buck)
   monkeypatch.setattr('zero.cli.check_vendor', fake_check_vendor)
 
   def fail_first(cmd: Sequence[str], _cwd: Path | None) -> int:
     calls.append(list(cmd))
-    return 1 if cmd[0] in ('cargo', 'ruff') else 0
+    return 1 if cmd[0] in ('buck2', 'ruff') else 0
 
   assert do_check_fmt(shm_repo, runner=fail_first) is False
   assert calls == [
-    ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
     ['dprint', 'check'],
     ['nixfmt', '--check', '--', 'a.nix'],
+    ['buildifier', '-mode=check', '--', 'workspace.bzl'],
+    ['buildifier', '-mode=check', '-type=bzl', '--', 'buck/format.bxl'],
+    _BUCK_FMT_CMD,
   ]
 
   calls.clear()
@@ -292,59 +325,43 @@ def test_check_non_short_circuit_and_skip_commit(
   assert calls == [
     ['ruff', 'check'],
     [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-      '--all-targets',
-      '--all-features',
+      'buck2',
+      'bxl',
+      '-m',
+      'debug',
+      'buck//clippy.bxl:check',
       '--',
-      '-D',
-      'warnings',
+      '--target',
+      'root//boot/shell:clippy',
     ],
   ]
+
+  calls.clear()
+  assert do_check_lint(shm_repo, 'unknown', runner=fail_first) is False
+  assert calls == [['ruff', 'check']]
 
   calls.clear()
   assert (
     do_check_all(shm_repo, skip_commit=False, runner=fail_first) is False
   )
   expected_all = [
-    ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
     ['dprint', 'check'],
     ['nixfmt', '--check', '--', 'a.nix'],
+    ['buildifier', '-mode=check', '--', 'workspace.bzl'],
+    ['buildifier', '-mode=check', '-type=bzl', '--', 'buck/format.bxl'],
+    _BUCK_FMT_CMD,
     ['ruff', 'check'],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
+    _BUCK_LINT_CMD,
     ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
     ['pytest', 'zero'],
     ['pytest', 'proj'],
     list(btest_cmd()),
-    [
-      'cargo',
-      'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-      '--',
-      'test',
-      'core',
-    ],
+    _CORE_TEST_CMD,
     ['cog', 'check'],
   ]
   assert calls == expected_all
+  assert buck_calls == [shm_repo]
   assert vendor_calls == [shm_repo]
 
   run_git(
@@ -355,10 +372,26 @@ def test_check_non_short_circuit_and_skip_commit(
   ok = do_check_all(
     shm_repo,
     skip_commit=True,
+    release=True,
     runner=lambda cmd, _cwd: calls.append(list(cmd)) or 0,
   )
   assert ok is True
-  assert calls == expected_all[:-1]
+  expected_release = [
+    *expected_all[:-3],
+    list(btest_cmd(release=True)),
+    [
+      'buck2',
+      'run',
+      '-m',
+      'release',
+      '//boot/shell:boot_shell',
+      '--',
+      'test',
+      'core',
+    ],
+  ]
+  assert calls == expected_release
+  assert buck_calls == [shm_repo, shm_repo]
   assert vendor_calls == [shm_repo, shm_repo]
   assert (
     do_check_all(
@@ -368,6 +401,7 @@ def test_check_non_short_circuit_and_skip_commit(
     )
     is False
   )
+  assert buck_calls == [shm_repo, shm_repo, shm_repo]
   assert vendor_calls == [shm_repo, shm_repo, shm_repo]
 
 
@@ -486,6 +520,7 @@ def test_pytest_nodeid_validation_and_btest_argv(
       shm_repo,
       'boot_shell',
       'test_x',
+      release=True,
       nocapture=True,
       exact=True,
       runner=rec,
@@ -494,17 +529,24 @@ def test_pytest_nodeid_validation_and_btest_argv(
   )
   assert do_check_test(shm_repo, runner=rec) is True
   assert (
-    do_check_test(shm_repo, 'core/math.test.penta', runner=rec) is True
+    do_check_test(
+      shm_repo, 'core/math.test.penta', release=True, runner=rec
+    )
+    is True
   )
 
-  test_paths: list[str] = []
+  test_calls: list[tuple[str, bool]] = []
 
   def fake_check_test(
-    repo: Path, path: str = 'core', *, runner: object = None
+    repo: Path,
+    path: str = 'core',
+    *,
+    release: bool = False,
+    runner: object = None,
   ) -> bool:
     del runner
     assert repo == shm_repo
-    test_paths.append(path)
+    test_calls.append((path, release))
     return True
 
   monkeypatch.setattr('zero.cli.do_check_test', fake_check_test)
@@ -512,11 +554,11 @@ def test_pytest_nodeid_validation_and_btest_argv(
   assert runner.invoke(cli, ['check', 'test'], obj=shm_repo).exit_code == 0
   assert (
     runner.invoke(
-      cli, ['c', 't', 'core/sub.test.penta'], obj=shm_repo
+      cli, ['c', 't', '--release', 'core/sub.test.penta'], obj=shm_repo
     ).exit_code
     == 0
   )
-  assert test_paths == ['core', 'core/sub.test.penta']
+  assert test_calls == [('core', False), ('core/sub.test.penta', True)]
 
   assert calls == [
     ['pytest', 'zero'],
@@ -526,25 +568,22 @@ def test_pytest_nodeid_validation_and_btest_argv(
     ['pytest', '-k', 'db', '-m', 'fast', 'proj'],
     ['pytest', '-n', 'auto', 'zero/lib_test.py::test_a'],
     list(btest_cmd()),
-    list(btest_cmd('boot_shell', 'test_x', nocapture=True, exact=True)),
+    list(
+      btest_cmd(
+        '//boot/shell:test',
+        'test_x',
+        release=True,
+        nocapture=True,
+        exact=True,
+      )
+    ),
+    _CORE_TEST_CMD,
     [
-      'cargo',
+      'buck2',
       'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-      '--',
-      'test',
-      'core',
-    ],
-    [
-      'cargo',
-      'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
+      '-m',
+      'release',
+      '//boot/shell:boot_shell',
       '--',
       'test',
       'core/math.test.penta',
@@ -623,6 +662,7 @@ def test_check_all_handles_unborn_head_without_aborting(
     env = scrub_git_environ(monkeypatch, home)
     init_git_repo(unborn, env=env)
     (unborn / 'README.md').write_text('# Root\n', encoding='utf-8')
+    monkeypatch.setattr('zero.cli.check_buck', lambda _repo: [])
     monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
     calls: list[list[str]] = []
     ok = do_check_all(
@@ -632,36 +672,16 @@ def test_check_all_handles_unborn_head_without_aborting(
     )
     assert ok is False
     assert calls == [
-      ['cargo', 'fmt', '--', '--check'],
       ['ruff', 'format', '--check'],
       ['dprint', 'check'],
+      _BUCK_FMT_CMD,
       ['ruff', 'check'],
-      [
-        'cargo',
-        'clippy',
-        '--offline',
-        '--locked',
-        '--all-targets',
-        '--all-features',
-        '--',
-        '-D',
-        'warnings',
-      ],
+      _BUCK_LINT_CMD,
       ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
       ['pytest', 'zero'],
       ['pytest', 'proj'],
       list(btest_cmd()),
-      [
-        'cargo',
-        'run',
-        '--offline',
-        '--locked',
-        '-p',
-        'boot_shell',
-        '--',
-        'test',
-        'core',
-      ],
+      _CORE_TEST_CMD,
       ['cog', 'check'],
     ]
 
@@ -673,6 +693,7 @@ def test_check_all_contains_count_pytest_tests_error(
 ) -> None:
   bad_test = shm_repo / 'zero' / 'bad_test.py'
   bad_test.write_bytes(b'\xff\xfe')
+  monkeypatch.setattr('zero.cli.check_buck', lambda _repo: [])
   monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
   calls: list[list[str]] = []
   ok = do_check_all(
@@ -686,36 +707,18 @@ def test_check_all_contains_count_pytest_tests_error(
   assert '[PASS] ptest (' in captured.out
   assert 'Error: Failed to read zero/bad_test.py:' in captured.err
   assert calls == [
-    ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
     ['dprint', 'check'],
     ['nixfmt', '--check', '--', 'a.nix'],
+    ['buildifier', '-mode=check', '--', 'workspace.bzl'],
+    ['buildifier', '-mode=check', '-type=bzl', '--', 'buck/format.bxl'],
+    _BUCK_FMT_CMD,
     ['ruff', 'check'],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
+    _BUCK_LINT_CMD,
     ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
     ['pytest', 'proj'],
     list(btest_cmd()),
-    [
-      'cargo',
-      'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-      '--',
-      'test',
-      'core',
-    ],
+    _CORE_TEST_CMD,
   ]
 
 
@@ -891,6 +894,7 @@ def test_check_all_reuses_single_repo_files_inventory(
   monkeypatch.setattr('zero.lib.repo_files', forbidden_ls)
   monkeypatch.setattr('zero.repo_policy.repo_files', forbidden_ls)
   monkeypatch.setattr('zero.doc_lint.repo_files', forbidden_ls)
+  monkeypatch.setattr('zero.cli.check_buck', lambda _repo: [])
   monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
 
   ok = do_check_all(
@@ -922,12 +926,13 @@ def test_check_all_reuses_single_repo_files_inventory(
   )
   fmt_captured = capsys.readouterr()
   assert fail_calls == 1
-  assert fmt_captured.err == 'Error: Failed to run fd: broken\n'
+  assert fmt_captured.err == 'Error: Failed to run fd: broken\n' * 2
   assert '[FAIL] nix-fmt (' in fmt_captured.out
+  assert '[FAIL] starlark-fmt (' in fmt_captured.out
   assert fmt_cmds == [
-    ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
     ['dprint', 'check'],
+    _BUCK_FMT_CMD,
   ]
 
   fail_calls = 0
@@ -941,41 +946,22 @@ def test_check_all_reuses_single_repo_files_inventory(
   all_captured = capsys.readouterr()
   assert ok_fail is False
   assert fail_calls == 1
-  assert all_captured.err == 'Error: Failed to run fd: broken\n' * 3
+  assert all_captured.err == 'Error: Failed to run fd: broken\n' * 4
   assert '[FAIL] nix-fmt (' in all_captured.out
+  assert '[FAIL] starlark-fmt (' in all_captured.out
   assert '[FAIL] repo-policy (' in all_captured.out
   assert '[FAIL] doc-lint (' in all_captured.out
   assert cmds == [
-    ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
     ['dprint', 'check'],
+    _BUCK_FMT_CMD,
     ['ruff', 'check'],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
+    _BUCK_LINT_CMD,
     ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
     ['pytest', 'zero'],
     ['pytest', 'proj'],
     list(btest_cmd()),
-    [
-      'cargo',
-      'run',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-      '--',
-      'test',
-      'core',
-    ],
+    _CORE_TEST_CMD,
   ]
 
 
@@ -1119,7 +1105,7 @@ def test_check_vendor_subcommand_and_alias(
   results: list[list[Diagnostic] | ZeroError] = [
     [],
     [Diagnostic('vendor', 'directory does not exist')],
-    ZeroError('Failed to run cargo metadata: boom'),
+    ZeroError('Failed to run buck2 uquery: boom'),
   ]
 
   def fake_check_vendor(repo: Path) -> list[Diagnostic]:
@@ -1143,6 +1129,42 @@ def test_check_vendor_subcommand_and_alias(
 
   err = runner.invoke(cli, ['c', 'v'], obj=shm_repo)
   assert err.exit_code == 1
-  assert 'Error: Failed to run cargo metadata: boom' in err.output
+  assert 'Error: Failed to run buck2 uquery: boom' in err.output
   assert '[FAIL] vendor (' in err.output
+  assert seen == [shm_repo, shm_repo, shm_repo]
+
+
+def test_check_buck_subcommand_and_alias(
+  shm_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  seen: list[Path] = []
+  results: list[list[Diagnostic] | ZeroError] = [
+    [],
+    [Diagnostic('vendor/BUCK', 'missing vendor/BUCK alias file')],
+    ZeroError('Failed to read vendor: denied'),
+  ]
+
+  def fake_check_buck(repo: Path) -> list[Diagnostic]:
+    seen.append(repo)
+    outcome = results.pop(0)
+    if isinstance(outcome, ZeroError):
+      raise outcome
+    return outcome
+
+  monkeypatch.setattr('zero.cli.check_buck', fake_check_buck)
+  runner = CliRunner()
+
+  ok = runner.invoke(cli, ['check', 'buck'], obj=shm_repo)
+  assert ok.exit_code == 0
+  assert '[PASS] buck (' in ok.output
+
+  fail = runner.invoke(cli, ['c', 'b'], obj=shm_repo)
+  assert fail.exit_code == 1
+  assert 'vendor/BUCK: missing vendor/BUCK alias file' in fail.output
+  assert '[FAIL] buck (' in fail.output
+
+  err = runner.invoke(cli, ['c', 'b'], obj=shm_repo)
+  assert err.exit_code == 1
+  assert 'Error: Failed to read vendor: denied' in err.output
+  assert '[FAIL] buck (' in err.output
   assert seen == [shm_repo, shm_repo, shm_repo]

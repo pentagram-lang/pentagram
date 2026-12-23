@@ -45,8 +45,23 @@
   "ruff.path": ["ruff"],
   "rust-analyzer.imports.granularity.group": "item",
   "rust-analyzer.imports.group.enable": false,
-  "rust-analyzer.cargo.targetDir": "target-analyzer",
-  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.checkOnSave": false,
+  "rust-analyzer.workspace.discoverConfig": {
+    "command": ["rust-project", "develop-json", "{arg}"],
+    "progressLabel": "buck2/rust-project",
+    "filesToWatch": [
+      "BUCK",
+      "PACKAGE",
+      "workspace.bzl",
+      ".buckconfig",
+      "buck/BUCK",
+      "buck/cfg_constructor.bzl",
+      "buck/mode/BUCK",
+      "buck/rules.bzl",
+      "vendor/BUCK",
+      "vendor/rules.bzl"
+    ]
+  },
   "ty.path": ["ty"],
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.patterns": {

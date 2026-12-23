@@ -1,0 +1,10 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "byteorder",
+    version = "1.5.0",
+    features = [
+        "default",
+        "std",
+    ],
+)

@@ -1,0 +1,14 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "quote",
+    version = "1.0.42",
+    edition = "2018",
+    deps = [
+        "//:proc-macro2",
+    ],
+    features = [
+        "default",
+        "proc-macro",
+    ],
+)

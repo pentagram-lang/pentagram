@@ -7,10 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from zero.lib import ZeroError
 from zero.tst import init_git_repo, ram_tempdir, scrub_git_environ
 from zero.watch import (
   _MAX_DRAIN_PDUS,
   PywatchmanSession,
+  SubprocessShellWatcher,
   WatchEvent,
   WatchmanError,
   WatchPlan,
@@ -94,8 +96,10 @@ def test_plan_watch_iteration_ignored_and_empty() -> None:
       '.pytest_cache/x.py',
       '.ruff_cache/x.py',
       '__pycache__/x.py',
-      'target/debug/boot_shell.rs',
-      'target-analyzer/x.rs',
+      'buck-out/v2/boot_shell.rs',
+      '.buck-cache/cas/a.rs',
+      '.buckconfig.local',
+      '.buckd/state.bzl',
       'result/bin/x.py',
       'README.txt',
     ],
@@ -107,17 +111,15 @@ def test_plan_watch_iteration_ignored_and_empty() -> None:
   )
 
 
-_BTEST_CMD = (
-  'cargo',
-  '--config',
-  'build.rustflags=["-D", "warnings"]',
-  'test',
-  '--offline',
-  '--locked',
-  '--',
-  '-Z',
-  'unstable-options',
-  '--report-time',
+_BUCK_FMT_CMD = ('buck2', 'bxl', '-m', 'debug', 'buck//format.bxl:check')
+_BUCK_LINT_CMD = ('buck2', 'bxl', '-m', 'debug', 'buck//clippy.bxl:check')
+_BTEST_CMD = ('buck2', 'test', '-m', 'debug', '//boot/...')
+_BOOT_SHELL_BUILD_CMD = (
+  'buck2',
+  'build',
+  '-m',
+  'debug',
+  '//boot/shell:boot_shell',
 )
 
 
@@ -212,55 +214,51 @@ def test_plan_watch_iteration_docs_nix_rust_and_penta() -> None:
     steps=(), rust_changed=False, penta_changed=False
   )
 
-  cargo_toml = plan_watch_iteration(
-    ['boot/Cargo.toml'], nix_paths=[], python_exe='py3'
+  starlark_changed = plan_watch_iteration(
+    ['boot/lex/BUCK', 'buck/format.bxl'],
+    nix_paths=[],
+    starlark_paths=(['boot/lex/BUCK'], ['buck/format.bxl']),
+    python_exe='py3',
   )
-  assert cargo_toml == WatchPlan(
+  assert starlark_changed == WatchPlan(
     steps=(
-      ('dprint', ('dprint', 'check')),
-      ('rust-fmt', ('cargo', 'fmt', '--', '--check')),
       (
-        'clippy',
+        'starlark-fmt',
+        ('buildifier', '-mode=check', '--', 'boot/lex/BUCK'),
+      ),
+      (
+        'starlark-bxl-fmt',
         (
-          'cargo',
-          'clippy',
-          '--offline',
-          '--locked',
-          '--all-targets',
-          '--all-features',
+          'buildifier',
+          '-mode=check',
+          '-type=bzl',
           '--',
-          '-D',
-          'warnings',
+          'buck/format.bxl',
         ),
       ),
+      ('buck-fmt', _BUCK_FMT_CMD),
+      ('buck-lint', _BUCK_LINT_CMD),
       ('btest', _BTEST_CMD),
     ),
     rust_changed=True,
     penta_changed=False,
   )
 
-  cargo_lock = plan_watch_iteration(
-    ['Cargo.lock', 'boot/src/main.rs', 'core/prelude.penta'],
+  config_and_rust = plan_watch_iteration(
+    [
+      '.buckconfig',
+      'rustfmt.toml',
+      'boot/src/main.rs',
+      'core/prelude.penta',
+    ],
     nix_paths=[],
     python_exe='py3',
   )
-  assert cargo_lock == WatchPlan(
+  assert config_and_rust == WatchPlan(
     steps=(
-      ('rust-fmt', ('cargo', 'fmt', '--', '--check')),
-      (
-        'clippy',
-        (
-          'cargo',
-          'clippy',
-          '--offline',
-          '--locked',
-          '--all-targets',
-          '--all-features',
-          '--',
-          '-D',
-          'warnings',
-        ),
-      ),
+      ('dprint', ('dprint', 'check')),
+      ('buck-fmt', _BUCK_FMT_CMD),
+      ('buck-lint', _BUCK_LINT_CMD),
       ('btest', _BTEST_CMD),
     ),
     rust_changed=True,
@@ -288,17 +286,10 @@ def test_run_watch_initial_build_failure_and_rust_recovery(
     nonlocal build_calls
     assert cwd == shm_dir
     cmds.append(list(cmd))
-    if list(cmd) == [
-      'cargo',
-      'build',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-    ]:
+    if tuple(cmd) == _BOOT_SHELL_BUILD_CMD:
       build_calls += 1
       return 1 if build_calls == 1 else 0
-    return 1 if list(cmd) == ['cargo', 'fmt', '--', '--check'] else 0
+    return 1 if tuple(cmd) == _BUCK_FMT_CMD else 0
 
   def spawn(_repo: Path) -> _FakeShell:
     s = _FakeShell()
@@ -316,21 +307,11 @@ def test_run_watch_initial_build_failure_and_rust_recovery(
   assert len(shells) == 1
   assert shells[0].stopped is True
   assert cmds == [
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
-    ['cargo', 'fmt', '--', '--check'],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
+    list(_BOOT_SHELL_BUILD_CMD),
+    list(_BUCK_FMT_CMD),
+    list(_BUCK_LINT_CMD),
     list(_BTEST_CMD),
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
+    list(_BOOT_SHELL_BUILD_CMD),
   ]
   out = capsys.readouterr().out
   assert (
@@ -364,14 +345,7 @@ def test_run_watch_stops_stale_shell_on_failed_rust_rebuild(
     nonlocal build_calls
     assert cwd == shm_dir
     cmds.append(list(cmd))
-    if list(cmd) == [
-      'cargo',
-      'build',
-      '--offline',
-      '--locked',
-      '-p',
-      'boot_shell',
-    ]:
+    if tuple(cmd) == _BOOT_SHELL_BUILD_CMD:
       build_calls += 1
       return 0 if build_calls == 1 else 1
     return 0
@@ -393,21 +367,11 @@ def test_run_watch_stops_stale_shell_on_failed_rust_rebuild(
   assert stopped_by_step == [False, True, True, True]
   assert shells[0].stop_calls == 1
   assert cmds == [
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
-    ['cargo', 'fmt', '--', '--check'],
-    [
-      'cargo',
-      'clippy',
-      '--offline',
-      '--locked',
-      '--all-targets',
-      '--all-features',
-      '--',
-      '-D',
-      'warnings',
-    ],
+    list(_BOOT_SHELL_BUILD_CMD),
+    list(_BUCK_FMT_CMD),
+    list(_BUCK_LINT_CMD),
     list(_BTEST_CMD),
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
+    list(_BOOT_SHELL_BUILD_CMD),
     ['ruff', 'format', '--check'],
     ['ruff', 'check'],
     ['ty', 'check', '--python', sys.prefix, '--error-on-warning'],
@@ -458,17 +422,20 @@ def test_run_watch_penta_ignored_while_alive_and_restarts_without_build(
   assert shells[0].stopped is False
   assert shells[1].stopped is True
   assert session.closed is True
-  assert cmds == [
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell']
-  ]
+  assert cmds == [list(_BOOT_SHELL_BUILD_CMD)]
   out = capsys.readouterr().out
   assert '[test] boot_shell watcher exited (code 2)' in out
 
 
-def test_run_watch_nix_paths_and_error_containment(
+def test_run_watch_nix_starlark_paths_and_error_containment(
   shm_git_repo: Path,
   capsys: pytest.CaptureFixture[str],
+  monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+  (shm_git_repo / 'boot' / 'lex').mkdir(parents=True)
+  (shm_git_repo / 'boot' / 'lex' / 'BUCK').write_text(
+    'load("@buck//:rules.bzl", "rust_library")\n', encoding='utf-8'
+  )
   cmds: list[list[str]] = []
 
   def rec(cmd: Sequence[str], _cwd: Path | None) -> int:
@@ -479,6 +446,7 @@ def test_run_watch_nix_paths_and_error_containment(
     [
       ('.tmp/ignored.nix',),
       ('devenv.nix ',),
+      ('boot/lex/BUCK',),
     ]
   )
   rc_ok = run_watch(
@@ -489,17 +457,22 @@ def test_run_watch_nix_paths_and_error_containment(
   )
   assert rc_ok == 0
   assert cmds == [
-    ['cargo', 'build', '--offline', '--locked', '-p', 'boot_shell'],
+    list(_BOOT_SHELL_BUILD_CMD),
     ['nixfmt', '--check', '--', 'devenv.nix'],
+    ['buildifier', '-mode=check', '--', 'boot/lex/BUCK'],
+    list(_BUCK_FMT_CMD),
+    list(_BUCK_LINT_CMD),
+    list(_BTEST_CMD),
+    list(_BOOT_SHELL_BUILD_CMD),
   ]
 
   capsys.readouterr()
 
   def fail_spawn(_repo: Path) -> _FakeShell:
-    raise OSError('missing boot_shell')
+    raise ZeroError('missing boot_shell')
 
   missing = shm_git_repo.parent / 'missing'
-  session_err = _FakeSession([('bad.nix',)])
+  session_err = _FakeSession([('bad.nix', 'boot/lex/BUCK')])
   rc_err = run_watch(
     missing,
     session_factory=lambda _repo: session_err,
@@ -511,7 +484,29 @@ def test_run_watch_nix_paths_and_error_containment(
   assert 'Watch error: missing boot_shell' in captured.err
   assert 'Error: Failed to run fd:' in captured.err
   assert '[FAIL] nix-fmt' in captured.out
+  assert '[FAIL] starlark-fmt' in captured.out
   assert '[FAIL] watch-iteration' in captured.out
+
+  spawned: list[tuple[list[str], Path]] = []
+
+  class _StubProc:
+    def poll(self) -> int | None:
+      return None
+
+  def fake_popen(cmd: Sequence[str], *, cwd: Path) -> _StubProc:
+    spawned.append((list(cmd), cwd))
+    return _StubProc()
+
+  resolved_bin = shm_git_repo / 'buck-out' / 'boot_shell'
+  monkeypatch.setattr(
+    'zero.watch.resolve_boot_shell_bin', lambda _repo: resolved_bin
+  )
+  monkeypatch.setattr('zero.watch.subprocess.Popen', fake_popen)
+  watcher = SubprocessShellWatcher(shm_git_repo)
+  assert watcher.poll() is None
+  assert spawned == [
+    ([str(resolved_bin), 'test', '--watch', 'core'], shm_git_repo)
+  ]
 
 
 def test_run_watch_watchman_errors(
@@ -725,3 +720,38 @@ def test_pywatchman_malformed_init_responses(
     with pytest.raises(WatchmanError, match=pattern):
       PywatchmanSession(shm_dir)
     assert client.closed is True
+
+
+def test_pywatchman_close_suppresses_errors(
+  shm_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  import pywatchman
+
+  class _FailCloseClient:
+    def __init__(self, err: BaseException) -> None:
+      self._err = err
+      self.calls = 0
+
+    def query(self, *args: object) -> dict[str, object]:
+      if args[0] == 'watch-project':
+        return {'watch': '/repo'}
+      if args[0] == 'clock':
+        return {'clock': 'c:1:1'}
+      return {}
+
+    def close(self) -> None:
+      self.calls += 1
+      raise self._err
+
+  for err in (OSError('broken pipe'), pywatchman.WatchmanError('closed')):
+    client = _FailCloseClient(err)
+    monkeypatch.setattr(
+      'zero.watch.pywatchman.client',
+      lambda *, timeout, _c=client: _c,
+    )
+    session = PywatchmanSession(shm_dir)
+    session.close()
+    assert client.calls == 1
+    assert session._client is None
+    session.close()
+    assert client.calls == 1

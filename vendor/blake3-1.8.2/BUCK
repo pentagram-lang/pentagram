@@ -1,0 +1,24 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "blake3",
+    version = "1.8.2",
+    deps = [
+        "//:arrayref",
+        "//:arrayvec",
+        "//:cfg-if",
+        "//:constant_time_eq",
+    ],
+    features = [
+        "pure",
+        "std",
+    ],
+    rustc_flags = select({
+        "@prelude//cpu:x86_64": [
+            "--cfg=blake3_avx2_rust",
+            "--cfg=blake3_sse2_rust",
+            "--cfg=blake3_sse41_rust",
+        ],
+        "DEFAULT": [],
+    }),
+)

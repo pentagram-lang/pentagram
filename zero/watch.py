@@ -15,47 +15,46 @@ import pywatchman
 from zero.lib import (
   Runner,
   ZeroError,
+  boot_shell_build_cmd,
   btest_cmd,
-  clippy_cmd,
+  buck_fmt_check_cmd,
+  buck_lint_cmd,
+  buildifier_cmd,
   dprint_cmd,
+  is_starlark_path,
   is_vendor_snapshot_path,
   nix_files,
   nix_fmt_cmd,
   py_fmt_cmd,
   py_lint_cmd,
   pytest_cmd,
+  resolve_boot_shell_bin,
   run_cmd,
   run_timed_cmd,
-  rust_fmt_cmd,
+  starlark_files,
   timed_step,
   ty_check_cmd,
 )
 
 IGNORED_DIRS = frozenset(
   {
+    '.buck-cache',
+    '.buckconfig.local',
+    '.buckd',
     '.devenv',
     '.git',
     '.jj',
-    '.tmp',
     '.nix-cache',
     '.pytest_cache',
     '.ruff_cache',
+    '.tmp',
     '__pycache__',
-    'target',
-    'target-analyzer',
+    'buck-out',
     'result',
   }
 )
 
 _SUBSCRIPTION_NAME = 'pentagram-watch'
-_BOOT_SHELL_BUILD_CMD = (
-  'cargo',
-  'build',
-  '--offline',
-  '--locked',
-  '-p',
-  'boot_shell',
-)
 _MAX_DRAIN_PDUS = 256
 
 WatchEvent = tuple[str, ...] | None
@@ -114,6 +113,7 @@ def plan_watch_iteration(
   changed_paths: Sequence[str],
   *,
   nix_paths: Sequence[str],
+  starlark_paths: tuple[Sequence[str], Sequence[str]] = ((), ()),
   python_exe: str = sys.executable,
   python_prefix: str | None = None,
 ) -> WatchPlan:
@@ -123,6 +123,7 @@ def plan_watch_iteration(
   has_md = False
   has_dprint = False
   has_nix = False
+  has_starlark = False
   rust_changed = False
   penta_changed = False
 
@@ -147,7 +148,10 @@ def plan_watch_iteration(
     elif suffix == '.penta':
       penta_changed = True
 
-    if path.name in ('Cargo.toml', 'Cargo.lock'):
+    if is_starlark_path(rel):
+      has_starlark = True
+      rust_changed = True
+    elif path.name in ('.buckconfig', 'rustfmt.toml'):
       rust_changed = True
 
   steps: list[tuple[str, tuple[str, ...]]] = []
@@ -169,11 +173,24 @@ def plan_watch_iteration(
     steps.append(('doc-lint', (python_exe, '-m', 'zero', 'check', 'doc')))
   if has_nix and nix_paths:
     steps.append(('nix-fmt', nix_fmt_cmd(nix_paths, check=True)))
+  if has_starlark:
+    build_bzl_paths, bxl_paths = starlark_paths
+    if build_bzl_paths:
+      steps.append(
+        ('starlark-fmt', buildifier_cmd(build_bzl_paths, check=True))
+      )
+    if bxl_paths:
+      steps.append(
+        (
+          'starlark-bxl-fmt',
+          buildifier_cmd(bxl_paths, check=True, type_bzl=True),
+        )
+      )
   if rust_changed:
     steps.extend(
       [
-        ('rust-fmt', rust_fmt_cmd(check=True)),
-        ('clippy', clippy_cmd()),
+        ('buck-fmt', buck_fmt_check_cmd()),
+        ('buck-lint', buck_lint_cmd()),
         ('btest', btest_cmd()),
       ]
     )
@@ -305,20 +322,21 @@ class PywatchmanSession:
     return tuple(seen)
 
   def close(self) -> None:
-    if self._client is not None:
-      self._client.close()
-      self._client = None
+    client = self._client
+    if client is not None:
+      try:
+        client.close()
+      except (OSError, pywatchman.WatchmanError):
+        pass
+      finally:
+        self._client = None
 
 
 class SubprocessShellWatcher:
   def __init__(self, repo: Path) -> None:
+    bin_path = resolve_boot_shell_bin(repo)
     self._proc = subprocess.Popen(
-      [
-        str(repo / 'target' / 'debug' / 'boot_shell'),
-        'test',
-        '--watch',
-        'core',
-      ],
+      [str(bin_path), 'test', '--watch', 'core'],
       cwd=repo,
     )
 
@@ -348,7 +366,7 @@ def _spawn_shell(
 ) -> ShellWatcher | None:
   try:
     return shell_spawner(repo)
-  except OSError as err:
+  except (OSError, ZeroError) as err:
     print(f'Watch error: {err}', file=sys.stderr, flush=True)
     return None
 
@@ -361,6 +379,7 @@ def _run_iteration(
   *,
   restart_only: bool,
   nix_error: bool,
+  starlark_error: bool,
   runner: Runner,
   shell_spawner: Callable[[Path], ShellWatcher],
 ) -> tuple[ShellWatcher | None, bool]:
@@ -373,12 +392,15 @@ def _run_iteration(
     if nix_error:
       timed_step('nix-fmt', lambda: False)
       ok = False
+    if starlark_error:
+      timed_step('starlark-fmt', lambda: False)
+      ok = False
     for label, cmd in plan.steps:
       if not run_timed_cmd(label, cmd, cwd=repo, runner=runner):
         ok = False
     if plan.rust_changed:
       new_built = run_timed_cmd(
-        'boot-shell-build', _BOOT_SHELL_BUILD_CMD, cwd=repo, runner=runner
+        'boot-shell-build', boot_shell_build_cmd(), cwd=repo, runner=runner
       )
       if not new_built:
         if new_shell is not None:
@@ -416,7 +438,7 @@ def run_watch(
   shell: ShellWatcher | None = None
   try:
     shell_built = run_timed_cmd(
-      'boot-shell-build', _BOOT_SHELL_BUILD_CMD, cwd=repo, runner=runner
+      'boot-shell-build', boot_shell_build_cmd(), cwd=repo, runner=runner
     )
     if shell_built:
       shell = _spawn_shell(repo, shell_spawner)
@@ -438,9 +460,18 @@ def run_watch(
         except ZeroError as err:
           print(f'Error: {err}', file=sys.stderr, flush=True)
           nix_error = True
+      starlark_paths: tuple[Sequence[str], Sequence[str]] = ((), ())
+      starlark_error = False
+      if any(is_starlark_path(path.as_posix()) for path in normalized):
+        try:
+          starlark_paths = starlark_files(repo)
+        except ZeroError as err:
+          print(f'Error: {err}', file=sys.stderr, flush=True)
+          starlark_error = True
       plan = plan_watch_iteration(
         tuple(path.as_posix() for path in normalized),
         nix_paths=nix_paths,
+        starlark_paths=starlark_paths,
       )
       if plan.penta_changed and not shell_built and not plan.rust_changed:
         print(
@@ -459,6 +490,7 @@ def run_watch(
         and not plan.rust_changed
         and not restart_only
         and not nix_error
+        and not starlark_error
       ):
         continue
       shell, shell_built = _run_iteration(
@@ -468,6 +500,7 @@ def run_watch(
         shell_built,
         restart_only=restart_only,
         nix_error=nix_error,
+        starlark_error=starlark_error,
         runner=runner,
         shell_spawner=shell_spawner,
       )

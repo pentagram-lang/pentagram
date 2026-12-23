@@ -1,0 +1,18 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "rustyline-async",
+    version = "0.4.7",
+    deps = [
+        "//:ansi-width",
+        "//:crossterm",
+        "//:futures-util",
+        "//:pin-project",
+        "//:thingbuf",
+        "//:thiserror",
+        "//:unicode-segmentation",
+    ],
+    features = [
+        "emacs",
+    ],
+)
