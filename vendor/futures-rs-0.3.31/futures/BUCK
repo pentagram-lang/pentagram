@@ -1,0 +1,24 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures",
+    version = "0.3.31",
+    edition = "2018",
+    deps = [
+        "//:futures-channel",
+        "//:futures-core",
+        "//:futures-executor",
+        "//:futures-io",
+        "//:futures-sink",
+        "//:futures-task",
+        "//:futures-util",
+    ],
+    features = [
+        "alloc",
+        "async-await",
+        "default",
+        "executor",
+        "futures-executor",
+        "std",
+    ],
+)

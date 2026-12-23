@@ -1,3 +1,0 @@
-LIBRARY framedynos.dll
-EXPORTS
-_DoCmd@16

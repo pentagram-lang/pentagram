@@ -1,0 +1,12 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "thiserror-impl",
+    version = "2.0.17",
+    proc_macro = True,
+    deps = [
+        "//:proc-macro2",
+        "//:quote",
+        "//:syn",
+    ],
+)

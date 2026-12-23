@@ -1,0 +1,9 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "convert_case",
+    version = "0.10.0",
+    deps = [
+        "//:unicode-segmentation",
+    ],
+)

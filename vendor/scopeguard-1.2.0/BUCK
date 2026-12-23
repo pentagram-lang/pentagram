@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "scopeguard",
+    version = "1.2.0",
+    edition = "2015",
+)

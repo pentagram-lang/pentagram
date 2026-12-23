@@ -1,6 +1,6 @@
 # Command plane
 
-The command plane (`zero/`) is Pentagram's repository CLI, exposed on `PATH` as `0` and `zero` and anchored to the enclosing checkout. Contributors and CI use it to format and lint the repository (`0 fix`), run validation checks and test suites (`0 check`), drive incremental local feedback (`0 watch`), and launch the bootstrap shell (`0 run`); it also mounts `0 proj` for the project system and `0 agent` for preflighted coding-agent sessions.
+The command plane (`zero/`) is Pentagram's repository CLI, exposed on `PATH` as `0` and `zero` and anchored to the enclosing checkout. Contributors and CI use it to format the repository (`0 fix`), run validation checks and test suites (`0 check`), drive incremental local feedback (`0 watch`), and launch the bootstrap shell (`0 run`); it also mounts `0 proj` for the project system and `0 agent` for preflighted coding-agent sessions.
 
 ## Checks and tests
 
@@ -12,7 +12,7 @@ The command plane (`zero/`) is Pentagram's repository CLI, exposed on `PATH` as 
 
 ## Repository policy
 
-[Repository policy](policy.md) defines the `0 check policy` scan against prohibited agent paths, `test` directory names, and malformed test companions. Consult it when adding or naming files and directories.
+[Repository policy](policy.md) defines the `0 check policy` scan against prohibited agent paths, `test` directory names, malformed test companions, and ignore-file drift across `.gitignore`, `.buckconfig`, `.watchmanconfig`, and `zero/watch.py`. Consult it when adding or naming files and directories or updating ignore lists.
 
 ## Agent launchers
 

@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "unicode-ident",
+    version = "1.0.22",
+    edition = "2018",
+)

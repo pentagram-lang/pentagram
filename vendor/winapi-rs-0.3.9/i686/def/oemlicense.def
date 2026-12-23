@@ -1,4 +1,0 @@
-LIBRARY OEMLicense.dll
-EXPORTS
-AddDemoAppLicense@8
-RemoveDemoAppLicense@4

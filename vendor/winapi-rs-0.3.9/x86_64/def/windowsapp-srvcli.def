@@ -1,3 +1,0 @@
-LIBRARY srvcli.dll
-EXPORTS
-NetShareEnum

@@ -1,0 +1,16 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "signal-hook",
+    version = "0.3.18",
+    edition = "2018",
+    deps = [
+        "//:libc",
+        "//:signal-hook-registry",
+    ],
+    features = [
+        "channel",
+        "default",
+        "iterator",
+    ],
+)

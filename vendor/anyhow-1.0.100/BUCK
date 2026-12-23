@@ -1,0 +1,15 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "anyhow",
+    version = "1.0.100",
+    edition = "2018",
+    features = [
+        "default",
+        "std",
+    ],
+    rustc_flags = [
+        "--cfg=error_generic_member_access",
+        "--cfg=std_backtrace",
+    ],
+)

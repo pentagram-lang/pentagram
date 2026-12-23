@@ -1,3 +1,0 @@
-LIBRARY MFPlay.DLL
-EXPORTS
-MFPCreateMediaPlayer

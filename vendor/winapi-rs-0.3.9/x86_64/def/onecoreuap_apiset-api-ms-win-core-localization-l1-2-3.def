@@ -1,6 +1,0 @@
-LIBRARY api-ms-win-core-localization-l1-2-3.dll
-EXPORTS
-EnumSystemGeoNames
-GetGeoInfoEx
-GetUserDefaultGeoName
-SetUserGeoName

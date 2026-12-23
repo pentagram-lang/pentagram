@@ -24,14 +24,13 @@ def run_boot(
     if repo is not None:
       os.chdir(repo)
     execvp(
-      'cargo',
+      'buck2',
       [
-        'cargo',
+        'buck2',
         'run',
-        '--offline',
-        '--locked',
-        '-p',
-        'boot_shell',
+        '-m',
+        'debug',
+        '//boot/shell:boot_shell',
         '--',
         *args,
       ],

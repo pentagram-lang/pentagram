@@ -1,10 +1,12 @@
 __pycache__
+/.buck-cache
+/.buckconfig.local
+/.buckd
 /.devenv
 /.nix-cache
 /.pytest_cache
 /.ruff_cache
 /.tmp/
+/buck-out
 /result
 /result-*
-/target
-/target-analyzer

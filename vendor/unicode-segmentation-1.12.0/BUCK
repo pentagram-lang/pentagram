@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "unicode-segmentation",
+    version = "1.12.0",
+    edition = "2018",
+)

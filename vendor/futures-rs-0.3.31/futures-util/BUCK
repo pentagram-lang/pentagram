@@ -1,0 +1,35 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-util",
+    version = "0.3.31",
+    edition = "2018",
+    deps = [
+        "//:futures-channel",
+        "//:futures-core",
+        "//:futures-io",
+        "//:futures-macro",
+        "//:futures-sink",
+        "//:futures-task",
+        "//:memchr",
+        "//:pin-project-lite",
+        "//:pin-utils",
+        "//:slab",
+    ],
+    features = [
+        "alloc",
+        "async-await",
+        "async-await-macro",
+        "channel",
+        "default",
+        "futures-channel",
+        "futures-io",
+        "futures-macro",
+        "futures-sink",
+        "io",
+        "memchr",
+        "sink",
+        "slab",
+        "std",
+    ],
+)

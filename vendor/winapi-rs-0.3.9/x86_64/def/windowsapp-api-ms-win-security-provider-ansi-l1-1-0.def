@@ -1,6 +1,0 @@
-LIBRARY api-ms-win-security-provider-ansi-l1-1-0.dll
-EXPORTS
-GetExplicitEntriesFromAclA
-GetNamedSecurityInfoA
-SetEntriesInAclA
-SetNamedSecurityInfoA

@@ -1,0 +1,23 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "clap_builder",
+    version = "4.5.53",
+    extra_srcs = [
+        "README.md",
+    ],
+    deps = [
+        "//:anstream",
+        "//:anstyle",
+        "//:clap_lex",
+        "//:strsim",
+    ],
+    features = [
+        "color",
+        "error-context",
+        "help",
+        "std",
+        "suggestions",
+        "usage",
+    ],
+)

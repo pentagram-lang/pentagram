@@ -1,0 +1,14 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "bytes",
+    version = "1.11.0",
+    deps = [
+        "//:serde",
+    ],
+    features = [
+        "default",
+        "serde",
+        "std",
+    ],
+)

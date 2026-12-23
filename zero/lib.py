@@ -7,6 +7,7 @@ import stat
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -199,6 +200,151 @@ def nix_files(
   return kept
 
 
+def is_starlark_path(rel_or_name: str) -> bool:
+  name = PurePosixPath(rel_or_name).name
+  return name in ('BUCK', 'PACKAGE') or name.endswith(('.bzl', '.bxl'))
+
+
+def is_pentagram_vendor_buck(path: Path, rel: str) -> bool:
+  try:
+    text = path.read_text(encoding='utf-8', errors='replace')
+  except OSError as err:
+    raise ZeroError(f'Failed to read {rel}: {err}') from err
+  for line in text.splitlines():
+    stripped = line.strip()
+    if stripped and not stripped.startswith('#'):
+      return stripped.startswith(
+        ('load("//:rules.bzl"', "load('//:rules.bzl'")
+      )
+  return False
+
+
+def starlark_files(
+  repo: Path, inventory: Sequence[str] | None = None
+) -> tuple[list[str], list[str]]:
+  paths = repo_files(repo) if inventory is None else inventory
+  build_bzl: set[str] = set()
+  bxl: set[str] = set()
+  for rel in paths:
+    if not is_starlark_path(rel):
+      continue
+    name = PurePosixPath(rel).name
+    in_vendor = is_vendor_snapshot_path(rel)
+    if in_vendor and name != 'BUCK':
+      continue
+    p = repo / rel
+    try:
+      lst = p.lstat()
+      if stat.S_ISLNK(lst.st_mode):
+        continue
+      is_regular = stat.S_ISREG(lst.st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+      continue
+    except OSError as err:
+      raise ZeroError(f'Failed to stat {rel}: {err}') from err
+    if not is_regular:
+      continue
+    if in_vendor and not is_pentagram_vendor_buck(p, rel):
+      continue
+    if name.endswith('.bxl'):
+      bxl.add(rel)
+    else:
+      build_bzl.add(rel)
+  return sorted(build_bzl), sorted(bxl)
+
+
+def read_workspace(repo: Path) -> tuple[str, ...]:
+  path = repo / 'workspace.bzl'
+  try:
+    data = tomllib.loads(path.read_text(encoding='utf-8'))
+  except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as err:
+    raise ZeroError(f'Failed to read workspace.bzl: {err}') from err
+  if 'rust_members' not in data:
+    return ()
+  raw = data['rust_members']
+  if not isinstance(raw, list):
+    raise ZeroError(
+      "Invalid workspace.bzl 'rust_members': "
+      'expected list of relative paths.'
+    )
+  members: list[str] = []
+  for item in raw:
+    if not isinstance(item, str) or not item.strip():
+      raise ZeroError(
+        "Invalid workspace.bzl 'rust_members': "
+        'expected list of non-empty strings.'
+      )
+    rel = PurePosixPath(item)
+    if rel.is_absolute() or '..' in rel.parts:
+      raise ZeroError(
+        "Invalid workspace.bzl 'rust_members': "
+        f'path must be relative without "..": {item!r}.'
+      )
+    members.append(item)
+  return tuple(members)
+
+
+def buck_uquery(repo: Path, expr: str) -> list[str]:
+  try:
+    proc = subprocess.run(
+      ['buck2', 'uquery', expr],
+      cwd=repo,
+      capture_output=True,
+      check=False,
+    )
+  except OSError as err:
+    raise ZeroError(f'buck2 uquery failed: {err}') from err
+  if proc.returncode != 0:
+    detail = (
+      proc.stderr.decode('utf-8', errors='replace').strip()
+      or f'exit code {proc.returncode}'
+    )
+    raise ZeroError(f'buck2 uquery failed: {detail}')
+  try:
+    return sorted(
+      {
+        stripped
+        for line in proc.stdout.decode('utf-8').splitlines()
+        if (stripped := line.strip())
+      }
+    )
+  except UnicodeDecodeError as err:
+    raise ZeroError(f'buck2 uquery failed: {err}') from err
+
+
+def resolve_boot_package_target(
+  repo: Path, package: str, suffix: str
+) -> str:
+  raw = package.strip()
+  if not raw:
+    raise ZeroError('Package name must not be empty.')
+  if raw.startswith(('//', 'root//')):
+    norm = raw.removeprefix('root')
+    pkg_part, sep, target = norm.removeprefix('//').partition(':')
+    if not pkg_part or '..' in PurePosixPath(pkg_part).parts:
+      raise ZeroError(f'Invalid Buck2 target: {package!r}.')
+    if sep:
+      if not target.strip():
+        raise ZeroError(f'Invalid Buck2 target: {package!r}.')
+      return norm
+    if norm.endswith('...'):
+      return norm
+    return f'{norm}:{suffix}'
+  members = read_workspace(repo)
+  if raw in members:
+    return f'//{raw}:{suffix}'
+  if raw.startswith('boot_'):
+    candidate = f'boot/{raw.removeprefix("boot_")}'
+    if candidate in members:
+      return f'//{candidate}:{suffix}'
+  candidate = f'boot/{raw}'
+  if candidate in members:
+    return f'//{candidate}:{suffix}'
+  raise ZeroError(
+    f'Unknown package {package!r}. Expected one of: {", ".join(members)}.'
+  )
+
+
 def parse_non_test_sibling_stem(name: str) -> str | None:
   parts = name.split('.')
   if len(parts) != 2:
@@ -245,14 +391,6 @@ def parse_test_companion_stem(name: str) -> str | None:
   return stem if stem and 'test' not in stem.lower() else None
 
 
-def cargo_package_args(package: str | None) -> list[str]:
-  return ['-p', package] if package else []
-
-
-def rust_fmt_cmd(*, check: bool = True) -> tuple[str, ...]:
-  return ('cargo', 'fmt', *(['--', '--check'] if check else []))
-
-
 def py_fmt_cmd(*, check: bool = True) -> tuple[str, ...]:
   return ('ruff', 'format', *(['--check'] if check else []))
 
@@ -267,23 +405,86 @@ def nix_fmt_cmd(
   return ('nixfmt', *(['--check'] if check else []), '--', *nix_paths)
 
 
+def buildifier_cmd(
+  paths: Sequence[str], *, check: bool = True, type_bzl: bool = False
+) -> tuple[str, ...]:
+  return (
+    'buildifier',
+    '-mode=check' if check else '-mode=fix',
+    *(['-type=bzl'] if type_bzl else []),
+    '--',
+    *paths,
+  )
+
+
+def buck_fmt_check_cmd() -> tuple[str, ...]:
+  return ('buck2', 'bxl', '-m', 'debug', 'buck//format.bxl:check')
+
+
+def buck_fmt_diff_cmd() -> tuple[str, ...]:
+  return ('buck2', 'bxl', '-m', 'debug', 'buck//format.bxl:diff')
+
+
+def apply_buck_fmt_diffs(repo: Path, *, runner: Runner = run_cmd) -> bool:
+  try:
+    proc = subprocess.run(
+      list(buck_fmt_diff_cmd()),
+      cwd=repo,
+      capture_output=True,
+      check=False,
+    )
+  except OSError as err:
+    raise ZeroError(f'buck-fmt diff failed: {err}') from err
+  if proc.returncode != 0:
+    detail = (
+      proc.stderr.decode('utf-8', errors='replace').strip()
+      or f'exit code {proc.returncode}'
+    )
+    raise ZeroError(f'buck-fmt diff failed: {detail}')
+  try:
+    raw_paths = [
+      stripped
+      for line in proc.stdout.decode('utf-8').splitlines()
+      if (stripped := line.strip())
+    ]
+  except UnicodeDecodeError as err:
+    raise ZeroError(f'buck-fmt diff failed: {err}') from err
+  seen: set[Path] = set()
+  applied = 0
+  try:
+    for diff_path in raw_paths:
+      p = repo / diff_path
+      try:
+        resolved = p.resolve()
+      except OSError as err:
+        raise ZeroError(f'Failed to resolve {diff_path}: {err}') from err
+      if resolved in seen:
+        continue
+      seen.add(resolved)
+      try:
+        if not p.is_file() or p.stat().st_size == 0:
+          continue
+      except OSError as err:
+        raise ZeroError(f'Failed to stat {diff_path}: {err}') from err
+      if runner(['git', 'apply', '--', diff_path], repo) != 0:
+        return False
+      applied += 1
+  finally:
+    if applied > 0:
+      print(f'Applied format diffs to {applied} package(s).', flush=True)
+  return True
+
+
 def py_lint_cmd(*, fix: bool = False) -> tuple[str, ...]:
   return ('ruff', 'check', *(['--fix'] if fix else []))
 
 
-def clippy_cmd(package: str | None = None) -> tuple[str, ...]:
-  return (
-    'cargo',
-    'clippy',
-    '--offline',
-    '--locked',
-    *cargo_package_args(package),
-    '--all-targets',
-    '--all-features',
-    '--',
-    '-D',
-    'warnings',
-  )
+def buck_lint_cmd(target: str | None = None) -> tuple[str, ...]:
+  extra: tuple[str, ...] = ()
+  if target:
+    resolved = f'root{target}' if target.startswith('//') else target
+    extra = ('--', '--target', resolved)
+  return ('buck2', 'bxl', '-m', 'debug', 'buck//clippy.bxl:check', *extra)
 
 
 def ty_check_cmd(python_prefix: str | None = None) -> tuple[str, ...]:
@@ -337,42 +538,86 @@ def pytest_cmd(
 
 
 def btest_cmd(
-  package: str | None = None,
+  target: str = '//boot/...',
   test_name: str | None = None,
   *,
+  release: bool = False,
   nocapture: bool = False,
   exact: bool = False,
 ) -> tuple[str, ...]:
-  extra = [
-    '-Z',
-    'unstable-options',
-    '--report-time',
-    *(['--nocapture'] if nocapture else []),
-    *(['--exact'] if exact else []),
-  ]
+  mode = 'release' if release else 'debug'
+  test_args: list[str] = []
+  if test_name:
+    test_args.append(f'--test-arg={test_name}')
+  if exact:
+    test_args.append('--test-arg=--exact')
+  if nocapture:
+    test_args.append('--test-arg=--nocapture')
   return (
-    'cargo',
-    '--config',
-    'build.rustflags=["-D", "warnings"]',
+    'buck2',
     'test',
-    '--offline',
-    '--locked',
-    *cargo_package_args(package),
-    *([test_name] if test_name else []),
-    '--',
-    *extra,
+    '-m',
+    mode,
+    target,
+    *(['--', *test_args] if test_args else []),
   )
 
 
-def core_test_cmd(path: str = 'core') -> tuple[str, ...]:
+def core_test_cmd(
+  path: str = 'core', *, release: bool = False
+) -> tuple[str, ...]:
+  mode = 'release' if release else 'debug'
   return (
-    'cargo',
+    'buck2',
     'run',
-    '--offline',
-    '--locked',
-    '-p',
-    'boot_shell',
+    '-m',
+    mode,
+    '//boot/shell:boot_shell',
     '--',
     'test',
     path,
+  )
+
+
+def boot_shell_build_cmd(
+  *, release: bool = False, show_output: bool = False
+) -> tuple[str, ...]:
+  mode = 'release' if release else 'debug'
+  return (
+    'buck2',
+    'build',
+    '-m',
+    mode,
+    *(['--show-output'] if show_output else []),
+    '//boot/shell:boot_shell',
+  )
+
+
+def resolve_boot_shell_bin(repo: Path, *, release: bool = False) -> Path:
+  try:
+    proc = subprocess.run(
+      list(boot_shell_build_cmd(release=release, show_output=True)),
+      cwd=repo,
+      capture_output=True,
+      check=False,
+    )
+  except OSError as err:
+    raise ZeroError(f'Failed to build boot_shell: {err}') from err
+  if proc.returncode != 0:
+    detail = (
+      proc.stderr.decode('utf-8', errors='replace').strip()
+      or f'exit code {proc.returncode}'
+    )
+    raise ZeroError(f'Failed to build boot_shell: {detail}')
+  try:
+    stdout = proc.stdout.decode('utf-8')
+  except UnicodeDecodeError as err:
+    raise ZeroError(f'Failed to build boot_shell: {err}') from err
+  for line in stdout.splitlines():
+    parts = line.strip().split(None, 1)
+    if len(parts) == 2 and parts[0].endswith('//boot/shell:boot_shell'):
+      out_path = Path(parts[1])
+      return out_path if out_path.is_absolute() else repo / out_path
+  raise ZeroError(
+    'Failed to resolve boot_shell output path from buck2 build.'
   )

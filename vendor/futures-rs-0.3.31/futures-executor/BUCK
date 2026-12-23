@@ -1,0 +1,15 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-executor",
+    version = "0.3.31",
+    edition = "2018",
+    deps = [
+        "//:futures-core",
+        "//:futures-task",
+        "//:futures-util",
+    ],
+    features = [
+        "std",
+    ],
+)

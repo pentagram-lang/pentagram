@@ -1,0 +1,8 @@
+load("@buck//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "boot_lex",
+    deps = [
+        "//boot/db:boot_db",
+    ],
+)

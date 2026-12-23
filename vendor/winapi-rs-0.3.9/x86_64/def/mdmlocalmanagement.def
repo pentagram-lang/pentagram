@@ -1,5 +1,0 @@
-LIBRARY MDMLocalManagement.DLL
-EXPORTS
-ApplyLocalManagementSyncML
-RegisterDeviceWithLocalManagement
-UnregisterDeviceWithLocalManagement

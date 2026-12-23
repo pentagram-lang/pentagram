@@ -1,0 +1,79 @@
+load("@prelude//tests:test_toolchain.bzl", "noop_test_toolchain")
+load("@prelude//toolchains:cxx.bzl", "system_cxx_toolchain")
+load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
+load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain", "system_python_toolchain")
+load("@prelude//toolchains:remote_test_execution.bzl", "remote_test_execution_toolchain")
+load("@prelude//toolchains:rust.bzl", "system_rust_toolchain")
+load(":platforms.bzl", "ci_execution_platform")
+
+# C/C++ compiler and linker using Nix-provided stdenv.cc from $PATH:
+# gcc/g++ on Linux and clang/clang++ on macOS.
+system_cxx_toolchain(
+    name = "cxx",
+    compiler = select({
+        "DEFAULT": "gcc",
+        "@prelude//os/constraints:macos": "clang",
+    }),
+    compiler_type = select({
+        "DEFAULT": "gcc",
+        "@prelude//os/constraints:macos": "clang",
+    }),
+    cxx_compiler = select({
+        "DEFAULT": "g++",
+        "@prelude//os/constraints:macos": "clang++",
+    }),
+    linker = select({
+        "DEFAULT": "g++",
+        "@prelude//os/constraints:macos": "clang++",
+    }),
+    visibility = ["PUBLIC"],
+)
+
+# Rust compiler using Nix-provided rustc and clippy-driver from $PATH.
+# Workspace lint flags are applied on first-party crates in buck/rules.bzl
+# so vendored crates compile without workspace-only lints.
+system_rust_toolchain(
+    name = "rust",
+    default_edition = "2021",
+    visibility = ["PUBLIC"],
+)
+
+# Host Python interpreter using Nix-provided python3 from $PATH.
+# Buck2's prelude requires this to execute internal build scripts.
+system_python_bootstrap_toolchain(
+    name = "python_bootstrap",
+    visibility = ["PUBLIC"],
+)
+
+# Python toolchain using Nix-provided python3 from $PATH for Python targets.
+system_python_toolchain(
+    name = "python",
+    visibility = ["PUBLIC"],
+)
+
+# Local test runner implementation required by prelude test rules.
+noop_test_toolchain(
+    name = "test",
+    visibility = ["PUBLIC"],
+)
+
+# Toolchain stub required by prelude test rules, which implicitly depend on
+# toolchains//:remote_test_execution. With no remote execution profiles configured,
+# Buck2 runs tests strictly as local subprocesses.
+remote_test_execution_toolchain(
+    name = "remote_test_execution",
+    visibility = ["PUBLIC"],
+)
+
+# Generic rule execution toolchain using system /bin/sh and bash for genrules.
+system_genrule_toolchain(
+    name = "genrule",
+    visibility = ["PUBLIC"],
+)
+
+# CI execution platform enabling local execution with REAPI cache reads and
+# uploads against Buildkite's loopback bazel-remote instance.
+ci_execution_platform(
+    name = "ci_execution_platform",
+    visibility = ["PUBLIC"],
+)

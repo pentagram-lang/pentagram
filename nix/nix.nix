@@ -6,4 +6,11 @@ final: prev: {
       final.nil
     ];
   };
+
+  pentagram-nix-ci = final.symlinkJoin {
+    name = "pentagram-nix-ci";
+    paths = [
+      final.nixfmt
+    ];
+  };
 }

@@ -1,0 +1,24 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "syn",
+    version = "2.0.111",
+    deps = [
+        "//:proc-macro2",
+        "//:quote",
+        "//:unicode-ident",
+    ],
+    features = [
+        "clone-impls",
+        "default",
+        "derive",
+        "full",
+        "parsing",
+        "printing",
+        "proc-macro",
+        "visit-mut",
+    ],
+    rustc_flags = [
+        "--cfg=check_cfg",
+    ],
+)

@@ -30,9 +30,13 @@ The [bootstrap workspace](boot/README.md) (`boot/`) implements Pentagram's early
 
 The [core library](core/README.md) (`core/`) collects Pentagram's initial `.penta` programs and language tests (`*.test.penta`), exercised through the bootstrap shell with `0 check test` and watched via `0 watch`. Contributors turn there when working on core language behaviour or authoring `.penta` test cases.
 
+## Build system
+
+The [build system](buck/README.md) (`buck/`) configures Buck2 toolchains, `debug`/`release` modes, first-party Rust rules, BXL entrypoints, and `rust-analyzer` discovery. Contributors consult it when changing build rules, modes, toolchains, or editor integration.
+
 ## Vendored dependencies
 
-[Vendored dependencies](vendor/README.md) (`vendor/`) holds upstream Git snapshots of `boot/`'s third-party Rust crates for offline, locked Cargo builds, validated with `0 check vendor`.
+[Vendored dependencies](vendor/README.md) (`vendor/`) holds upstream Git snapshots of `boot/`'s third-party Rust crates for offline Buck2 builds, validated with `0 check vendor`.
 
 ## Subtractive design
 

@@ -1,0 +1,7 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "smallvec",
+    version = "1.15.1",
+    edition = "2018",
+)

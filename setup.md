@@ -59,21 +59,27 @@ The [command-plane guide](zero/README.md) documents `0` commands, Python test se
 
 ### Devenv tool inventory
 
-[`devenv.nix`](devenv.nix) disables Cachix (`cachix.enable = false`), applies six overlays (`inputs.rust-overlay.overlays.default` and the five overlays in `nix/`), and installs five repository packages alongside `buildkite-cli` (`bk`) and `fd`, using the `nixpkgs` and `rust-overlay` inputs pinned in [`devenv.yaml`](devenv.yaml) and [`devenv.lock`](devenv.lock):
+[`devenv.nix`](devenv.nix) disables Cachix (`cachix.enable = false`), applies six overlays (`inputs.rust-overlay.overlays.default` and the five overlays in `nix/`), and installs five repository packages alongside `buck2`, `buildifier`, `buildkite-cli` (`bk`), `diffutils`, `fd`, and `stdenv.cc` in the default developer shell, using the `nixpkgs` and `rust-overlay` inputs pinned in [`devenv.yaml`](devenv.yaml) and [`devenv.lock`](devenv.lock):
 
-- **Rust and repository tooling ([`nix/rust.nix`](nix/rust.nix)):** nightly Rust toolchain (`rust-bin.nightly.latest.default` with `rust-src` and `rust-analyzer`), `cargo-fixit` 0.1.7, `cocogitto` (`cog`), `git-cliff`, and `dprint`.
+- **Rust and repository tooling ([`nix/rust.nix`](nix/rust.nix)):** nightly Rust toolchain (`rust-bin.nightly.latest.default` with `rust-src` and `rust-analyzer`), `cocogitto` (`cog`), `git-cliff`, and `dprint`.
 - **File watching ([`nix/watchman.nix`](nix/watchman.nix)):** `watchman`.
 - **Python and Git tooling ([`nix/python.nix`](nix/python.nix)):** Python 3.13 (`python313`) with `click`, `markdown-it-py`, `pytest`, `pytest-xdist`, `pywatchman`, and `wcwidth`, alongside `ruff`, `ty`, and `gitMinimal` (`git`).
 - **Nix tooling ([`nix/nix.nix`](nix/nix.nix)):** `nixfmt` and `nil`.
 - **Command-plane launcher ([`nix/zero.nix`](nix/zero.nix)):** `zero` and its `0` alias.
+- **Buck2 ([`devenv.nix`](devenv.nix)):** `buck2` (including `rust-project` for `rust-analyzer` workspace discovery in [`.vscode/settings.json`](.vscode/settings.json)); see [build system](buck/README.md).
+- **Starlark formatting ([`devenv.nix`](devenv.nix)):** `buildifier`, used to format and check `BUCK`, `PACKAGE`, `.bzl`, and `.bxl` files (and active `BUCK` files inside `vendor/`).
+- **Diff utility ([`devenv.nix`](devenv.nix)):** `diffutils` (`diff`), used by Buck2 `:format-diff` rules in [`buck/format.bzl`](buck/format.bzl) to generate `rustfmt` diffs.
 - **Buildkite CLI ([`devenv.nix`](devenv.nix)):** `buildkite-cli` (`bk`), authenticated externally via `bk configure` or `BUILDKITE_API_TOKEN`; see [Buildkite CI](.buildkite/README.md).
 - **File discovery ([`devenv.nix`](devenv.nix)):** `fd`, used by `zero/` for repository file discovery and available on `PATH` in the Devenv shell.
+- **C/C++ compiler toolchain ([`devenv.nix`](devenv.nix)):** `stdenv.cc` (`gcc`/`g++` on Linux and `clang`/`clang++` on macOS), consumed by `system_cxx_toolchain` in [`buck/BUCK`](buck/BUCK).
+
+[`devenv.nix`](devenv.nix) also defines `options.pentagram.ci` and `profiles.ci` (`devenv --profile ci`), used by [Buildkite CI](.buildkite/README.md). Enabling `pentagram.ci` swaps in `pentagram-rust-ci` (`rust-bin.nightly.latest.minimal` with `rustfmt` and `clippy`, omitting `rust-docs`, `rust-src`, and `rust-analyzer`) and `pentagram-nix-ci` (`nixfmt`, omitting `nil`), omits `pentagram-watchman` and `buildkite-cli`, and adds `bazel-remote` for loopback Buck2 action caching.
 
 Three choices in [`nix/rust.nix`](nix/rust.nix) differ from upstream defaults:
 
 - **Nightly Rust:** [`rustfmt.toml`](rustfmt.toml) sets `unstable_features = true` for formatting rules that require a nightly toolchain, and `rust-src` and `rust-analyzer` stay aligned with that toolchain.
 - **`git-cliff` build flags:** appending `--no-default-features --features integrations` to `cargoBuildFlags` disables `update-informer` so `git cliff` never makes unconditional network checks for updates.
-- **Offline `dprint` wrapper:** `pentagram-dprint` injects locked `nixpkgs` `dprint-plugins` (`dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml`) via `--plugins` on `fmt`, `check`, `file-paths`, `resolved-config`, `incremental-state`, `format-times`, the legacy `output-*` aliases, `lsp`, `editor-info`, and `editor-service`—unless the caller passes `--plugins`, `-h`/`--help`, `-V`/`--version`, or `-v`—allowing `dprint` to run offline from the Nix store without downloading `.wasm` plugins at runtime.
+- **Offline `dprint` wrapper:** `pentagram-dprint` injects locked `nixpkgs` `dprint-plugins` (`dprint-plugin-json`, `dprint-plugin-markdown`, and `dprint-plugin-toml`) via `--plugins` on `fmt`, `check`, `file-paths`, `resolved-config`, `incremental-state`, `format-times`, the legacy `output-*` aliases, `lsp`, `editor-info`, and `editor-service`—unless the caller passes `--plugins`, `-h`/`--help`, `-V`/`--version`, or `-v`—allowing `dprint` to run offline from the Nix store without downloading `.wasm` plugins at runtime. [`dprint.json`](dprint.json) associates `**/.watchmanconfig` with the JSON formatter plugin.
 
 ## External workflow tools
 

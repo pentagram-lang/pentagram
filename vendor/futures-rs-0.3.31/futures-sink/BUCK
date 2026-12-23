@@ -1,0 +1,12 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-sink",
+    version = "0.3.31",
+    edition = "2018",
+    features = [
+        "alloc",
+        "default",
+        "std",
+    ],
+)

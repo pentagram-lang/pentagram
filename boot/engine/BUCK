@@ -1,0 +1,18 @@
+load("@buck//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "boot_engine",
+    deps = [
+        "//boot/analyze:boot_analyze",
+        "//boot/db:boot_db",
+        "//boot/eval:boot_eval",
+        "//boot/lex:boot_lex",
+        "//boot/parse:boot_parse",
+        "//boot/resolve:boot_resolve",
+        "//boot/tst:boot_tst",
+        "vendor//:blake3",
+    ],
+    test_deps = [
+        "vendor//:pretty_assertions",
+    ],
+)

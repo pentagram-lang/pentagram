@@ -1,0 +1,17 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "derive_more",
+    version = "2.1.0",
+    extra_srcs = [
+        "README.md",
+    ],
+    deps = [
+        "//:derive_more-impl",
+    ],
+    features = [
+        "default",
+        "is_variant",
+        "std",
+    ],
+)

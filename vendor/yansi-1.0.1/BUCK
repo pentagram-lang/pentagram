@@ -1,0 +1,11 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "yansi",
+    version = "1.0.1",
+    features = [
+        "alloc",
+        "default",
+        "std",
+    ],
+)

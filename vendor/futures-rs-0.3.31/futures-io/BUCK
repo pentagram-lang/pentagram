@@ -1,0 +1,10 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "futures-io",
+    version = "0.3.31",
+    edition = "2018",
+    features = [
+        "std",
+    ],
+)

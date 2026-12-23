@@ -1,0 +1,24 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "derive_more-impl",
+    version = "2.1.0",
+    extra_srcs = [
+        "README.md",
+        "doc/is_variant.md",
+    ],
+    proc_macro = True,
+    deps = [
+        "//:convert_case",
+        "//:proc-macro2",
+        "//:quote",
+        "//:syn",
+    ],
+    features = [
+        "default",
+        "is_variant",
+    ],
+    rustc_flags = [
+        "--cfg=error_generic_member_access",
+    ],
+)

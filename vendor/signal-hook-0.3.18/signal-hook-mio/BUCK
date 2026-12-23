@@ -1,0 +1,18 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "signal-hook-mio",
+    version = "0.2.5",
+    edition = "2018",
+    deps = [
+        "//:libc",
+        "//:signal-hook",
+    ],
+    named_deps = {
+        "mio_1_0": "//:mio",
+    },
+    features = [
+        "mio-1_0",
+        "support-v1_0",
+    ],
+)

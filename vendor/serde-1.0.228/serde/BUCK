@@ -1,0 +1,32 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "serde",
+    version = "1.0.228",
+    srcs = native.glob(["src/**/*.rs"], exclude = ["src/core/**"]),
+    deps = [
+        "//:serde_core",
+        "//:serde_derive",
+    ],
+    features = [
+        "alloc",
+        "default",
+        "derive",
+        "rc",
+        "serde_derive",
+        "std",
+    ],
+    rustc_flags = [
+        "--cfg=if_docsrs_then_no_serde_core",
+    ],
+    out_dir_files = {
+        "private.rs": (
+            "#[doc(hidden)]\n" +
+            "pub mod __private228 {\n" +
+            "    #[doc(hidden)]\n" +
+            "    pub use crate::private::*;\n" +
+            "}\n" +
+            "use serde_core::__private228 as serde_core_private;\n"
+        ),
+    },
+)

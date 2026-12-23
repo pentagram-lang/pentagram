@@ -1,0 +1,48 @@
+[cells]
+  root = .
+  prelude = prelude
+  buck = buck
+  vendor = vendor
+
+[alias]
+  debug = buck//mode:debug
+  release = buck//mode:release
+
+[cell_aliases]
+  config = prelude
+  ovr_config = prelude
+  fbcode = prelude
+  fbsource = prelude
+  fbcode_macros = prelude
+  toolchains = buck
+
+[external_cells]
+  prelude = bundled
+
+[parser]
+  target_platform_detector_spec = \
+    target:root//...->prelude//platforms:default \
+    target:buck//...->prelude//platforms:default \
+    target:vendor//...->prelude//platforms:default
+
+[build]
+  execution_platforms = prelude//platforms:default
+
+[buck2]
+  file_watcher = watchman
+
+[project]
+  ignore = \
+    .git, \
+    .jj, \
+    .buck-cache, \
+    .buckd, \
+    .devenv, \
+    .nix-cache, \
+    .pytest_cache, \
+    .ruff_cache, \
+    .tmp, \
+    __pycache__, \
+    buck-out, \
+    result, \
+    result-*

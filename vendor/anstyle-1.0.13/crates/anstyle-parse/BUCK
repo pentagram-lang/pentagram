@@ -1,0 +1,13 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "anstyle-parse",
+    version = "0.2.7",
+    deps = [
+        "//:utf8parse",
+    ],
+    features = [
+        "default",
+        "utf8",
+    ],
+)

@@ -7,4 +7,5 @@ steps:
     cache:
       paths:
         - ".nix-cache"
+        - ".buck-cache"
       name: "pentagram"

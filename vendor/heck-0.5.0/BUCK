@@ -1,0 +1,6 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "heck",
+    version = "0.5.0",
+)

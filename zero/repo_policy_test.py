@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
@@ -7,13 +8,85 @@ from pathlib import Path
 import pytest
 
 from zero.lib import Diagnostic, ZeroError
-from zero.repo_policy import check_repo_paths, check_repo_policy
+from zero.repo_policy import (
+  check_ignore_alignment,
+  check_repo_paths,
+  check_repo_policy,
+)
 from zero.tst import (
   init_git_repo,
   ram_tempdir,
   run_git,
   scrub_git_environ,
 )
+
+
+def _write(path: Path, text: str) -> None:
+  path.parent.mkdir(parents=True, exist_ok=True)
+  path.write_text(text, encoding='utf-8')
+
+
+def _write_ignore_files(root: Path) -> None:
+  _write(
+    root / '.gitignore',
+    '\n'.join(
+      [
+        '# comment',
+        '__pycache__',
+        '/.buckconfig.local',
+        '/.tmp/',
+        '/buck-out',
+        '/result-*',
+        '',
+      ]
+    ),
+  )
+  _write(
+    root / '.buckconfig',
+    '\n'.join(
+      [
+        '[cells]',
+        '  root = .',
+        '',
+        '[project]',
+        '  ignore = \\',
+        '    .git, \\',
+        '    .jj, \\',
+        '    .tmp, \\',
+        '    __pycache__, \\',
+        '    buck-out, \\',
+        '    result-*',
+        '',
+      ]
+    ),
+  )
+  _write(
+    root / '.watchmanconfig',
+    json.dumps(
+      {
+        'ignore_dirs': [
+          '.git',
+          '.jj',
+          '/.tmp',
+          '__pycache__',
+          '/buck-out',
+        ]
+      },
+      indent=2,
+    )
+    + '\n',
+  )
+  _write(
+    root / 'zero' / 'watch.py',
+    'IGNORED_DIRS = frozenset({\n'
+    "  '.buckconfig.local',\n"
+    "  '.git',\n"
+    "  '.jj',\n"
+    "  '.tmp',\n"
+    "  '__pycache__',\n"
+    "  'buck-out',\n"
+    '})\n',
+  )
 
 
 @pytest.fixture
@@ -155,6 +228,7 @@ def test_check_repo_policy_skips_deleted_and_catches_broken_symlink(
   repo = shm_dir / 'repo'
   env = scrub_git_environ(monkeypatch, home)
   init_git_repo(repo, env=env)
+  _write_ignore_files(repo)
   (repo / 'CLAUDE.md').write_text('deleted', encoding='utf-8')
   (repo / 'ok.py').write_text('', encoding='utf-8')
   run_git(['add', 'CLAUDE.md', 'ok.py'], repo=repo, env=env)
@@ -175,6 +249,7 @@ def test_check_repo_policy_lstat_permission_error_fails_closed(
 ) -> None:
   repo = shm_dir / 'repo'
   repo.mkdir()
+  _write_ignore_files(repo)
   target = repo / 'secret.md'
   target.write_text('# secret', encoding='utf-8')
   (repo / 'plain.txt').write_text('file', encoding='utf-8')
@@ -191,6 +266,122 @@ def test_check_repo_policy_lstat_permission_error_fails_closed(
     ZeroError, match=r'Failed to stat secret\.md: .*denied'
   ):
     check_repo_policy(repo, inventory=['secret.md'])
+
+
+def test_ignore_alignment_errors(shm_dir: Path) -> None:
+  root = shm_dir / 'repo'
+  _write_ignore_files(root)
+  assert check_ignore_alignment(root) == []
+
+  _write(
+    root / '.buckconfig',
+    '\n'.join(
+      [
+        '[project]',
+        '  ignore = \\',
+        '    .git, \\',
+        '    .git, \\',
+        '    .jj, \\',
+        '    .buckconfig.local, \\',
+        '    .tmp, \\',
+        '    extra-dir',
+        '',
+      ]
+    ),
+  )
+  _write(
+    root / '.watchmanconfig',
+    json.dumps(
+      {
+        'ignore_dirs': [
+          '.git',
+          '.git',
+          '.jj',
+          '/.buckconfig.local',
+          '/.tmp',
+          '/result-*',
+        ]
+      }
+    ),
+  )
+  _write(
+    root / 'zero' / 'watch.py',
+    'IGNORED_DIRS = frozenset({\n'
+    "  '.git',\n"
+    "  '.git',\n"
+    "  '.jj',\n"
+    "  '/.tmp',\n"
+    "  'result-*',\n"
+    '})\n',
+  )
+  diags = check_repo_policy(root, inventory=[])
+  assert [d.format() for d in diags] == [
+    '.buckconfig: [project] ignore contains duplicates',
+    ".buckconfig: [project] ignore missing entry '__pycache__' from "
+    '.gitignore',
+    ".buckconfig: [project] ignore missing entry 'buck-out' from "
+    '.gitignore',
+    ".buckconfig: [project] ignore missing entry 'result-*' from "
+    '.gitignore',
+    ".buckconfig: [project] ignore must not exclude '.buckconfig.local'",
+    ".buckconfig: [project] ignore has extra entry 'extra-dir' not in "
+    '.gitignore',
+    '.watchmanconfig: ignore_dirs contains duplicates',
+    ".watchmanconfig: ignore_dirs missing entry '__pycache__' from "
+    '.gitignore',
+    ".watchmanconfig: ignore_dirs missing entry 'buck-out' from "
+    '.gitignore',
+    ".watchmanconfig: ignore_dirs must not exclude '.buckconfig.local'",
+    ".watchmanconfig: ignore_dirs has extra entry 'result-*' not in "
+    '.gitignore',
+    "zero/watch.py: IGNORED_DIRS entry '/.tmp' must not contain '/'",
+    'zero/watch.py: IGNORED_DIRS contains duplicates',
+    "zero/watch.py: IGNORED_DIRS missing entry '.buckconfig.local' "
+    'from .gitignore',
+    "zero/watch.py: IGNORED_DIRS missing entry '.tmp' from .gitignore",
+    "zero/watch.py: IGNORED_DIRS missing entry '__pycache__' from "
+    '.gitignore',
+    "zero/watch.py: IGNORED_DIRS missing entry 'buck-out' from .gitignore",
+    "zero/watch.py: IGNORED_DIRS has extra entry '/.tmp' not in "
+    '.gitignore',
+    "zero/watch.py: IGNORED_DIRS has extra entry 'result-*' not in "
+    '.gitignore',
+  ]
+
+  (root / '.buckconfig').unlink()
+  _write(root / '.watchmanconfig', '{')
+  (root / 'zero' / 'watch.py').unlink()
+  assert [d.format() for d in check_ignore_alignment(root)] == [
+    '.buckconfig: missing .buckconfig',
+    '.watchmanconfig: failed to read JSON: Expecting property name '
+    'enclosed in double quotes: line 1 column 2 (char 1)',
+    'zero/watch.py: missing zero/watch.py',
+  ]
+
+  _write(root / '.buckconfig', '[other]\n  ignore = .git\n')
+  _write(root / '.watchmanconfig', '[]')
+  _write(root / 'zero' / 'watch.py', 'IGNORED_DIRS = [".git"]\n')
+  assert [d.format() for d in check_ignore_alignment(root)] == [
+    '.buckconfig: missing [project] ignore setting',
+    '.watchmanconfig: root must be a JSON object',
+    'zero/watch.py:1: IGNORED_DIRS must be a frozenset({...}) literal '
+    'of strings',
+  ]
+
+  _write(root / '.watchmanconfig', '{"ignore_dirs": [1]}')
+  _write(root / 'zero' / 'watch.py', 'IGNORED_DIRS = frozenset({1})\n')
+  (root / '.gitignore').unlink()
+  assert [d.format() for d in check_ignore_alignment(root)] == [
+    '.gitignore: missing .gitignore',
+    '.buckconfig: missing [project] ignore setting',
+    '.watchmanconfig: ignore_dirs must be a list of strings',
+    'zero/watch.py:1: IGNORED_DIRS must contain only string literals',
+  ]
+
+  _write(root / 'zero' / 'watch.py', 'OTHER = 1\n')
+  assert 'zero/watch.py: missing IGNORED_DIRS definition' in [
+    d.format() for d in check_ignore_alignment(root)
+  ]
 
 
 def test_vendor_snapshot_policy_scoping() -> None:

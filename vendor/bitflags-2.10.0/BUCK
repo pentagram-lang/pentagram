@@ -1,0 +1,9 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "bitflags",
+    version = "2.10.0",
+    features = [
+        "std",
+    ],
+)

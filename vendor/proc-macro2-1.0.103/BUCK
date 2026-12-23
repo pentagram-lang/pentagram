@@ -1,0 +1,19 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "proc-macro2",
+    version = "1.0.103",
+    deps = [
+        "//:unicode-ident",
+    ],
+    features = [
+        "default",
+        "proc-macro",
+    ],
+    rustc_flags = [
+        "--cfg=proc_macro_span",
+        "--cfg=proc_macro_span_file",
+        "--cfg=proc_macro_span_location",
+        "--cfg=wrap_proc_macro",
+    ],
+)

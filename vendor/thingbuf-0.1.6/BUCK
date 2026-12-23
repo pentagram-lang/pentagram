@@ -1,0 +1,19 @@
+load("//:rules.bzl", "rust_library")
+
+rust_library(
+    name = "thingbuf",
+    version = "0.1.6",
+    extra_srcs = [
+        "README.md",
+    ],
+    deps = [
+        "//:parking_lot",
+        "//:pin-project",
+    ],
+    features = [
+        "alloc",
+        "default",
+        "parking_lot",
+        "std",
+    ],
+)

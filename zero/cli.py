@@ -15,6 +15,7 @@ from zero.agent import (
 )
 from zero.agent import launch as launch_agent
 from zero.boot import run_boot
+from zero.buck import check_buck
 from zero.commit_message import check_commit_message, read_head_commit
 from zero.doc_lint import check_docs
 from zero.lib import (
@@ -22,8 +23,11 @@ from zero.lib import (
   Diagnostic,
   Runner,
   ZeroError,
+  apply_buck_fmt_diffs,
   btest_cmd,
-  clippy_cmd,
+  buck_fmt_check_cmd,
+  buck_lint_cmd,
+  buildifier_cmd,
   core_test_cmd,
   count_pytest_tests,
   dprint_cmd,
@@ -34,9 +38,10 @@ from zero.lib import (
   py_lint_cmd,
   pytest_cmd,
   repo_files,
+  resolve_boot_package_target,
   run_cmd,
   run_timed_cmd,
-  rust_fmt_cmd,
+  starlark_files,
   timed_step,
   ty_check_cmd,
 )
@@ -170,67 +175,72 @@ def _resolve_fmt_steps(
   *,
   check: bool,
   inventory: Sequence[str] | ZeroError | None = None,
-) -> tuple[list[tuple[str, tuple[str, ...]]], ZeroError | None]:
+) -> tuple[
+  list[tuple[str, tuple[str, ...]]], ZeroError | None, ZeroError | None
+]:
   steps: list[tuple[str, tuple[str, ...]]] = [
-    ('rust-fmt', rust_fmt_cmd(check=check)),
     ('py-fmt', py_fmt_cmd(check=check)),
     ('dprint', dprint_cmd(check=check)),
   ]
   if isinstance(inventory, ZeroError):
-    return steps, inventory
+    return steps, inventory, inventory
+  inv: Sequence[str]
+  if inventory is None:
+    try:
+      inv = repo_files(repo)
+    except ZeroError as err:
+      return steps, err, err
+  else:
+    inv = inventory
+  nix_err: ZeroError | None = None
+  starlark_err: ZeroError | None = None
   try:
-    nix_paths = nix_files(repo, inventory)
+    nix_paths = nix_files(repo, inv)
   except ZeroError as err:
-    return steps, err
-  if nix_paths:
-    steps.append(('nix-fmt', nix_fmt_cmd(nix_paths, check=check)))
-  return steps, None
+    nix_err = err
+  else:
+    if nix_paths:
+      steps.append(('nix-fmt', nix_fmt_cmd(nix_paths, check=check)))
+  try:
+    build_bzl_paths, bxl_paths = starlark_files(repo, inv)
+  except ZeroError as err:
+    starlark_err = err
+  else:
+    if build_bzl_paths:
+      steps.append(
+        ('starlark-fmt', buildifier_cmd(build_bzl_paths, check=check))
+      )
+    if bxl_paths:
+      steps.append(
+        (
+          'starlark-bxl-fmt',
+          buildifier_cmd(bxl_paths, check=check, type_bzl=True),
+        )
+      )
+  return steps, nix_err, starlark_err
 
 
-def do_fix_fmt(repo: Path, runner: Runner = run_cmd) -> bool:
+def do_fix(repo: Path, runner: Runner = run_cmd) -> bool:
+  def _buck_fmt() -> bool:
+    try:
+      return apply_buck_fmt_diffs(repo, runner=runner)
+    except ZeroError as err:
+      click.echo(f'Error: {err}', err=True)
+      return False
+
   def _step() -> bool:
-    steps, nix_err = _resolve_fmt_steps(repo, check=False)
+    steps, nix_err, starlark_err = _resolve_fmt_steps(repo, check=False)
     if nix_err is not None:
       click.echo(f'Error: {nix_err}', err=True)
       return False
-    return _run_steps(steps, cwd=repo, runner=runner, fail_fast=True)
+    if starlark_err is not None:
+      click.echo(f'Error: {starlark_err}', err=True)
+      return False
+    if not _run_steps(steps, cwd=repo, runner=runner, fail_fast=True):
+      return False
+    return timed_step('buck-fmt', _buck_fmt)
 
-  return timed_step('fix-fmt', _step)
-
-
-def do_fix_lint(
-  repo: Path, package: str | None = None, runner: Runner = run_cmd
-) -> bool:
-  pkg_fixit = ['-p', package] if package else ['--workspace']
-  steps: list[tuple[str, Sequence[str]]] = [
-    ('py-lint', py_lint_cmd(fix=True)),
-    (
-      'fixit',
-      (
-        'cargo',
-        'fixit',
-        '--clippy',
-        '--broken-code',
-        '--allow-dirty',
-        '--allow-staged',
-        '--all-targets',
-        '--all-features',
-        *pkg_fixit,
-      ),
-    ),
-    ('clippy', clippy_cmd(package)),
-  ]
-  return timed_step(
-    'fix-lint',
-    lambda: _run_steps(steps, cwd=repo, runner=runner, fail_fast=True),
-  )
-
-
-def do_fix_all(repo: Path, runner: Runner = run_cmd) -> bool:
-  return timed_step(
-    'fix',
-    lambda: do_fix_lint(repo, None, runner) and do_fix_fmt(repo, runner),
-  )
+  return timed_step('fix', _step)
 
 
 def do_check_fmt(
@@ -240,12 +250,22 @@ def do_check_fmt(
   inventory: Sequence[str] | ZeroError | None = None,
 ) -> bool:
   def _step() -> bool:
-    steps, nix_err = _resolve_fmt_steps(
+    steps, nix_err, starlark_err = _resolve_fmt_steps(
       repo, check=True, inventory=inventory
     )
     ok = _run_steps(steps, cwd=repo, runner=runner, fail_fast=False)
     if nix_err is not None:
       _inventory_fail_step('nix-fmt', nix_err)()
+      ok = False
+    if starlark_err is not None:
+      _inventory_fail_step('starlark-fmt', starlark_err)()
+      ok = False
+    if not run_timed_cmd(
+      'buck-fmt',
+      list(buck_fmt_check_cmd()),
+      cwd=repo,
+      runner=runner,
+    ):
       ok = False
     return ok
 
@@ -255,14 +275,24 @@ def do_check_fmt(
 def do_check_lint(
   repo: Path, package: str | None = None, runner: Runner = run_cmd
 ) -> bool:
-  steps: list[tuple[str, Sequence[str]]] = [
-    ('py-lint', py_lint_cmd()),
-    ('clippy', clippy_cmd(package)),
-  ]
-  return timed_step(
-    'check-lint',
-    lambda: _run_steps(steps, cwd=repo, runner=runner, fail_fast=False),
-  )
+  def _step() -> bool:
+    ok = run_timed_cmd(
+      'py-lint', list(py_lint_cmd()), cwd=repo, runner=runner
+    )
+    target: str | None = None
+    if package:
+      try:
+        target = resolve_boot_package_target(repo, package, 'clippy')
+      except ZeroError as err:
+        _inventory_fail_step('buck-lint', err)()
+        return False
+    if not run_timed_cmd(
+      'buck-lint', list(buck_lint_cmd(target)), cwd=repo, runner=runner
+    ):
+      ok = False
+    return ok
+
+  return timed_step('check-lint', _step)
 
 
 def do_check_type(repo: Path, runner: Runner = run_cmd) -> bool:
@@ -286,6 +316,10 @@ def do_check_doc(
   repo: Path, *, inventory: Sequence[str] | None = None
 ) -> bool:
   return _run_diag_check('doc-lint', lambda: check_docs(repo, inventory))
+
+
+def do_check_buck(repo: Path) -> bool:
+  return _run_diag_check('buck', lambda: check_buck(repo))
 
 
 def do_check_vendor(repo: Path) -> bool:
@@ -374,14 +408,21 @@ def do_check_btest(
   package: str | None = None,
   test_name: str | None = None,
   *,
+  release: bool = False,
   nocapture: bool = False,
   exact: bool = False,
   runner: Runner = run_cmd,
 ) -> bool:
+  target = (
+    resolve_boot_package_target(repo, package, 'test')
+    if package
+    else '//boot/...'
+  )
   cmd = list(
     btest_cmd(
-      package,
+      target,
       test_name,
+      release=release,
       nocapture=nocapture,
       exact=exact,
     )
@@ -390,11 +431,15 @@ def do_check_btest(
 
 
 def do_check_test(
-  repo: Path, path: str = 'core', *, runner: Runner = run_cmd
+  repo: Path,
+  path: str = 'core',
+  *,
+  release: bool = False,
+  runner: Runner = run_cmd,
 ) -> bool:
   return run_timed_cmd(
     'test',
-    list(core_test_cmd(path)),
+    list(core_test_cmd(path, release=release)),
     cwd=repo,
     runner=runner,
   )
@@ -424,7 +469,11 @@ def _inventory_fail_step(label: str, err: ZeroError) -> Callable[[], bool]:
 
 
 def do_check_all(
-  repo: Path, *, skip_commit: bool = False, runner: Runner = run_cmd
+  repo: Path,
+  *,
+  skip_commit: bool = False,
+  release: bool = False,
+  runner: Runner = run_cmd,
 ) -> bool:
   def _step() -> bool:
     inv: list[str] | ZeroError
@@ -459,11 +508,12 @@ def do_check_all(
       lambda: do_check_type(repo, runner),
       policy_step,
       doc_step,
+      lambda: do_check_buck(repo),
       lambda: do_check_vendor(repo),
       lambda: do_check_pytest('ztest', repo, runner=runner),
       lambda: do_check_pytest('ptest', repo, runner=runner),
-      lambda: do_check_btest(repo, runner=runner),
-      lambda: do_check_test(repo, runner=runner),
+      lambda: do_check_btest(repo, release=release, runner=runner),
+      lambda: do_check_test(repo, release=release, runner=runner),
     ]
     if not skip_commit:
       checks.append(lambda: do_check_commit(repo))
@@ -601,40 +651,14 @@ def run_cmd_entry(ctx: click.Context) -> None:
   run_boot(tuple(ctx.args), repo=_repo(ctx))
 
 
-@cli.group(
+@cli.command(
   'fix',
-  cls=AliasedGroup,
-  aliases={'f': 'fmt', 'l': 'lint'},
-  invoke_without_command=True,
-  help='Apply lint fixes and format the codebase.',
+  help='Format Python, Markdown/JSON/TOML, Nix, Starlark, and Rust files.',
+  short_help='Format repository files.',
 )
 @click.pass_context
-def fix_group(ctx: click.Context) -> None:
-  if ctx.invoked_subcommand is None:
-    _exit_on_fail(do_fix_all(_repo(ctx)))
-
-
-@fix_group.command(
-  'fmt',
-  help='Format Rust, Python, Markdown/JSON/TOML, and Nix files.',
-)
-@click.pass_context
-def fix_fmt_cmd(ctx: click.Context) -> None:
-  _exit_on_fail(do_fix_fmt(_repo(ctx)))
-
-
-@fix_group.command(
-  'lint',
-  help=(
-    'Apply Ruff and Cargo fixit lint fixes, then run Clippy '
-    '(optionally scoped to Cargo PACKAGE).'
-  ),
-  short_help='Apply Python and Rust lint fixes.',
-)
-@click.argument('package', required=False)
-@click.pass_context
-def fix_lint_cmd(ctx: click.Context, package: str | None) -> None:
-  _exit_on_fail(do_fix_lint(_repo(ctx), package))
+def fix_cmd(ctx: click.Context) -> None:
+  _exit_on_fail(do_fix(_repo(ctx)))
 
 
 @cli.group(
@@ -645,6 +669,7 @@ def fix_lint_cmd(ctx: click.Context, package: str | None) -> None:
     'l': 'lint',
     'p': 'policy',
     'd': 'doc',
+    'b': 'buck',
     'v': 'vendor',
     'bt': 'btest',
     't': 'test',
@@ -661,20 +686,42 @@ def fix_lint_cmd(ctx: click.Context, package: str | None) -> None:
   is_flag=True,
   help='Skip commit message and history checks (grouped 0 check only).',
 )
+@click.option(
+  '--release/--debug',
+  default=False,
+  help=(
+    'Build and run Rust tests in release or debug mode '
+    '(grouped 0 check only).'
+  ),
+)
 @click.pass_context
-def check_group(ctx: click.Context, skip_commit: bool) -> None:
+def check_group(
+  ctx: click.Context, skip_commit: bool, release: bool
+) -> None:
   if skip_commit and ctx.invoked_subcommand is not None:
     raise click.ClickException(
       '--skip-commit cannot be combined with a subcommand.'
     )
+  release_source = ctx.get_parameter_source('release')
+  if (
+    release_source == click.core.ParameterSource.COMMANDLINE
+    and ctx.invoked_subcommand is not None
+  ):
+    raise click.ClickException(
+      '--release/--debug cannot be combined with a subcommand.'
+    )
   if ctx.invoked_subcommand is None:
-    _exit_on_fail(do_check_all(_repo(ctx), skip_commit=skip_commit))
+    _exit_on_fail(
+      do_check_all(_repo(ctx), skip_commit=skip_commit, release=release)
+    )
 
 
 @check_group.command(
   'fmt',
-  help='Check Rust, Python, Markdown/JSON/TOML, and Nix formatting.',
-  short_help='Check Rust, Python, Markdown, and Nix formatting.',
+  help=(
+    'Check Python, Markdown/JSON/TOML, Nix, Starlark, and Rust formatting.'
+  ),
+  short_help='Check repository formatting.',
 )
 @click.pass_context
 def check_fmt_cmd(ctx: click.Context) -> None:
@@ -684,7 +731,7 @@ def check_fmt_cmd(ctx: click.Context) -> None:
 @check_group.command(
   'lint',
   help=(
-    'Run Ruff and Clippy lint checks (optionally scoped to Cargo PACKAGE).'
+    'Run Ruff and Buck2 Clippy lint checks (optionally scoped to PACKAGE).'
   ),
   short_help='Run Python and Rust lint checks.',
 )
@@ -705,7 +752,11 @@ def check_type_cmd(ctx: click.Context) -> None:
 
 @check_group.command(
   'policy',
-  help='Check repository file and directory naming policy.',
+  help=(
+    'Check repository naming policy, prohibited paths, and ignore-file '
+    'alignment.'
+  ),
+  short_help='Check naming policy, prohibited paths, and ignore sync.',
 )
 @click.pass_context
 def check_policy_cmd(ctx: click.Context) -> None:
@@ -723,12 +774,27 @@ def check_doc_cmd(ctx: click.Context) -> None:
 
 
 @check_group.command(
+  'buck',
+  help=(
+    'Validate workspace.bzl, boot/*/BUCK, vendor/BUCK aliases, and '
+    'active vendor/**/BUCK rules.'
+  ),
+  short_help='Validate Buck2 build files, workspace members, and aliases.',
+)
+@click.pass_context
+def check_buck_cmd(ctx: click.Context) -> None:
+  _exit_on_fail(do_check_buck(_repo(ctx)))
+
+
+@check_group.command(
   'vendor',
   help=(
-    'Validate vendored Cargo snapshots, dup.toml, hygiene, '
-    'manifest closure, and SPDX licences.'
+    'Validate vendored snapshots, dup.toml, hygiene, Buck2 reachability, '
+    'upstream Cargo.toml versions, and SPDX licences.'
   ),
-  short_help='Validate vendored Cargo snapshots and closure.',
+  short_help=(
+    'Validate vendored snapshots, hygiene, reachability, and licences.'
+  ),
 )
 @click.pass_context
 def check_vendor_cmd(ctx: click.Context) -> None:
@@ -802,13 +868,17 @@ check_group.add_command(
 @check_group.command(
   'btest',
   help=(
-    'Run Rust bootstrap tests with warnings denied and per-test timings '
-    '(optional PACKAGE and TEST_NAME).'
+    'Run Rust bootstrap tests via Buck2 (optional PACKAGE and TEST_NAME).'
   ),
   short_help='Run Rust bootstrap tests.',
 )
 @click.argument('package', required=False)
 @click.argument('test_name', required=False)
+@click.option(
+  '--release/--debug',
+  default=False,
+  help='Run Rust bootstrap tests in release or debug mode.',
+)
 @click.option(
   '-n',
   '--nocapture',
@@ -825,6 +895,7 @@ def check_btest_cmd(
   ctx: click.Context,
   package: str | None,
   test_name: str | None,
+  release: bool,
   nocapture: bool,
   exact: bool,
 ) -> None:
@@ -833,6 +904,7 @@ def check_btest_cmd(
       _repo(ctx),
       package,
       test_name,
+      release=release,
       nocapture=nocapture,
       exact=exact,
     )
@@ -847,10 +919,15 @@ def check_btest_cmd(
   ),
   short_help='Run core .penta language tests.',
 )
+@click.option(
+  '--release/--debug',
+  default=False,
+  help='Build and run boot_shell in release or debug mode.',
+)
 @click.argument('path', required=False, default='core')
 @click.pass_context
-def check_test_cmd(ctx: click.Context, path: str) -> None:
-  _exit_on_fail(do_check_test(_repo(ctx), path))
+def check_test_cmd(ctx: click.Context, release: bool, path: str) -> None:
+  _exit_on_fail(do_check_test(_repo(ctx), path, release=release))
 
 
 @check_group.command(
