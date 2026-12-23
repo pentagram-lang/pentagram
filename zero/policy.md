@@ -4,9 +4,9 @@
 
 ## Inventory filter
 
-`check_repo_policy` filters `git_ls_files` via `os.lstat`. Missing paths (`FileNotFoundError` and `NotADirectoryError`) are skipped so working-tree deletions do not fail policy checks. Other `OSError`s fail closed by raising `ZeroError`. Broken symbolic links on disk remain included.
+`check_repo_policy` calls `repo_files(repo)` (including `vendor/` snapshots so banned agent paths inside snapshots remain checked) and filters the result via `os.lstat`. Missing paths (`FileNotFoundError` and `NotADirectoryError`) are skipped so working-tree deletions do not fail policy checks. Both `repo_files` failures (including invalid `.gitignore` or `fd` errors) and unexpected `os.lstat` `OSError`s fail closed by raising `ZeroError`.
 
-In a colocated Jujutsu checkout, run `jj status` before `0 check policy` so exported Git state is current; see [source control: colocated Git export](../source-control.md#colocated-git-export). Using Git's inventory prevents `.ignore` and `.rgignore` from hiding prohibited paths, excludes the `.git` tree, and includes tracked and untracked symbolic links.
+See [checks and tests: file inventory](checks.md#file-inventory) for the full `fd` command and error contract. Because `repo_files` walks the live working tree with the repository root `.gitignore` only, no `jj status` refresh is required, and `.ignore`, `.rgignore`, `.fdignore`, global ignore files, and non-root `.gitignore` files cannot hide prohibited paths while regular files and symbolic links (including broken symbolic links) remain included.
 
 ## Rejected paths
 
@@ -20,4 +20,4 @@ Third-party snapshot paths under `vendor/<snapshot>/...` (matched by `is_vendor_
 
 ## Fixed-name boundary
 
-Harnesses can be configured with arbitrary alternate instruction filenames. This fixed-name scan does not attempt to infer operator-specific names. Empty directories are also outside the scan because `git_ls_files` lists file and symlink entries only.
+Harnesses can be configured with arbitrary alternate instruction filenames. This fixed-name scan does not attempt to infer operator-specific names. Empty directories are also outside the scan because `repo_files` (`fd --type f --type l`) lists file and symlink entries only.

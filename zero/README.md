@@ -4,7 +4,7 @@ The command plane (`zero/`) is Pentagram's repository CLI, exposed on `PATH` as 
 
 ## Checks and tests
 
-[Checks and tests](checks.md) documents every `0 check` subcommand, the Git-backed file inventories, diagnostic casing, and the Python test runner. Use it when running validation steps or diagnosing check failures.
+[Checks and tests](checks.md) documents every `0 check` subcommand, the `fd`-backed file inventory, diagnostic casing, and the Python test runner. Use it when running validation steps or diagnosing check failures.
 
 ## Watch mode
 

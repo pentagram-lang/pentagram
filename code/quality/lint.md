@@ -4,7 +4,7 @@ Within [quality](README.md), lint enforces mechanical formatting, static compile
 
 Passing lint establishes that files satisfy mechanical formatting rules, static checks, and baseline compiler invariants. It does not establish that code satisfies its runtime contracts, handles unexpected inputs, or remains easy to reason about and change safely. [Criteria](criteria.md) governs the complete quality judgement; lint provides the initial, least expensive tier of evidence.
 
-Not every check inspects the working tree the same way: `0 check policy`, `0 check doc`, `0 check vendor` (via its own untracked-file scan under `vendor/`), and the Nix formatting step in `0 check fmt` and `0 fix fmt` discover files through Git's inventory, and `0 check commit` and `0 check history` read exported Git state, whereas `0 check lint`, `0 check type`, `cargo fmt`, `ruff format`, `dprint`, and the test suites inspect the working tree directly. In a colocated Jujutsu checkout, run `jj status` under [source control: colocated Git export](../../source-control.md#colocated-git-export) before grouped `0 check` or any Git-backed check so Jujutsu snapshots the working copy and updates exported Git state.
+Not every check inspects the working tree the same way: `0 check policy`, `0 check doc`, and the Nix formatting step in `0 check fmt` and `0 fix fmt` discover working-tree files through `fd` (`repo_files`; see [checks and tests: file inventory](../../zero/checks.md#file-inventory)), alongside `0 check lint`, `0 check type`, `cargo fmt`, `ruff format`, `dprint`, and the test suites, which also inspect the working tree directly. By contrast, `0 check vendor` (when `.git` exists, via its untracked-file scan under `vendor/` using `git ls-files -z -o -- vendor`), `0 check commit`, `0 check history`, and `0 check changelog` read exported Git state. In a colocated Jujutsu checkout, run `jj status` under [source control: colocated Git export](../../source-control.md#colocated-git-export) before grouped `0 check` or any Git-backed check (`vendor`, `commit`, `history`, or `changelog`) so Jujutsu snapshots the working copy and updates exported Git state.
 
 ## Command plane integration
 
@@ -76,11 +76,11 @@ Structural Markdown checks—heading hierarchy, unique heading identifiers, loca
 
 Repository packages, development environments, and toolchain dependencies live in `devenv.yaml`, `devenv.nix`, and `nix/*.nix`.
 
-Across all non-ignored `.nix` files outside `vendor/<snapshot>/...` discovered through the Git inventory (filtered to existing non-symlink regular files on disk), `nixfmt --check` validates formatting without modifying files during `0 check fmt` and `0 watch`, while `0 fix fmt` runs `nixfmt` to format them.
+Across all non-ignored `.nix` files outside `vendor/<snapshot>/...` discovered through `fd` (`repo_files`, filtered to existing non-symlink regular files on disk), `nixfmt --check` validates formatting without modifying files during `0 check fmt` and `0 watch`, while `0 fix fmt` runs `nixfmt` to format them.
 
 ## Repository policy
 
-`zero/repo_policy.py` enforces repository-wide path and naming invariants during `0 check policy` and both complete `0 check` cycles. It rejects prohibited agent instruction files and directories (including inside `vendor/<snapshot>/...`), directory components containing `test` (case-insensitive), and invalid `test` filenames (exempting `vendor/<snapshot>/...` from the `test` directory and filename rules); [repository policy](../../zero/policy.md) owns the exact banned names, filename grammar, and Git-inventory filter.
+`zero/repo_policy.py` enforces repository-wide path and naming invariants during `0 check policy` and both complete `0 check` cycles. It rejects prohibited agent instruction files and directories (including inside `vendor/<snapshot>/...`), directory components containing `test` (case-insensitive), and invalid `test` filenames (exempting `vendor/<snapshot>/...` from the `test` directory and filename rules); [repository policy](../../zero/policy.md) owns the exact banned names, filename grammar, and file-inventory filter.
 
 Shadow-test placement is governed by [partitioning: scales](../style/part.md#scales) and [test: design judgement](tst.md#design-judgement) rather than a blanket mandate on every implementation file: when a Rust or Python module has automated shadow tests, place them beside `<stem>.<subj_ext>` as `<stem>_test.<lang_ext>` (for example, `shell_test.rs` beside `shell.rs` or `cli_test.py` beside `cli.py`).
 

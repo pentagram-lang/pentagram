@@ -19,5 +19,6 @@
     pentagram-nix
     zero
     buildkite-cli
+    fd
   ];
 }

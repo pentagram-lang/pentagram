@@ -36,7 +36,7 @@ from zero.lib import (
   Diagnostic,
   ZeroError,
   btest_cmd,
-  git_ls_files,
+  repo_files,
 )
 from zero.tst import (
   init_git_repo,
@@ -866,23 +866,31 @@ def test_aliased_group_and_zero_error_cli_boundary(
   assert run_res.output == 'Error: Failed to launch boot_shell: missing\n'
 
 
-def test_check_all_reuses_single_git_inventory(
-  shm_repo: Path, monkeypatch: pytest.MonkeyPatch
+def test_check_all_reuses_single_repo_files_inventory(
+  shm_repo: Path,
+  monkeypatch: pytest.MonkeyPatch,
+  capsys: pytest.CaptureFixture[str],
 ) -> None:
   ls_calls = 0
 
-  def counting_ls(repo: Path) -> list[str]:
+  def counting_ls(
+    repo: Path, *, exclude_vendor_snapshots: bool = False
+  ) -> list[str]:
     nonlocal ls_calls
     ls_calls += 1
-    return git_ls_files(repo)
+    assert exclude_vendor_snapshots is False
+    return repo_files(repo)
 
-  def forbidden_ls(_repo: Path) -> list[str]:
-    raise AssertionError('unexpected duplicate git_ls_files call')
+  def forbidden_ls(
+    _repo: Path, *, exclude_vendor_snapshots: bool = False
+  ) -> list[str]:
+    del exclude_vendor_snapshots
+    raise AssertionError('unexpected duplicate repo_files call')
 
-  monkeypatch.setattr('zero.cli.git_ls_files', counting_ls)
-  monkeypatch.setattr('zero.lib.git_ls_files', forbidden_ls)
-  monkeypatch.setattr('zero.repo_policy.git_ls_files', forbidden_ls)
-  monkeypatch.setattr('zero.doc_lint.git_ls_files', forbidden_ls)
+  monkeypatch.setattr('zero.cli.repo_files', counting_ls)
+  monkeypatch.setattr('zero.lib.repo_files', forbidden_ls)
+  monkeypatch.setattr('zero.repo_policy.repo_files', forbidden_ls)
+  monkeypatch.setattr('zero.doc_lint.repo_files', forbidden_ls)
   monkeypatch.setattr('zero.cli.check_vendor', lambda _repo: [])
 
   ok = do_check_all(
@@ -893,13 +901,17 @@ def test_check_all_reuses_single_git_inventory(
 
   fail_calls = 0
 
-  def failing_ls(_repo: Path) -> list[str]:
+  def failing_ls(
+    _repo: Path, *, exclude_vendor_snapshots: bool = False
+  ) -> list[str]:
+    del exclude_vendor_snapshots
     nonlocal fail_calls
     fail_calls += 1
-    raise ZeroError('Failed to run git ls-files: broken')
+    raise ZeroError('Failed to run fd: broken')
 
-  monkeypatch.setattr('zero.cli.git_ls_files', failing_ls)
-  monkeypatch.setattr('zero.lib.git_ls_files', failing_ls)
+  monkeypatch.setattr('zero.cli.repo_files', failing_ls)
+  monkeypatch.setattr('zero.lib.repo_files', failing_ls)
+  capsys.readouterr()
   fmt_cmds: list[list[str]] = []
   assert (
     do_check_fmt(
@@ -908,7 +920,10 @@ def test_check_all_reuses_single_git_inventory(
     )
     is False
   )
+  fmt_captured = capsys.readouterr()
   assert fail_calls == 1
+  assert fmt_captured.err == 'Error: Failed to run fd: broken\n'
+  assert '[FAIL] nix-fmt (' in fmt_captured.out
   assert fmt_cmds == [
     ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],
@@ -916,15 +931,20 @@ def test_check_all_reuses_single_git_inventory(
   ]
 
   fail_calls = 0
-  monkeypatch.setattr('zero.lib.git_ls_files', forbidden_ls)
+  monkeypatch.setattr('zero.lib.repo_files', forbidden_ls)
   cmds: list[list[str]] = []
   ok_fail = do_check_all(
     shm_repo,
     skip_commit=True,
     runner=lambda cmd, _cwd: cmds.append(list(cmd)) or 0,
   )
+  all_captured = capsys.readouterr()
   assert ok_fail is False
   assert fail_calls == 1
+  assert all_captured.err == 'Error: Failed to run fd: broken\n' * 3
+  assert '[FAIL] nix-fmt (' in all_captured.out
+  assert '[FAIL] repo-policy (' in all_captured.out
+  assert '[FAIL] doc-lint (' in all_captured.out
   assert cmds == [
     ['cargo', 'fmt', '--', '--check'],
     ['ruff', 'format', '--check'],

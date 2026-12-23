@@ -19,7 +19,6 @@ from zero.lib import (
   count_pytest_tests,
   dprint_cmd,
   find_repo_root,
-  git_ls_files,
   git_ls_untracked,
   is_vendor_snapshot_path,
   nix_files,
@@ -30,6 +29,7 @@ from zero.lib import (
   py_fmt_cmd,
   py_lint_cmd,
   pytest_cmd,
+  repo_files,
   run_cmd,
   run_timed_cmd,
   rust_fmt_cmd,
@@ -108,7 +108,7 @@ def test_timed_step_and_runners(
   assert out_lines[4].startswith('Running: ')
 
 
-def test_git_ls_files_and_nix_files(
+def test_repo_files_git_ls_untracked_and_nix_files(
   shm_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
   home = shm_dir / 'home'
@@ -137,11 +137,10 @@ def test_git_ls_files_and_nix_files(
   run_git(['add', 'a.nix', 'deleted.nix'], repo=repo, env=env)
   (repo / 'deleted.nix').unlink()
 
-  inv = git_ls_files(repo)
+  inv = repo_files(repo)
   assert inv == [
     '.gitignore',
     'a.nix',
-    'deleted.nix',
     'link.nix',
     'readme.md',
     'sub/b.nix',
@@ -153,7 +152,11 @@ def test_git_ls_files_and_nix_files(
     'vendor/ignored.o',
     'vendor/top.nix',
   ]
-  assert nix_files(repo, inv) == ['a.nix', 'sub/b.nix', 'vendor/top.nix']
+  assert nix_files(repo, [*inv, 'deleted.nix']) == [
+    'a.nix',
+    'sub/b.nix',
+    'vendor/top.nix',
+  ]
   assert nix_files(repo) == ['a.nix', 'sub/b.nix', 'vendor/top.nix']
 
   (repo / 'plain.txt').write_text('file', encoding='utf-8')
@@ -170,6 +173,128 @@ def test_git_ls_files_and_nix_files(
   monkeypatch.setattr(Path, 'lstat', deny_lstat)
   with pytest.raises(ZeroError, match=r'Failed to stat a\.nix: .*denied'):
     nix_files(repo, ['a.nix'])
+
+
+def test_repo_files_filtering_and_vendor_scope(
+  shm_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  home = shm_dir / 'home'
+  home.mkdir()
+  scrub_git_environ(monkeypatch, home)
+  xdg = shm_dir / 'xdg'
+  monkeypatch.setenv('XDG_CONFIG_HOME', str(xdg))
+  for ignore_path, pattern in (
+    (home / '.config' / 'git' / 'ignore', 'home_git.txt\n'),
+    (home / '.config' / 'fd' / 'ignore', 'home_fd.txt\n'),
+    (xdg / 'git' / 'ignore', 'xdg_git.txt\n'),
+    (xdg / 'fd' / 'ignore', 'xdg_fd.txt\n'),
+    (shm_dir / '.gitignore', 'parent_ignored.txt\n'),
+  ):
+    ignore_path.parent.mkdir(parents=True, exist_ok=True)
+    ignore_path.write_text(pattern, encoding='utf-8')
+
+  plain = shm_dir / 'no-gitignore'
+  plain.mkdir()
+  (plain / 'keep.txt').write_text('ok', encoding='utf-8')
+  assert repo_files(plain) == ['keep.txt']
+
+  repo = shm_dir / 'repo'
+  (repo / '.git' / 'info').mkdir(parents=True)
+  (repo / '.git' / 'HEAD').write_text('ref: refs/heads/main\n', 'utf-8')
+  (repo / '.git' / 'info' / 'exclude').write_text(
+    'local_exclude.txt\n', encoding='utf-8'
+  )
+  (repo / '.jj').mkdir()
+  (repo / '.jj' / 'repo').write_text('state', encoding='utf-8')
+  (repo / '.hidden' / 'nested').mkdir(parents=True)
+  (repo / '.hidden' / 'nested' / 'secret.md').write_text('# S\n', 'utf-8')
+  (repo / '.ignore').write_text('AGENTS.md\n', encoding='utf-8')
+  (repo / '.fdignore').write_text('CLAUDE.md\n', encoding='utf-8')
+  (repo / '.rgignore').write_text('GEMINI.md\n', encoding='utf-8')
+  for name in (
+    '-a.nix',
+    '-dash.md',
+    'AGENTS.md',
+    'CLAUDE.md',
+    'GEMINI.md',
+    'home_fd.txt',
+    'home_git.txt',
+    'local_exclude.txt',
+    'parent_ignored.txt',
+    'real.txt',
+    'xdg_fd.txt',
+    'xdg_git.txt',
+  ):
+    (repo / name).write_text('data', encoding='utf-8')
+  (repo / '-sub').mkdir()
+  (repo / '-sub' / 'a.md').write_text('# Dash\n', encoding='utf-8')
+  (repo / 'target_dir').mkdir()
+  (repo / 'target_dir' / 'inside.txt').write_text('in', encoding='utf-8')
+  (repo / 'file_link').symlink_to('real.txt')
+  (repo / 'dir_link').symlink_to('target_dir')
+  (repo / 'broken_link').symlink_to('does-not-exist')
+
+  snap = repo / 'vendor' / 'foo-1.0.0'
+  (snap / '.git').mkdir(parents=True)
+  (snap / '.git' / 'config').write_text('[core]\n', encoding='utf-8')
+  (snap / '.gitignore').write_text('ignored_by_vendor.rs\n', 'utf-8')
+  (snap / 'ignored_by_vendor.rs').write_text('fn f() {}\n', 'utf-8')
+  (repo / 'vendor' / 'README.md').write_text('# Vendor\n', 'utf-8')
+  (repo / 'vendor' / 'dup.toml').write_text('version = 1\n', 'utf-8')
+
+  base_expected = [
+    '-a.nix',
+    '-dash.md',
+    '-sub/a.md',
+    '.fdignore',
+    '.hidden/nested/secret.md',
+    '.ignore',
+    '.rgignore',
+    'AGENTS.md',
+    'CLAUDE.md',
+    'GEMINI.md',
+    'broken_link',
+    'dir_link',
+    'file_link',
+    'home_fd.txt',
+    'home_git.txt',
+    'local_exclude.txt',
+    'parent_ignored.txt',
+    'real.txt',
+    'target_dir/inside.txt',
+    'vendor/README.md',
+    'vendor/dup.toml',
+    'xdg_fd.txt',
+    'xdg_git.txt',
+  ]
+  vendor_expected = [
+    'vendor/foo-1.0.0/.git/config',
+    'vendor/foo-1.0.0/.gitignore',
+    'vendor/foo-1.0.0/ignored_by_vendor.rs',
+  ]
+  assert repo_files(repo) == sorted([*base_expected, *vendor_expected])
+  assert repo_files(repo, exclude_vendor_snapshots=True) == base_expected
+
+  (repo / '.gitignore').write_text('ignored_root.txt\n', encoding='utf-8')
+  (repo / 'ignored_root.txt').write_text('skip', encoding='utf-8')
+  assert repo_files(repo) == sorted(
+    ['.gitignore', *base_expected, *vendor_expected]
+  )
+
+  rel_repo = shm_dir / 'rel-repo'
+  (rel_repo / '-sub').mkdir(parents=True)
+  (rel_repo / '.gitignore').write_text('skip.txt\n', encoding='utf-8')
+  (rel_repo / 'keep.txt').write_text('ok', encoding='utf-8')
+  (rel_repo / 'skip.txt').write_text('skip', encoding='utf-8')
+  (rel_repo / '-dash.md').write_text('# Dash\n', encoding='utf-8')
+  (rel_repo / '-sub' / 'a.md').write_text('# Sub\n', encoding='utf-8')
+  monkeypatch.chdir(shm_dir)
+  assert repo_files(Path('rel-repo')) == [
+    '-dash.md',
+    '-sub/a.md',
+    '.gitignore',
+    'keep.txt',
+  ]
 
 
 def test_is_vendor_snapshot_path() -> None:
@@ -193,7 +318,7 @@ def test_is_vendor_snapshot_path() -> None:
   assert is_vendor_snapshot_path('') is False
 
 
-def test_run_cmd_oserror_and_git_ls_files_error(
+def test_run_cmd_oserror_and_repo_files_error(
   capsys: pytest.CaptureFixture[str],
   shm_dir: Path,
   monkeypatch: pytest.MonkeyPatch,
@@ -203,22 +328,99 @@ def test_run_cmd_oserror_and_git_ls_files_error(
   captured = capsys.readouterr()
   assert captured.err.startswith('Error: ')
 
-  non_git = shm_dir / 'plain'
+  home = shm_dir / 'home'
+  home.mkdir()
+  scrub_git_environ(monkeypatch, home)
+  non_git = shm_dir / 'non-git'
   non_git.mkdir()
-  with pytest.raises(ZeroError, match='Failed to run git ls-files:'):
-    git_ls_files(non_git)
+  with pytest.raises(
+    ZeroError, match=r'Failed to run git ls-files: .*not a git repository'
+  ):
+    git_ls_untracked(non_git, 'vendor')
+
+  missing = shm_dir / 'missing'
+  with pytest.raises(ZeroError, match='Failed to run fd:'):
+    repo_files(missing)
+
+  broken_gi = shm_dir / 'broken-gi'
+  broken_gi.mkdir()
+  (broken_gi / '.gitignore').symlink_to('missing-ignore')
+  with pytest.raises(
+    ZeroError, match=r'Failed to read \.gitignore: broken symbolic link\.'
+  ):
+    repo_files(broken_gi)
+
+  loop_gi = shm_dir / 'loop-gi'
+  loop_gi.mkdir()
+  (loop_gi / '.gitignore').symlink_to('.gitignore')
+  with pytest.raises(ZeroError, match=r'Failed to stat \.gitignore:'):
+    repo_files(loop_gi)
+
+  dir_gi = shm_dir / 'dir-gi'
+  (dir_gi / '.gitignore').mkdir(parents=True)
+  with pytest.raises(
+    ZeroError,
+    match=r'Failed to read \.gitignore: expected a regular file\.',
+  ):
+    repo_files(dir_gi)
+
+  def nonzero_run(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd), returncode=2, stdout=b'', stderr=b''
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', nonzero_run)
+  with pytest.raises(ZeroError, match='Failed to run fd: exit code 2'):
+    repo_files(shm_dir)
+
+  def stderr_on_zero_run(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    assert '--show-errors' in cmd
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=b'a.txt\x00',
+      stderr=b'[fd error]: permission denied\n',
+    )
+
+  monkeypatch.setattr('zero.lib.subprocess.run', stderr_on_zero_run)
+  with pytest.raises(
+    ZeroError, match=r'Failed to run fd: \[fd error\]: permission denied'
+  ):
+    repo_files(shm_dir)
+
+  def whitespace_stderr_on_zero_run(
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
+  ) -> subprocess.CompletedProcess[bytes]:
+    del cwd, capture_output, check
+    return subprocess.CompletedProcess(
+      args=list(cmd),
+      returncode=0,
+      stdout=b'./-dash.md\x00a.txt\x00',
+      stderr=b'  \n\t',
+    )
+
+  monkeypatch.setattr(
+    'zero.lib.subprocess.run', whitespace_stderr_on_zero_run
+  )
+  assert repo_files(shm_dir) == ['-dash.md', 'a.txt']
 
   def bad_utf8_run(
-    cmd: Sequence[str], *, capture_output: bool, check: bool
+    cmd: Sequence[str], *, cwd: Path, capture_output: bool, check: bool
   ) -> subprocess.CompletedProcess[bytes]:
-    del capture_output, check
+    del cwd, capture_output, check
     return subprocess.CompletedProcess(
       args=list(cmd), returncode=0, stdout=b'\xff\xfe\x00', stderr=b''
     )
 
   monkeypatch.setattr('zero.lib.subprocess.run', bad_utf8_run)
-  with pytest.raises(ZeroError, match='Failed to run git ls-files:'):
-    git_ls_files(shm_dir)
+  with pytest.raises(ZeroError, match='Failed to run fd:'):
+    repo_files(shm_dir)
 
 
 def test_filename_grammar_and_command_builders() -> None:

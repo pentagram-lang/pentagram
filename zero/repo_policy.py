@@ -8,10 +8,10 @@ from pathlib import Path, PurePosixPath
 from zero.lib import (
   Diagnostic,
   ZeroError,
-  git_ls_files,
   is_vendor_snapshot_path,
   parse_non_test_sibling_stem,
   parse_test_companion_stem,
+  repo_files,
 )
 
 BANNED_BASENAMES = frozenset(
@@ -90,6 +90,6 @@ def _entry_lexists(repo: Path, rel: str) -> bool:
 def check_repo_policy(
   repo: Path, inventory: Sequence[str] | None = None
 ) -> list[Diagnostic]:
-  entries = git_ls_files(repo) if inventory is None else inventory
+  entries = repo_files(repo) if inventory is None else inventory
   paths = [rel for rel in entries if _entry_lexists(repo, rel)]
   return check_repo_paths(paths)

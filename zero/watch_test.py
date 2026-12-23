@@ -498,11 +498,10 @@ def test_run_watch_nix_paths_and_error_containment(
   def fail_spawn(_repo: Path) -> _FakeShell:
     raise OSError('missing boot_shell')
 
-  plain = shm_git_repo.parent / 'plain'
-  plain.mkdir()
+  missing = shm_git_repo.parent / 'missing'
   session_err = _FakeSession([('bad.nix',)])
   rc_err = run_watch(
-    plain,
+    missing,
     session_factory=lambda _repo: session_err,
     runner=lambda _cmd, _cwd: 0,
     shell_spawner=fail_spawn,
@@ -510,7 +509,7 @@ def test_run_watch_nix_paths_and_error_containment(
   assert rc_err == 0
   captured = capsys.readouterr()
   assert 'Watch error: missing boot_shell' in captured.err
-  assert 'Error: Failed to run git ls-files:' in captured.err
+  assert 'Error: Failed to run fd:' in captured.err
   assert '[FAIL] nix-fmt' in captured.out
   assert '[FAIL] watch-iteration' in captured.out
 

@@ -14,10 +14,10 @@ from markdown_it.token import Token
 from zero.lib import (
   Diagnostic,
   ZeroError,
-  git_ls_files,
   is_vendor_snapshot_path,
   parse_dot_test_companion_stem,
   parse_non_test_sibling_stem,
+  repo_files,
 )
 
 EXTERNAL_LINK_RE = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*:')
@@ -51,7 +51,9 @@ def _inventoried_files(
 ) -> list[str]:
   root = repo.resolve()
   entries = (
-    git_ls_files(repo) if inventory is None else sorted(set(inventory))
+    repo_files(repo, exclude_vendor_snapshots=True)
+    if inventory is None
+    else sorted(set(inventory))
   )
   kept: list[str] = []
   for rel in entries:
