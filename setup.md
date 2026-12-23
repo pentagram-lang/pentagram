@@ -59,7 +59,7 @@ The [command-plane guide](zero/README.md) documents `0` commands, Python test se
 
 ### Devenv tool inventory
 
-[`devenv.nix`](devenv.nix) disables Cachix (`cachix.enable = false`), applies six overlays (`inputs.rust-overlay.overlays.default` and the five overlays in `nix/`), and installs five repository packages alongside `buildkite-cli` (`bk`), using the `nixpkgs` and `rust-overlay` inputs pinned in [`devenv.yaml`](devenv.yaml) and [`devenv.lock`](devenv.lock):
+[`devenv.nix`](devenv.nix) disables Cachix (`cachix.enable = false`), applies six overlays (`inputs.rust-overlay.overlays.default` and the five overlays in `nix/`), and installs five repository packages alongside `buildkite-cli` (`bk`) and `fd`, using the `nixpkgs` and `rust-overlay` inputs pinned in [`devenv.yaml`](devenv.yaml) and [`devenv.lock`](devenv.lock):
 
 - **Rust and repository tooling ([`nix/rust.nix`](nix/rust.nix)):** nightly Rust toolchain (`rust-bin.nightly.latest.default` with `rust-src` and `rust-analyzer`), `cargo-fixit` 0.1.7, `cocogitto` (`cog`), `git-cliff`, and `dprint`.
 - **File watching ([`nix/watchman.nix`](nix/watchman.nix)):** `watchman`.
@@ -67,6 +67,7 @@ The [command-plane guide](zero/README.md) documents `0` commands, Python test se
 - **Nix tooling ([`nix/nix.nix`](nix/nix.nix)):** `nixfmt` and `nil`.
 - **Command-plane launcher ([`nix/zero.nix`](nix/zero.nix)):** `zero` and its `0` alias.
 - **Buildkite CLI ([`devenv.nix`](devenv.nix)):** `buildkite-cli` (`bk`), authenticated externally via `bk configure` or `BUILDKITE_API_TOKEN`; see [Buildkite CI](.buildkite/README.md).
+- **File discovery ([`devenv.nix`](devenv.nix)):** `fd`, used by `zero/` for repository file discovery and available on `PATH` in the Devenv shell.
 
 Three choices in [`nix/rust.nix`](nix/rust.nix) differ from upstream defaults:
 

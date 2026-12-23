@@ -28,12 +28,12 @@ from zero.lib import (
   count_pytest_tests,
   dprint_cmd,
   find_repo_root,
-  git_ls_files,
   nix_files,
   nix_fmt_cmd,
   py_fmt_cmd,
   py_lint_cmd,
   pytest_cmd,
+  repo_files,
   run_cmd,
   run_timed_cmd,
   rust_fmt_cmd,
@@ -429,7 +429,7 @@ def do_check_all(
   def _step() -> bool:
     inv: list[str] | ZeroError
     try:
-      inv = git_ls_files(repo)
+      inv = repo_files(repo)
     except ZeroError as err:
       inv = err
 

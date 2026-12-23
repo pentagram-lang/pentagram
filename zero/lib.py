@@ -71,13 +71,22 @@ def run_timed_cmd(
   return timed_step(label, lambda: runner(cmd, cwd) == 0)
 
 
-def _git_ls_files(repo: Path, args: Sequence[str]) -> list[str]:
+def git_ls_untracked(repo: Path, pathspec: str) -> list[str]:
   try:
     proc = subprocess.run(
-      ['git', '-C', str(repo), 'ls-files', '-z', *args],
+      ['git', '-C', str(repo), 'ls-files', '-z', '-o', '--', pathspec],
       capture_output=True,
-      check=True,
+      check=False,
     )
+  except OSError as err:
+    raise ZeroError(f'Failed to run git ls-files: {err}') from err
+  if proc.returncode != 0:
+    detail = (
+      proc.stderr.decode('utf-8', errors='replace').strip()
+      or f'exit code {proc.returncode}'
+    )
+    raise ZeroError(f'Failed to run git ls-files: {detail}')
+  try:
     return sorted(
       {
         entry.decode('utf-8')
@@ -85,22 +94,75 @@ def _git_ls_files(repo: Path, args: Sequence[str]) -> list[str]:
         if entry
       }
     )
-  except (
-    OSError,
-    subprocess.CalledProcessError,
-    UnicodeDecodeError,
-  ) as err:
+  except UnicodeDecodeError as err:
     raise ZeroError(f'Failed to run git ls-files: {err}') from err
 
 
-def git_ls_files(repo: Path) -> list[str]:
-  return _git_ls_files(
-    repo, ('--cached', '--others', '--exclude-standard')
-  )
-
-
-def git_ls_untracked(repo: Path, pathspec: str) -> list[str]:
-  return _git_ls_files(repo, ('-o', '--', pathspec))
+def repo_files(
+  repo: Path, *, exclude_vendor_snapshots: bool = False
+) -> list[str]:
+  gitignore = repo / '.gitignore'
+  try:
+    gitignore_stat = gitignore.stat()
+  except FileNotFoundError:
+    if gitignore.is_symlink():
+      raise ZeroError(
+        'Failed to read .gitignore: broken symbolic link.'
+      ) from None
+    has_gitignore = False
+  except OSError as err:
+    raise ZeroError(f'Failed to stat .gitignore: {err}') from err
+  else:
+    if not stat.S_ISREG(gitignore_stat.st_mode):
+      raise ZeroError(
+        'Failed to read .gitignore: expected a regular file.'
+      )
+    has_gitignore = True
+  cmd = [
+    'fd',
+    '--hidden',
+    '--no-ignore',
+    '--show-errors',
+    '--type',
+    'f',
+    '--type',
+    'l',
+    '--print0',
+    '--strip-cwd-prefix=always',
+    '--path-separator',
+    '/',
+    '--exclude',
+    '/.git',
+    '--exclude',
+    '/.jj',
+  ]
+  if has_gitignore:
+    cmd.extend(['--ignore-file', '.gitignore'])
+  if exclude_vendor_snapshots:
+    cmd.extend(['--exclude', '/vendor/*/'])
+  try:
+    proc = subprocess.run(
+      cmd,
+      cwd=repo,
+      capture_output=True,
+      check=False,
+    )
+  except OSError as err:
+    raise ZeroError(f'Failed to run fd: {err}') from err
+  stderr_text = proc.stderr.decode('utf-8', errors='replace').strip()
+  if proc.returncode != 0 or stderr_text:
+    detail = stderr_text or f'exit code {proc.returncode}'
+    raise ZeroError(f'Failed to run fd: {detail}')
+  try:
+    return sorted(
+      {
+        entry.decode('utf-8').removeprefix('./')
+        for entry in proc.stdout.split(b'\x00')
+        if entry
+      }
+    )
+  except UnicodeDecodeError as err:
+    raise ZeroError(f'Failed to run fd: {err}') from err
 
 
 def is_vendor_snapshot_path(rel: str) -> bool:
@@ -113,7 +175,11 @@ def is_vendor_snapshot_path(rel: str) -> bool:
 def nix_files(
   repo: Path, inventory: Sequence[str] | None = None
 ) -> list[str]:
-  paths = git_ls_files(repo) if inventory is None else inventory
+  paths = (
+    repo_files(repo, exclude_vendor_snapshots=True)
+    if inventory is None
+    else inventory
+  )
   kept: list[str] = []
   for rel in paths:
     if not rel.endswith('.nix') or is_vendor_snapshot_path(rel):
