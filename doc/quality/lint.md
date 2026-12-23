@@ -48,6 +48,6 @@ Temporary `wip:` change descriptions are not final commit messages and must be s
 
 ## Commit message line length
 
-A complete commit subject must not exceed 72 characters. Body prose must wrap at 72 characters. Only a line made entirely of one exact literal may exceed the limit. [Commit message](../structure/commit-message.md) defines the recognized literal forms and complete format.
+A complete commit subject must not exceed 72 characters. Every body line must wrap at 72 characters. Only a line made entirely of one exact literal may exceed the limit. [Commit message](../structure/commit-message.md) defines the recognized literal forms and complete format.
 
 Standalone `0 check commit` validates only the current exported Git `HEAD` message and does not rewrite or recheck historical commits; full `0 check` also runs `0 check history` (`cog check`) across exported Git history. In a colocated Jujutsu checkout, place an empty `@` above the final bookmarked change and run `jj status` before validation so exported Git `HEAD` names the intended commit ([source control: colocated Git export](../../source-control.md#colocated-git-export) and [source control: publish a branch](../../source-control.md#publish-a-branch)).
