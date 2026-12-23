@@ -38,7 +38,7 @@ The optional `!` marks a breaking change to a published developer-facing contrac
 
 Follow `:` with a single space. The `<summary>` must begin with a non-whitespace character and be a concise imperative phrase that states the contribution. Name the resulting capability, correction, or system change rather than the editing activity. Do not end the summary with a period, repeat the type as prose, or describe the contribution as a file list.
 
-The complete subject line must not exceed 72 characters. The limit includes the type, optional scope, optional `!`, punctuation, spaces, and summary. Rewrite the summary or remove an unnecessary scope instead of abbreviating a concept until it becomes unclear.
+An authored subject line must not exceed 64 characters, including the type, optional scope, optional `!`, punctuation, spaces, and summary. Reserving 8 characters keeps squash-merged subjects with a trailing GitHub pull-request suffix (a space followed by `(#<ASCII positive integer>)` with no leading zeros—8 characters for a space and `(#9999)`) within 72 characters. Before checking Conventional Commit grammar, the absence of a trailing `.`, and the 64-character limit, `0 check commit` strips at most one such trailing pull-request suffix from the end of the subject; when a suffix is stripped, it also checks that the complete subject line including the suffix does not exceed 72 characters. Rewrite the summary or remove an unnecessary scope instead of abbreviating a concept until it becomes unclear.
 
 ## Narrative body
 
