@@ -37,7 +37,7 @@ The method can adapt when evidence changes; the outcome remains the anchor.
 ## Project entities
 
 - A **project** owns a terminal outcome and remains meaningful across sessions.
-- A **goal** is an optional durable delegation of the project's present desired result and boundary. A project has at most one active goal.
+- An optional **goal** owns execution to a project result. A project has at most one active goal.
 - A **stage** owns an intermediate outcome that advances or de-risks the project, together with an optional strategy describing its current method.
 - A **task** owns a bounded result, a kind defining the axis of work, optional task dependencies, and the work needed to establish that result. It must belong to a stage and have a kind before activation. A project has at most one active task.
 - A **reference** (`ref`) attaches a repository-relative file path, optional scope, relational description, and required-reading flag to a project, stage, or task for low-token progressive disclosure or upfront required reading.
@@ -177,18 +177,23 @@ Task 1 can activate before the stage strategy is populated. Tasks 2 through 6 re
 
 ## Goals
 
-A goal is useful when an exact desired result and boundary must persist across sessions. Goal text is a literal delegation of operator intent, not a subject summary or proposed plan. It preserves the requested result, scope, authority, and exclusions without strengthening, weakening, or filling gaps in the request.
+A goal is useful when an agent should keep working toward a project result without further prompting. Goal text is a faithful translation of operator intent into clearly correct operating instructions ([contributing: acceptance criteria](../CONTRIBUTING.md#acceptance-criteria)). The operator's objective may be terse; expand it from the surrounding context. If operator intent is not clear enough to establish the authority being delegated, stop and ask before creating the goal.
 
 A goal may name source documents, reports, diffs, research, or other references without granting them authority. It states whether a reference governs, supplies an input, records evidence, or provides context. When discussion has changed a proposal from a reference, the goal captures the resulting decision or delegates to project state that does; it does not silently turn the reference into requirements.
 
-A good goal:
+Goal text must be clear enough for both the agent that does the work and the harness that decides whether to continue. The harness may see only the goal text and what the agent reports, so the text must identify the result without relying on earlier discussion.
 
-- names a bounded, inspectable result;
-- identifies the project state that owns detailed requirements and execution;
-- states consequential scope and exclusions;
-- preserves the authority and role of consequential references;
-- leaves decomposition, sequencing, alternatives, and ordinary recovery to the project control plane; and
-- identifies conditions that may genuinely block progress.
+Good goal text:
+
+- names a bounded, inspectable project result that needs no further operator input;
+- tells the agent to work using the project;
+- uses exact project identifiers, including for the state that completes the goal;
+- states consequential scope and exclusions; and
+- ends with the stock blocked-progress clause.
+
+For example, with the stock blocked-progress clause in bold:
+
+> Work using project `parser` until stage 2 is achieved. Preserve the public parser interface. **Continue until the goal is complete. Mark it blocked only if critical prerequisites for project work are missing and you cannot resolve them.**
 
 Goal text is canonical project data. It must contain non-whitespace text, excludes NUL characters, is preserved exactly as submitted, and is limited to 4,000 characters.
 
