@@ -16,9 +16,9 @@ Include information in context only when it can change the generated result. Kee
 
 ## Recover the frame after mid-encounter compaction
 
-Unlike humans who carry long-term schemas outside active working memory, an agent can lose earlier encounter context mid-task when its harness compacts or truncates conversation history into a summary. A compaction summary can omit governing boundaries, exact verification output, or subtle constraints while still reading fluently.
+Compaction is a harness operation that soft-resets an agent's context: it replaces earlier context with a compaction statement. In general, the harness tries to build a statement that lets the agent continue easily. What the statement contains is up to the harness, and an agent may not be able to tell from the statement alone what is missing.
 
-Design the environment so post-compaction recovery is deterministic rather than improvised. Provide an explicit re-reconstruction path that directs the agent to reload canonical authority and inspect live system state directly before resuming consequential work, treating retained summary claims as pointers to verify rather than self-sufficient truth.
+Design the environment so that continuing does not depend on the statement being complete. Keep instructions, decisions, and the state of the work where an agent can reload them, and give it a clear path to do so before consequential work resumes.
 
 ## Make tool interfaces precise for autoregressive selection
 
