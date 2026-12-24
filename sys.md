@@ -30,14 +30,12 @@ Local documentation is the primary surface for all work. Start from the nearest 
 
 The [language tour](tour/README.md) is the aspirational reference for Pentagram syntax and semantics and is required reading before writing or analyzing Pentagram code.
 
-Context compaction is a harness operation that replaces or reduces earlier conversation context, commonly by retaining a summary. After compaction, an agent resuming work must rebuild authoritative context before meaningful work:
+After context compaction ([agent design: recover the frame after mid-encounter compaction](env/design/agent.md#recover-the-frame-after-mid-encounter-compaction)), determine active authority from the compaction statement and recorded project state. Check the statement against project and work state in proportion to the risk of acting on a wrong claim. Then, before meaningful work:
 
 - reread this file and every required repository document that applies;
 - reload relevant project state through `0 proj handoff` and read its `Required reading` entries;
 - restart local reading from the nearest `README.md`; and
 - re-establish task-relevant sources and evidence.
-
-Operator instructions retained in the summary remain authoritative, and reloaded project state has its normal authority. The summary can identify relevant sources and evidence that are also important for context. Inspect those sources and evidence directly before relying on their contents.
 
 These recovery steps do not override an operator-authorized context boundary. A fresh subagent without inherited conversation context loads only the context permitted by its delegated task.
 
