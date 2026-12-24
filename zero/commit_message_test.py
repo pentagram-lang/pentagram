@@ -76,7 +76,9 @@ def test_valid_commit_messages() -> None:
     '\n\n'
   )
   assert check_commit_message(valid) == []
-  assert check_commit_message('feat: ' + 'x' * 66) == []
+  assert check_commit_message('feat: ' + 'x' * 58) == []
+  assert check_commit_message('feat: ' + 'x' * 58 + ' (#11)') == []
+  assert check_commit_message('feat: ' + 'x' * 58 + ' (#9999)') == []
 
 
 def test_invalid_commit_messages() -> None:
@@ -109,10 +111,56 @@ def test_invalid_commit_messages() -> None:
       1,
     )
   ]
+  assert check_commit_message('feat: add thing. (#11)') == [
+    Diagnostic(
+      'COMMIT_EDITMSG',
+      'subject must match Conventional Commit format without trailing "."',
+      1,
+    )
+  ]
+  assert check_commit_message('feat: (#11)') == [
+    Diagnostic(
+      'COMMIT_EDITMSG',
+      'subject must match Conventional Commit format without trailing "."',
+      1,
+    )
+  ]
 
-  long_sub = 'feat: ' + 'a' * 67
-  assert check_commit_message(long_sub) == [
-    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 72 characters (73)', 1)
+  assert check_commit_message('feat: ' + 'a' * 59) == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (65)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 67) == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (73)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 58 + ' (#10000)') == [
+    Diagnostic(
+      'COMMIT_EDITMSG',
+      'subject with pull-request suffix exceeds 72 characters (73)',
+      1,
+    )
+  ]
+  assert check_commit_message('feat: ' + 'a' * 59 + ' (#11)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (65)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 63 + ' (#11)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (69)', 1),
+    Diagnostic(
+      'COMMIT_EDITMSG',
+      'subject with pull-request suffix exceeds 72 characters (75)',
+      1,
+    ),
+  ]
+  assert check_commit_message('feat: ' + 'a' * 58 + ' (#0)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (69)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 58 + ' (#01)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (70)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 58 + ' (#1\u0662)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (70)', 1)
+  ]
+  assert check_commit_message('feat: ' + 'a' * 55 + ' (#1) (#2)') == [
+    Diagnostic('COMMIT_EDITMSG', 'subject exceeds 64 characters (66)', 1)
   ]
 
   msg = (

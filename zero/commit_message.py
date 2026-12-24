@@ -7,7 +7,9 @@ from pathlib import Path
 
 from zero.lib import Diagnostic, ZeroError
 
+MAX_SUBJECT = 64
 MAX_LINE = 72
+PR_SUFFIX_RE = re.compile(r' \(#[1-9][0-9]*\)$')
 SUBJECT_RE = re.compile(
   r'^(feat|fix|doc|perf|refactor|style|test|chore|ci|revert)'
   r'(\([^()\r\n]+\))?!?: \S.*$'
@@ -89,7 +91,8 @@ def check_commit_message(message: str) -> list[Diagnostic]:
 
   diags: list[Diagnostic] = []
   subject = lines[0]
-  if not SUBJECT_RE.match(subject) or subject.endswith('.'):
+  base_subject = PR_SUFFIX_RE.sub('', subject, count=1)
+  if not SUBJECT_RE.match(base_subject) or base_subject.endswith('.'):
     diags.append(
       Diagnostic(
         'COMMIT_EDITMSG',
@@ -98,11 +101,20 @@ def check_commit_message(message: str) -> list[Diagnostic]:
         1,
       )
     )
-  if len(subject) > MAX_LINE:
+  if len(base_subject) > MAX_SUBJECT:
     diags.append(
       Diagnostic(
         'COMMIT_EDITMSG',
-        f'subject exceeds {MAX_LINE} characters ({len(subject)})',
+        f'subject exceeds {MAX_SUBJECT} characters ({len(base_subject)})',
+        1,
+      )
+    )
+  if base_subject != subject and len(subject) > MAX_LINE:
+    diags.append(
+      Diagnostic(
+        'COMMIT_EDITMSG',
+        f'subject with pull-request suffix exceeds {MAX_LINE} characters '
+        f'({len(subject)})',
         1,
       )
     )
