@@ -94,11 +94,11 @@ Troubleshooting should reverse the same causal model that ordinary use follows f
 
 ## Use examples and counterexamples
 
-An example instantiates a declared model. Give the relevant starting state, input or action, resulting state or observation, and the principle the example demonstrates. A reader should be able to vary one condition and predict how the result changes.
+An example instantiates a declared model so readers can reason concretely from its concepts and relationships. Include only what the point depends on; [house style: show the system](../style/house.md#show-the-system) governs example presentation.
 
 Use counterexamples to expose a boundary, invalid interpretation, or tempting model that does not hold. Include failure and recovery cases when a happy-path example would otherwise teach false certainty.
 
-Examples illustrate claims; they do not quietly become the only source of a rule. Make examples executable or mechanically checked when practical, and state the assumptions and limitations that the check does not establish.
+Examples illustrate claims; they do not quietly become the only source of a rule.
 
 ## Separate views and abstraction levels
 
