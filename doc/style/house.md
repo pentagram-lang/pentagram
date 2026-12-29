@@ -26,7 +26,7 @@ Chronology is useful when chronology is the subject: a state transition, inciden
 
 Pentagram writing is always direct, alive, and exact. It carries a real personality and remains technical. The [Pentagram manifesto](../../manifesto.md) is the authoritative exemplar voice at its most rhetorical: it makes strong claims in clear language, uses concrete contrasts and deliberate rhythm to make ideas memorable, keeps human stakes visible, and states plainly that its aspirations are not current behaviour.
 
-Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively ([topology: build surfaces from indexes, leaves, and companions](../structure/topology.md#build-surfaces-from-indexes-leaves-and-companions)), reserving imperative voice for procedures and actionable steps.
+Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively ([topology: build surfaces from indexes, leaves, and companions](../structure/topology.md#build-surfaces-from-indexes-leaves-and-companions)), reserving imperative mood for procedures and actionable steps.
 
 Strong language can sharpen a real distinction. It must not hide conditions, manufacture authority, or replace an argument.
 
@@ -128,9 +128,7 @@ Technical writing is more than prose. Choose the form that makes the relevant re
 
 When comparing sibling mechanisms or techniques across repeated axes, prefer fixed-schema subsections—each repeating the same small set of bold labels such as target, strengths, and weaknesses—over long prose or overloaded tables. Name the subject directly in each entry rather than opening entries with an antecedent-less `It` that refers only to the heading.
 
-Keep examples small enough to expose the idea and real enough to reveal names, states, defaults, and consequences. State assumptions and placeholders. Show the expected result. Add invalid, boundary, or recovery cases when they change understanding.
-
-When inline examples would break the surrounding prose, separate them into `> **Example**` callout blocks and pair the working case with its contrasting failure or over-constrained alternative when the boundary depends on that contrast.
+Keep examples small enough to expose the idea and real enough to reveal names, states, defaults, and consequences. An example illustrates a point; it is not a runnable script, copy-paste template, or standalone contract unless the surrounding text says so. State assumptions and results where they matter, and add a contrasting failure case when teaching a boundary. When an inline example would break the surrounding prose, separate it into a `> **Example**` callout block.
 
 A diagram should name its question and level of abstraction. Essential information must remain searchable, reviewable, and available without relying on visual styling or a screenshot alone.
 

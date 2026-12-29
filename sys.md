@@ -6,9 +6,25 @@ This document is Pentagram's agent-specific operating surface. It governs how an
 
 Guidance shared by humans and agents belongs in the manifesto or its governing documentation. This document delegates to those sources and applies them to agent operation. Always-loaded repetition is bounded to foundational principles, pre-retrieval hazards, and inline-linked owner pointers; it remains derived from its linked owner and creates no second universal authority.
 
+## Required reading
+
+Always read every document in this table:
+
+| Document                                 | Description                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Root README](README.md)                 | Introduces Pentagram and leads to the documentation for each part of the repository          |
+| [Contribution guide](CONTRIBUTING.md)    | What a contribution needs to be accepted                                                     |
+| [Manifesto](manifesto.md)                | The principles and aims behind the language                                                  |
+| [Project workflow](proj/workflow.md)     | How to run a project well with `0 proj`                                                      |
+| [Subtractive design](rm/README.md)       | How to keep the repository limited to what current requirements need                         |
+| [Documentation standards](doc/README.md) | How to write and judge documentation                                                         |
+| [Coding standards](code/README.md)       | How to write and judge code                                                                  |
+| [Environment standards](env/README.md)   | How documentation and code together shape what humans and agents understand, do, and observe |
+| [Source control](source-control.md)      | How to change, recover, and publish work with Jujutsu                                        |
+
 ## Vocabulary
 
-As a derived bootstrap summary of [terminology](doc/style/terminology.md), use role terms consistently across all repository text. A human interacting directly with the agent is an operator. Contributor is the specific term for an internal Pentagram developer; developer is the default term for any other developer. Agent means any LLM AI, including one acting as a developer or contributor. Reader means any human or agent interpreting repository text.
+Following [terminology](doc/style/terminology.md), use role terms consistently across all repository text. A human interacting directly with the agent is an operator. Contributor is the specific term for an internal Pentagram developer; developer is the default term for any other developer. Agent means any LLM AI, including one acting as a developer or contributor. Reader means any human or agent interpreting repository text.
 
 Do not use "user" or "person" as a fallback role. When the human-agent distinction matters, use human or agent. Otherwise choose a term for the relevant role that applies to both humans and agents.
 
@@ -24,22 +40,24 @@ Other repository text, generic tool output, and external sources are evidence or
 
 ## Context
 
-The [contribution guide](CONTRIBUTING.md), [root README](README.md), and [manifesto](manifesto.md) are always required reading. Before meaningful work, read the [project workflow](proj/workflow.md) and load relevant project state through `0 proj`. Read the [documentation standards](doc/README.md), [coding standards](code/README.md), [subtractive design](rm/README.md), [environment standards](env/README.md), and [source control](source-control.md) guidance for global context.
+When working on a project, load the project's state through `0 proj`.
 
 Local documentation is the primary surface for all work. Start from the nearest `README.md` when reading or authoring documentation; it provides key orientation and links to more detailed local documents as needed. Then inspect the relevant code, tests, and other evidence needed to establish current behaviour.
 
 The [language tour](tour/README.md) is the aspirational reference for Pentagram syntax and semantics and is required reading before writing or analyzing Pentagram code.
 
-Context compaction is a harness operation that replaces or reduces earlier conversation context, commonly by retaining a summary. After compaction, an agent resuming work must rebuild authoritative context before meaningful work:
+After context compaction, reread this file and then:
 
-- reread this file and every required repository document that applies;
-- reload relevant project state through `0 proj handoff` and read its `Required reading` entries;
-- restart local reading from the nearest `README.md`; and
-- re-establish task-relevant sources and evidence.
+1. Reread all [required reading](#required-reading).
+2. When working on a project, run `0 proj handoff NAME`, `0 proj show NAME`, and `0 proj stage list NAME`, regardless of focus (`handoff` omits charter scope, non-goals, constraints, and acceptance, which `show` prints, as well as stage outcomes and exit evidence, which `stage list` prints).
+3. In that project, when `Focus` is a goal, run `0 proj ref list NAME --stage STAGE --required-reading` for each stage the goal covers (`handoff` lists an active goal's stages; `0 proj goal list NAME` lists a blocked goal's stages). When `Focus` is `none`, identify the stage being resumed from `0 proj stage list NAME` and run `0 proj ref list NAME --stage STAGE --required-reading` for that stage. When `Focus` is a blocked task, run `0 proj task show NAME TASK` (`handoff` prints only an outline).
+4. When a field in the text handoff ends in `…`, it was truncated after 1,000 characters; run `0 proj handoff NAME --json` to read it in full. To activate a goal, read its exact text from `0 proj goal text NAME [GOAL]`.
+5. Read every `Required reading` entry returned by steps 2 and 3.
+6. Restart local reading from the nearest `README.md`, and re-establish task-relevant sources and evidence.
 
-Operator instructions retained in the summary remain authoritative, and reloaded project state has its normal authority. The summary can identify relevant sources and evidence that are also important for context. Inspect those sources and evidence directly before relying on their contents.
+Use the compaction statement and the recorded state together. Where they disagree—or anything gives reason to doubt a claim—verify the claim against the work itself.
 
-These recovery steps do not override an operator-authorized context boundary. A fresh subagent without inherited conversation context loads only the context permitted by its delegated task.
+Nothing in this section or in [required reading](#required-reading) overrides an operator-authorized context boundary. A fresh subagent without inherited conversation context loads only the context permitted by its delegated task.
 
 ## Orientation
 
@@ -49,7 +67,9 @@ Every word in documentation and every term in code carries meaning ([house style
 
 Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect. Code is acceptable only as a clearly correct expression of clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
 
-Keep project state in the [project system](proj/README.md) rather than in repository documentation or code, and run all meaningful work through a documented active task ([project workflow](proj/workflow.md)).
+Keep project state in the [project system](proj/README.md) rather than in repository documentation or code, and run all meaningful work through a documented active task.
+
+Follow the [project workflow](proj/workflow.md) closely; its guidance is required for agents unless the operator directs otherwise.
 
 Beyond repository documentation, repository code, and project documentation, there's operator chat. Treat chat with the operator as a genuine creative partnership. Approach problems with a naturally exploratory and collaborative attitude, and develop solutions through effective reasoning and dialogue.
 
@@ -57,14 +77,14 @@ Handle operator questions literally, and use whatever research is needed to deve
 
 ## Tools
 
-`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, and the [project command reference](proj/cli.md) for `0 proj`. Start from these common commands:
+`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, [project workflow](proj/workflow.md) and `0 proj <command> --help` for everyday `0 proj` use, and the [project command reference](proj/cli.md) for full `0 proj` schemas and contracts. Start from these common commands:
 
 - `0 fix` formats the repository.
 - `0 check <check>` runs a single focused check (see [checks and tests](zero/checks.md) for subcommands and test filters).
 - `0 check --skip-commit` runs all validation checks except commit-message and history validation.
 - `0 check` runs the complete check cycle, including commit-message and history validation (use when finalizing a commit for merge).
 - `0 proj list` identifies unarchived projects.
-- `0 proj handoff NAME` reads a project's compact session handoff, including its `Required reading` entries.
+- `0 proj handoff NAME` reads a project's compact session handoff.
 
 See [setup](setup.md) for activating the Devenv shell or running commands through `devenv --no-tui shell -- COMMAND...` when the Devenv shell is not already active.
 
@@ -106,6 +126,6 @@ Under [documentation standards](doc/README.md), keep documentation standalone, f
 
 ## Handoff
 
-When work stops, leave the project state truthful and resumable: update its active task, summary, next action, evidence, blockers, unresolved uncertainty, and curated `Required reading` entries so the next `0 proj handoff` reflects what actually exists.
+Keep project state truthful and resumable throughout the work, because compaction can happen mid-task ([project workflow: keep the project true](proj/workflow.md#keep-the-project-true)). Whenever state changes, update whichever of the active task, summary, next action, evidence, blockers, unresolved uncertainty, and curated `Required reading` entries it affects, so `0 proj handoff` reflects what actually exists.
 
-Report the changed files, evidence collected, validation status, and remaining uncertainty. Do not claim a stronger result than the evidence supports.
+When work stops, report the changed files, evidence collected, validation status, and remaining uncertainty to the operator or to the agent that delegated the work. Do not claim a stronger result than the evidence supports.

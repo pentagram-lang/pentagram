@@ -1,21 +1,25 @@
 # Project system
 
-The project system provides Pentagram's control plane for durable outcomes, charters, stages, tasks, goals, decisions, blockers, and evidence across sessions and interruptions. By binding meaningful work to an explicit charter and a single active task, it lets contributors and agents advance, inspect, hand off, and verify work without relying on lossy conversation history.
+A project is a durable, external memory for active work—documented well enough for a fresh reader to continue precisely, without re-deriving what was learned or re-litigating what was settled. Decisions are reasoned from the project, and interrupted work resumes from it.
 
-Its domain semantics govern SQLite databases at `.tmp/<project-name>.sqlite3` and paired working directories at `.tmp/<project-name>/`, exposed through the `0 proj` CLI (mounted by the [command plane](../zero/README.md) as `0 proj` and `0 p`) and implemented in Python under `proj/`.
+Projects live outside repository history under `.tmp/` as paired SQLite databases and working directories, managed through `0 proj` (or `0 p` for short) on the [command plane](../zero/README.md). For everyday project work, the workflow guide paired with live `0 proj ... --help` output is enough. The remaining documents provide deeper conventions and the exact specification that governs `proj/*.py` for edge cases, `--json` schemas, and diagnostics.
 
 ## Workflow
 
-The [project workflow](workflow.md) defines the control model, project entities, task-bound work, charter and re-chartering gates, stage strategies, task kinds, two-plane goal activation, derived lifecycles, blockers, evidence, and invariants. Read this before planning stages, running tasks, activating or recovering goals, or changing a charter.
+The [project workflow](workflow.md) is the starting point for creating, running, or resuming a project. It is an opinionated guide to settling decisions from project state, planning stages and single-axis tasks, linking working files, keeping claims truthful, and using `0 proj` alongside `--help` without needing the other documents.
 
 ## References
 
-The [project references guide](refs.md) governs per-project working files under `.tmp/<name>/`, curation of progressive-disclosure references versus upfront required reading, validation, the two-pass union resolver, and missing-file reporting. Consult this when organizing working artifacts or attaching file links to projects, stages, or tasks.
+Whether curating required reading for a single working note or organizing multi-file bundles under `.tmp/<name>/`, [project references](refs.md) covers directory layout conventions, required-reading curation, and the exact validation and two-pass union resolution rules behind `0 proj ref`.
+
+## Lifecycle
+
+The [lifecycle specification](lifecycle.md) governs `proj/model.py`, `proj/read.py`, and `proj/ops.py` with the exact stored and derived state model, transition gates, and invariants. It is the reference when modifying that code, diagnosing why a command rejected a change, re-chartering a project after execution begins, or reconciling an agent goal across the project and harness.
 
 ## Command reference
 
-The [command reference](cli.md) documents the complete `0 proj` command surface, options, defaults, text and `--json` output contracts, side-effect reporting, handoff formatting, and argument parsing rules. Use this when invoking `0 proj` or parsing its output.
+For exact `0 proj` syntax, options, defaults, `--json` schemas, formatting and truncation rules, side-effect reporting, handoff omissions, and exit statuses, the [command reference](cli.md) documents the complete CLI contract governing `proj/cli.py` and `proj/fmt.py`—useful when scripting `--json`, checking edge cases, or changing the CLI.
 
 ## Storage and architecture
 
-The [storage and architecture reference](storage.md) specifies the `.tmp/` filesystem lifecycle, `--replace` rollback semantics, SQLite schema version `1` and all 14 `STRICT` tables, and the acyclic Python module boundaries across `proj/`. Read this when modifying `proj/` internals or diagnosing storage and schema errors.
+Beneath the commands, [storage and architecture](storage.md) specifies the `.tmp/` filesystem lifecycle, archiving and rollback limits, SQLite schema version `1` (`14` `STRICT` tables), concurrency boundaries, and Python module layout across `proj/`—the reference when diagnosing storage or schema errors or maintaining `proj/` internals.
