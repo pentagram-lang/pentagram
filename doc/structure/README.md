@@ -10,7 +10,7 @@ Structure must embody and support the aims defined in the [Pentagram manifesto](
 
 ## Topology
 
-[Topology](topology.md) defines the hierarchy, order, and links that organize documentation inside and outside files. Topology covers local placement, READMEs, indexes, leaves, structured companions, paths to use, composition, and structural change.
+[Topology](topo.md) defines the hierarchy, order, and links that organize documentation inside and outside files. Topology covers local placement, READMEs, indexes, leaves, structured companions, paths to use, composition, and structural change.
 
 ## Commit message
 

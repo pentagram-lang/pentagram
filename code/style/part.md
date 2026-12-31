@@ -34,7 +34,7 @@ Partitioning is a recursive discipline applied across every level of software st
 
 - **Packages (directories):** Partition modules into a hierarchy of packages (represented on disk as directories). Packages are nested to build a recursive structure of subpackages, each with their own boundary and clean package-level API.
 
-Across modules and packages, file and directory layout scales recursively by boundary weight (see [topology](../../doc/structure/topology.md) for documentation surfaces):
+Across modules and packages, file and directory layout scales recursively by boundary weight (see [topology](../../doc/structure/topo.md) for documentation surfaces):
 
 - **Same-prefix siblings:** Split related aspects of one stem within a package into `<stem>_<aspect>.<ext>` siblings, and place test companions beside their `<stem>.<subj_ext>` subject. Use `<stem>_test.<lang_ext>` shadow test files for automated Rust and Python implementation tests (such as `shell_test.rs` beside `shell.rs` or `cli_test.py` beside `cli.py`), `<stem>.test.penta` companions for `.penta` core language tests (such as `core/math.test.penta` beside `core/math.penta`; see [core](../../core/README.md)), and `<stem>.test.md` companions (such as `parser.test.md` beside `parser.rs`) for Markdown test contracts—documentation tests, environment tests, or [test: manual testing](../quality/tst.md#manual-testing) when automation is unsuitable ([test](../quality/tst.md)).
 - **Peer siblings:** Place distinct modules that share a package boundary as peer files in the same directory.
