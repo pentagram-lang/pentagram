@@ -6,6 +6,8 @@ In database design, tables are partitioned to optimize compute resources such as
 
 Partitioning and [functional programming](fn.md) depend on each other. Functional computation design gives each partition clean internal transformations over explicit data, which makes analysis and refactoring safe. Conversely, partition design is a fundamental tool for functional programming: each layer can encapsulate a bounded lower-level effect—such as exclusive mutation, transactional storage, incremental state, or bounded I/O—and elevate it into a simpler computation-based API or narrower domain effect for callers above it. **Functional core, imperative shell** ([functional programming: make effects explicit](fn.md#make-effects-explicit)) is the simplest two-layer instance of that pattern.
 
+Code partitioning also works alongside documentation [topology](../../doc/structure/topo.md) and [models](../../doc/meaning/models.md). Both organize files and directories along the same ownership boundaries so governing documentation stays beside the code it governs, separating each unit's contractual distinctions from replaceable internal mechanism so readers build verifiable understanding locally ([meaning theory](../../doc/meaning/theory.md)) without tracing the rest of the codebase.
+
 When data structures, effects, and the functions operating on them stay colocated within clear boundaries, safety and leverage compound together. Safety accelerates change because edits inside a partition rarely affect its neighbours; leverage scales because self-contained units compose into larger capabilities without inflating local complexity.
 
 ## Principles

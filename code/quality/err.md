@@ -4,7 +4,7 @@ Within [quality](README.md), error handling governs how code represents, propaga
 
 Error handling must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md):
 
-- **Ergonomics:** Make failure contracts visible at every signature and call site, and present errors and recovery outcomes clearly so operators, developers, and contributors can act without guesswork.
+- **Ergonomics:** Make failure contracts visible at every signature and call site, and present errors and recovery outcomes clearly so participants can inspect failures and decide without guesswork.
 - **Determinism:** Distinguish branching domain data from operational errors and invariant crashes, ensuring that failures never corrupt state or jump through hidden control flow.
 - **Efficiency:** Isolate and resolve failures at partition boundaries rather than wrapping execution in defensive try-catch pyramids or propagating low-level errors blindly through unrelated layers.
 
@@ -12,7 +12,7 @@ This document states both Pentagram's target failure architecture and the rules 
 
 ## Data, errors, and crashes
 
-Clear reasoning about failure starts by separating outcomes into three distinct categories: domain data, operational errors, and invariant crashes. Confusing these categories either forces callers to write dead recovery code for bugs or disguises normal branching logic as exceptional failure.
+Clear reasoning about failure starts by separating outcomes into three distinct categories—domain data, operational errors, and invariant crashes—building failure into the same working model as normal behaviour ([models: construct a working model](../../doc/meaning/models.md#construct-a-working-model)). Confusing these categories either forces callers to write dead recovery code for bugs or disguises normal branching logic as exceptional failure.
 
 ### Domain data
 
@@ -50,9 +50,9 @@ Because error values do not drive domain control flow, diagnostic richness belon
 
 When an outer partition captures an error (or when a supervision or process boundary handles a crash) to perform generic recovery, it pairs that recovery with detailed telemetry drawn from the captured context. Structured failure context gives contributors and operators exact visibility into where and why a failure occurred without turning intermediate propagation into logging noise.
 
-When an error or recovery action crosses an external boundary to a human or agent (see [environment standards](../../env/README.md)), its presentation must be truthful, transparent, and actionable:
+When an error or recovery action crosses an external boundary to a human or agent (see [environment standards](../../env/README.md)), its presentation must be truthful, transparent, and grounded in accurate problem description:
 
-- **State what failed in domain terms:** Read the declared error and its captured diagnostic context at the external boundary to translate internal failure mechanics into the vocabulary of the boundary's contract, stating what failed and what action or input change can resolve the problem while preserving detailed internal context in telemetry or diagnostic views.
+- **State the problem in domain terms:** Read the declared error and its captured diagnostic context at the external boundary to translate internal failure mechanics into the vocabulary of the boundary's contract ([terminology: map names across surfaces](../../doc/style/terminology.md#map-names-across-surfaces)), stating what failed, which invariant broke, and what state resulted while preserving detailed internal context in telemetry or diagnostic views. Prefer diagnostic guidance over fix guidance when any further guidance is warranted (see [description and guidance: describe problems before offering diagnostic guidance](../../doc/meaning/guidance.md#describe-problems-before-offering-diagnostic-guidance) and [shared design: deliver truthful and deterministic feedback](../../env/design/shared.md#deliver-truthful-and-deterministic-feedback)).
 
 - **Report state and recovery truthfully:** Never leave a participant guessing what changed before the failure occurred. Make recovery atomic where practical, and state plainly whether changes were rolled back cleanly, partially applied, or retried.
 

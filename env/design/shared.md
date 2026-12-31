@@ -1,6 +1,6 @@
 # Shared design
 
-Within [environment design](README.md), shared design governs the single `total-environment` across human and agent encounters. High-quality design for humans and high-quality design for agents are synergistic by default: clear domain concepts and local context sharpen reasoning, while structural safeguards and honest feedback keep execution predictable for both human schema activation and LLM probability conditioning. Begin with shared design to build one coherent environment, and reach for [human design](human.md) or [agent design](agent.md) only where human and agent mechanisms genuinely diverge.
+Within [environment design](README.md), shared design builds one coherent environment that leverages human and agent capabilities together. Good design for humans and good design for agents are synergistic by default: clear domain concepts and local context sharpen reasoning, while structural safeguards and honest feedback keep execution predictable for both human schema activation and LLM probability conditioning. Begin with shared design to build one strong shared surface, and reach for [human design](human.md) or [agent design](agent.md) only where human and agent mechanisms genuinely diverge.
 
 This document separates mandatory design contracts, which every design must satisfy, from situational shared design principles. Each principle compresses many techniques into a causal relationship that guides the choice among interventions; it is not an inventory to reproduce. Apply the principles that can materially change an identified effect, then record one unified causal hypothesis for [environment quality](../quality/README.md) to evaluate. Marked examples illustrate application without prescribing an intent or intervention.
 
@@ -8,7 +8,7 @@ This document separates mandatory design contracts, which every design must sati
 
 ### Account for the whole total environment
 
-Design must account for the complete `total-environment` within the identified causal boundary, including any material cause owned by another subject. Participants experience a task from its starting condition through its consequential result and recovery, not an isolated artifact. Documentation and executable systems succeed or fail as one path even when different subjects own them. An intervention may change only one surface, yet its causal hypothesis must explain how that change works with the rest of the environment.
+Design must account for the complete total environment within the identified causal boundary, including any material cause owned by another subject. Participants experience a task from its starting condition through its consequential result and recovery, not an isolated artifact. Documentation and executable systems succeed or fail as one path even when different subjects own them. An intervention may change only one surface, yet its causal hypothesis must explain how that change works with the rest of the environment.
 
 ### Benefit both participant classes
 
@@ -26,25 +26,31 @@ Every applicable effect and requirement must be satisfied across participant cla
 
 ## Shared design principles
 
-### Keep context local and channel disclosure deliberate
+### Keep context local and required reading intentional
 
-An environment shapes cognition only through what enters the `observed-environment`. Keep a subject's contracts and behaviour local so participants can reason within bounded capacity—human working memory and agent context windows—without global search.
+An environment supports reasoning only through what enters the observed environment. Keep a subject's contracts and behaviour local so participants can work within bounded capacity—human working memory and agent context windows—without global search.
 
-Structure local entry documentation as a working index that orients participants before leading into detail. Keep durable authority at one canonical scope and link to it instead of pasting competing copies across surfaces. Separate upfront required context from progressive-disclosure references so routine encounters stay lean, and make the text surrounding each pointer explain why the target matters to the current scope. On automated or runtime surfaces that check references dynamically, surface missing or stale optional references visibly as a live diagnostic without breaking unrelated reads, while gating admission fail-closed whenever a missing or stale target carries governing authority.
+Structure local entry documentation as a living map that orients participants before leading into detail ([documentation topology](../../doc/structure/topo.md)). Keep durable authority at one canonical scope ([claims: give each governing claim one authority](../../doc/meaning/claims.md#give-each-governing-claim-one-authority)) and link to it instead of pasting competing copies across surfaces. Separate **required reading** (for example, always-loaded entry surfaces, curated task context, and runtime tool output) from exploratory reading reached on demand, keeping required reading intentionally lean and making the prose around each exploratory pointer state why the target matters. On runtime surfaces that check references dynamically, surface missing or stale optional references visibly as a live diagnostic without breaking unrelated reads, while gating admission fail-closed whenever a missing or stale target carries governing authority.
 
 Protect the channel before an encounter begins as well. Where ambient external state or unverified configuration could silently compete with governing authority, gate admission fail-closed so the encounter cannot proceed under hidden instructions.
 
 ### Reinforce one conceptual model through consistency and repetition
 
-Participants rarely encounter an environment linearly through one artifact; they enter piecemeal across entry points, interfaces, outputs, diagnostics, and links while working within bounded attention. Present the same core concepts, terminology, and interaction patterns consistently across every surface—documentation, action surfaces, state views, and runtime feedback—so participants never have to translate between parallel vocabularies or guess whether two labels name the same thing.
+Participants rarely encounter an environment linearly through one artifact; they enter piecemeal across documentation, interfaces, and runtime feedback while working within bounded attention. Present the same core concepts, terminology, and interaction patterns consistently across every surface ([models](../../doc/meaning/models.md) and [terminology](../../doc/style/terminology.md)) so participants never have to translate between parallel vocabularies or guess whether two labels name the same thing.
 
-Use priming cues and controlled repetition deliberately to strengthen that conceptual model. Concise orientation cues—such as overview blurbs, command summaries, or clear headers—frame the model before granular detail arrives, giving humans schema slots to attach specifics to and conditioning agents before deeper inspection. Restating high-priority constraints, conditions, or consequences at the points where participants decide and act turns familiar phrasing into cognitive compression for humans and places mutually reinforcing cues across context positions for agents.
+Use priming cues and purposeful repetition deliberately to strengthen that conceptual model. Concise orientation cues—such as overview blurbs, command summaries, or clear headers—frame the model before granular detail arrives, giving humans schema slots to attach specifics to and conditioning agents before deeper inspection. Restating a high-priority boundary or consequence at the point of decision aids recall for humans and reinforces context for agents, provided it stays lean and does not duplicate mutable guidance where copies can drift and conflict.
 
 Keep purposeful reinforcement distinct from competing authorities. Every summary, cue, or local restatement must agree with—and, where applicable, point back to—one canonical meaning rather than drifting into contradiction or adding low-value noise.
 
+### Keep descriptions accurate and guidance warranted
+
+Documentation and runtime tool output both mix descriptions of what holds with guidance about what to do next, and [description and guidance](../../doc/meaning/guidance.md) governs that balance. Accurate descriptions leverage participant reasoning across unfamiliar cases, and deliberate, well-grounded guidance channels shared craft and workflows effectively; unnecessary or conflicting guidance, by contrast, is costly to follow, brittle under changing context, and disastrous when rules pull in opposite directions.
+
+Apply that discipline with extra care on required-reading surfaces, where every extra rule or speculative suggestion conditions broad sets of encounters. Include guidance only when it is clearly correct for the situation the participant faces, delete guidance that assumes the participant's intent, and stop at clear description whenever description alone lets the participant decide.
+
 ### Design for durable frame reconstruction and conflict resolution
 
-Participants reconstruct a temporary working frame in each encounter; no single prompt or introductory explanation serves as the durable authority. Lead with the required result, its success conditions, and the invariant behind each rule so participants can generalize accurately to new cases instead of repeating fixed steps mechanically. Prescribe a rigid procedure only when following that exact sequence is itself part of the required effect.
+Participants reconstruct a temporary working frame in each encounter; no single prompt or introductory explanation serves as the durable authority. Lead with the required result, its success conditions, and the invariant behind each boundary so participants can generalize accurately to new cases instead of repeating fixed steps mechanically. Prescribe a rigid procedure only when following that exact sequence is itself part of the required effect.
 
 Let documentation, interfaces, and actual execution corroborate one another around one canonical meaning so one surface can correct a distorted reading of another. Minimize self-conflicts across the environment. When two surfaces can still disagree, define explicit conflict-resolution rules that name the governing authority and tell the participant or system how to proceed.
 
@@ -68,15 +74,15 @@ Separate read-only discovery from state-changing mutation, and keep stable contr
 
 ### Deliver truthful and deterministic feedback
 
-Actual execution corrects conception only when its observations are timely, honest, and legible. Pair fast local checks with deeper verification, and keep automated feedback deterministic and free of recurring false alarms so participants do not habituate and ignore real failures.
+Actual execution corrects conception only when its observations are timely, honest, and deterministic. Pair fast local checks with deeper verification, keep automated feedback quiet on normal paths and free of recurring false alarms so participants do not habituate and ignore real failures, and disclose any coverage gap when a fast or partial check skips work that full verification performs.
 
-Translate internal failures into the emitting surface's domain vocabulary, naming what failed and which invariant broke alongside the resulting state and the remediation that can resolve it. Never degrade silently, swallow operational failures, or report partial execution as unqualified success. When a fast or partial feedback loop skips checks that full verification performs, disclose that coverage delta explicitly so a partial pass is never mistaken for complete verification.
+Never degrade silently, swallow operational failures, or report partial execution as unqualified success. Translate internal failures into the emitting surface's domain vocabulary ([terminology](../../doc/style/terminology.md) and [house style: be exact, then stop](../../doc/style/house.md#be-exact-then-stop)) so the diagnostic names what failed, which invariant broke, and what state resulted. Because runtime diagnostics are required reading during troubleshooting, a clear problem description is often enough on its own; where guidance on a failure is warranted, prefer diagnostic guidance that helps inspect the situation over fix guidance ([description and guidance: describe problems before offering diagnostic guidance](../../doc/meaning/guidance.md#describe-problems-before-offering-diagnostic-guidance)).
 
 Require factual and completion claims to follow direct observation of the relevant surface and applicable checks, leaving any remaining uncertainty visible.
 
 > **Example**
 >
-> Deleting cached state fails partway through. Printing `done` hides the broken invariant and corrupts the next step; reporting what was removed, what remains, and the safe recovery command lets the participant repair the state accurately.
+> Deleting cached state fails partway through. Printing `done` hides the broken invariant and corrupts the next step; reporting what was removed and what remains lets the participant understand and repair the state accurately.
 
 ### Keep separate state planes honest and handoffs bounded
 
@@ -86,6 +92,6 @@ When an environment compresses state into a bounded handoff across sessions or e
 
 ## Produce a unified design hypothesis
 
-State one causal hypothesis for the complete `total-environment`. Name the intended effects, the environmental causes the intervention changes, the predicted path through conceptual and actual execution across human and agent encounters, and the expected outcomes under the applicable `participant`, `situation`, and `encounter-noise` conditions. When an effect depends on correcting a frame distortion, name the material distortion and explain how the combined environment corrects it.
+State one causal hypothesis for the complete total environment. Name the intended effects, the environmental causes the intervention changes, the predicted path through conceptual and actual execution across human and agent encounters, and the expected outcomes under the applicable participant, situation, and encounter-noise conditions. When an effect depends on correcting a frame distortion, name the material distortion and explain how the combined environment corrects it.
 
 Record any scoped participant trade-off and mark unsupported beliefs about humans, models, or external harnesses as assumptions. [Environment quality](../quality/README.md) uses this unified hypothesis to select proportionate evidence and judge the implemented environment without treating assumptions as established fact.

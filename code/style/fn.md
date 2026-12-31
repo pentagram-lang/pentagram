@@ -1,10 +1,8 @@
 # Functional programming
 
-Within [style](README.md), this guide applies the [expression style: lead to use](expr.md#lead-to-use) rule to the design of data structures and functions. Lead with the data task the program exists to perform. Understand the input and output data meaning, valid cases, and relationships before choosing representation. The task gives the functions their purpose; the data makes their obligations precise.
+Within [style](README.md), this guide applies [expression style: lead to use](expr.md#lead-to-use) to the design of data structures and functions. Writing a program means building a model precise enough to execute on a computer while remaining a clear conceptual model for readers ([meaning theory](../../doc/meaning/theory.md) and [models](../../doc/meaning/models.md)). Functional programming intentionally constrains that computational model to explicit data and explicit transformations—rather than arbitrary procedural scripts or mutable object graphs—so the same structure both runs cleanly on hardware and supports direct local reasoning.
 
-Composition connects data and functions along the task's path. Each result becomes input to the next useful step, carrying the data towards the required result. Subproblems become local data and functions, which readers can follow along the full task path. This is the pattern for composing clearly correct programs and changing them with confidence.
-
-Apply [subtractive design](../../rm/README.md) at every level of data-structure and function design. Pruning everything extraneous removes accidental complexity and leaves the exact data and computations required, all plainly legible.
+Lead with the data task the program exists to perform: understand the input and output meaning, valid cases, and relationships before choosing representation. The task gives the functions their purpose; the data makes their obligations precise. Composition connects data and functions along the task's path so each result becomes input to the next useful step, while [subtractive design](../../rm/README.md) prunes everything extraneous until only the exact data and computations required remain.
 
 ## What is a function?
 
@@ -24,7 +22,7 @@ Sound data and function design depends on five core terms:
 
 The default programming habit is code-first development: writing subroutine instructions before understanding the underlying computation. This ad hoc approach results in procedural code without any genuine functions, and it completely skips intentional data design.
 
-Designing clearly correct data and functions reverses that habit. Instead of writing code as it comes to mind, derive the function's structure from the data it transforms.
+Designing clearly correct data and functions reverses that habit, specializing [models: construct a working model](../../doc/meaning/models.md#construct-a-working-model) for executable functional code. Instead of writing instructions as they come to mind, derive the function's structure from the data it transforms so the computational model executes faithfully and stays legible as a conceptual model for readers.
 
 > **Note**
 >
@@ -56,7 +54,7 @@ Use those answers together as the basis for subtractive design, so that the fina
 
 Then assemble the data and function composition together along distinct, complementary paths:
 
-- **Compose data structures to build more complex meaning.** Combine values into compound types to represent related facts, or use sum types to represent distinct alternatives. A data structure should never take on extra fields or incidental containers that add no useful meaning to the task.
+- **Compose data structures to build more complex meaning.** Combine values into compound types to represent related facts, or use sum types to represent distinct alternatives, mirroring the domain's governing concepts and relationships. A data structure should never take on extra fields or incidental containers that add no useful meaning to the task.
 
 - **Compose functions to execute more complex computations.** Connect functions into a direct chain that moves the data from its initial inputs to the final result. Do not take unnecessary detours in the dataflow: every function in the chain should advance the computation towards its outcome, without ceremonial wrapper layers or pointless indirection.
 

@@ -1,10 +1,8 @@
 # Claims
 
-Within [meaning](README.md), a claim is one proposition that documentation asks a reader to understand or rely on. The claims document defines how to make that proposition inspectable; it does not catalogue every subject documentation can discuss.
+Within [meaning](README.md), a claim is the atomic proposition through which text builds verifiable understanding ([theory](theory.md)). A reader builds trustworthy understanding only when each proposition is inspectable—clear in what it asserts, its scope and authority, and what evidence could confirm or contradict it.
 
-[Models](models.md) governs the concepts and relationships that make claims form a coherent system. [Equations](equations.md) gives selected claims an exact mathematical form and distinguishes root equations from derived equations. Local documentation decides which claims its subject requires.
-
-Clear claims embody Pentagram's aims. They are easy to understand and change, their interpretation follows from explicit conditions, and one well-formed claim can support reading, implementation, tests, and later decisions without repeated reconstruction.
+[Description and guidance](guidance.md) defines when to state what holds versus when to direct behaviour. [Models](models.md) governs how claims connect into a coherent account, and [equations](equations.md) gives selected claims an exact mathematical form. Local documentation decides which claims its subject requires.
 
 ## Write one assessable proposition
 
@@ -16,21 +14,21 @@ Use labels, identifiers, or metadata only when consequence, reuse, or traceabili
 
 ## State kind, status, and scope
 
-Make clear whether a claim is a definition, fact, requirement, recommendation, aspiration, proposal, rationale, or example. An example presents one instance; it does not establish the whole rule.
+Make clear whether a claim is a definition, fact, requirement, recommendation, aspiration, proposal, rationale, or example. An example presents one instance; it does not establish the whole rule. Requirements and recommendations direct action rather than merely describing what holds, so include them only when warranted under [description and guidance](guidance.md).
 
-For a descriptive claim, distinguish established fact, inference, conflict, and unknown. For a requirement, distinguish proposed and accepted authority, and track implementation conformance separately. Present current behaviour, current requirements, and current aspirations or proposals with distinct force.
+For a descriptive claim, distinguish established fact, inference, conflict, and unknown. For a requirement, distinguish proposed and accepted authority, and track implementation conformance separately. Present existing behaviour, accepted requirements, and aspirations or proposals with distinct force.
 
 State the smallest complete scope in which the claim applies. Name relevant versions, environments, actors, inputs, modes, times, and preconditions when they affect the conclusion. Silence does not establish permission, prohibition, compatibility, or a default.
 
-Keep each claim about the subject the document governs. Do not present the current project, conversation, draft, or session as part of another subject. Project records may describe current project state because the project is their subject.
+Keep each claim about the subject the document governs. Do not present an active project, conversation, draft, or session as part of another subject. Project records may describe active project state because the project is their subject.
 
 ## Give each governing claim one authority
 
-Pentagram documentation is the primary semantic authority for the systems it governs. Give each governing claim one owning document at the smallest scope where the claim is fully true. A shared claim belongs to the system or interface that defines it, not to whichever consumer describes it first.
+Documentation is the primary semantic authority for the systems it governs. Give each governing claim one owning document at the smallest scope where the claim is fully true. A shared claim belongs to the system or interface that defines it, not to whichever consumer describes it first.
 
-Every governing claim must be current for its declared scope. If active claims compete within that scope, the governed design is incoherent. Repair the design until the claims can be made jointly true or one claim governs; do not preserve the conflict as parallel documentation authorities.
+Every governing claim must hold for its declared scope. If active claims compete within that scope, the governed design is incoherent. Repair the design until the claims can be made jointly true or one claim governs; do not preserve the conflict as parallel documentation authorities.
 
-Use repository history for former claims and change history. Do not carry either in current claim text.
+Use repository history for former claims and change history. Do not carry either in active claim text.
 
 Delegate authority with a direct link and words that name the relationship. Dependent documentation can repeat the local consequence needed for correct use, but it must not create another apparent definition. Formal tone, repetition, code, and tests do not silently acquire semantic authority.
 
@@ -48,6 +46,6 @@ Use the most direct evidence available and state the conditions needed to interp
 
 ## State system condition directly
 
-A benefit names a property to preserve, the conditions that produce it, and the consequence that matters. A deficiency names a current gap, its scope and consequence, and the needed repair when known. A conflict names competing claims or contradictory evidence that cannot all be accepted. An unknown states the open question or unresolved decision, how misunderstanding or a wrong answer would affect the system or decision, and what could resolve it.
+A benefit names a property to preserve, the conditions that produce it, and the consequence that matters. A deficiency names an existing gap, its scope, and its consequence; omit speculative fix prescriptions, adding diagnostic guidance only when it helps inspect the gap ([description and guidance: describe problems before offering diagnostic guidance](guidance.md#describe-problems-before-offering-diagnostic-guidance)). A conflict names competing claims or contradictory evidence that cannot all be accepted. An unknown states the open question or unresolved decision, how misunderstanding or a wrong answer would affect the system or decision, and what could resolve it.
 
 Do not turn benefits into praise, deficiencies into blame, unknowns into guesses, or disagreement into plausible prose. Distinguish an unknown from adjacent categories—such as an assumption, estimate, conflict, intentionally unspecified behaviour, or an unsupported claim.

@@ -45,11 +45,11 @@ Accepted work becomes part of the repository's future. A contribution must prese
 
 ### Code and governing documentation
 
-The only acceptable way to write code is as a clearly correct expression of its governing documentation, and that governing documentation must itself be clearly correct.
+Code accepted into the repository must be a clearly correct expression of clearly correct governing documentation.
 
-This excludes obvious defects such as code without governing documentation, code that deviates from its governing documentation by omitting required behaviour or inventing undocumented behaviour, and code built on unclear or incorrect documentation. It also excludes a more insidious failure: code so complex or opaque that readers cannot tell clearly whether it expresses its governing documentation.
+Governing documentation acts as a single authority for what a system is and must uphold, rather than duplicating implementation as a second specification. Code expresses that documentation by staying aligned with every explicit requirement while filling in implicit implementation details. Code without clear and correct governing documentation, or code that deviates from what its documentation requires, cannot be accepted. Neither can code so complex or opaque that readers cannot tell clearly whether it expresses its governing documentation.
 
-Documentation is far better to review than raw implementation across working memory, speed, accuracy, and leverage. Keeping every piece of code strictly faithful to its governing documentation turns local documentation into a trustworthy working index for code, letting readers understand systems and locate the exact implementation they need without tracing an entire codebase.
+Documentation is far better to review than raw implementation across working memory, speed, accuracy, and leverage. Keeping code faithful to its governing documentation—and reinforcing key concepts consistently across both—turns local documentation into a trustworthy living map, letting readers understand a system and locate the implementation they need without tracing an entire codebase.
 
 This rule establishes semantic authority and acceptance, not a fixed work order. Exploration, prototyping, tests, code, and documentation can lead discovery in any useful order during development, provided the code and its governing documentation agree and are both clearly correct before acceptance.
 
@@ -77,7 +77,7 @@ These examples show qualities that contributions might have. They are not a chec
 
 Match the repair to the problem. More explanation, more checks, or a different design are not enough by themselves. Different designs can both be clearly correct; a preference for another design does not by itself show a problem with yours.
 
-### Quality guidance
+### Quality standards
 
 What qualifies as clearly correct is grounded in repository standards, not intuition. Violating an applicable repository standard is a correctness defect, not optional polish; conforming to applicable standards is necessary for correctness, yet does not by itself establish clarity.
 
@@ -85,6 +85,6 @@ Pentagram has specific quality guides that apply depending on what a contributio
 
 - [Documentation quality](doc/quality/README.md) judges whether a documentation surface accurately describes its subject and gives meaning a durable, navigable, usable form.
 - [Code quality](code/quality/README.md) judges whether code is a clearly correct, performant, maintainable expression of clearly correct governing documentation across its complete execution surface, with practical assurance against defects.
-- [Environment quality](env/quality/README.md) judges whether documentation and code work together as a clearly correct environment for its intended use, shaping what participants understand, do, and observe, including results that actual execution permits or produces.
+- [Environment quality](env/quality/README.md) judges whether documentation and code work together as a clearly correct environment that leverages human and agent capabilities across what participants understand, do, and observe, including results that actual execution permits or produces.
 
 Other local documentation that intersects with the contribution also informs what is clearly correct.

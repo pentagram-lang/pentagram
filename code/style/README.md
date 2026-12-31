@@ -1,8 +1,8 @@
 # Style
 
-Within [coding standards](../README.md), style establishes structural and textual patterns that keep code legible, predictable, and safe to change. Style is not decoration applied after the design. It is the design's visible movement.
+Within [coding standards](../README.md), style governs how written code encodes meaning directly in its text and structure so readers build verifiable understanding ([meaning theory](../../doc/meaning/theory.md)). Style is not decoration applied after the design. It is the design's visible movement.
 
-Code style governs low-level expression, functional data and effect design, privacy boundaries, and partition layout across modules and packages. The [documentation standards](../../doc/README.md) govern the meaning, structure, style, and quality of documentation written in or alongside code.
+Across local expression, functional dataflow, and partition layout, code style realizes the same conceptual spine that governing documentation establishes ([models](../../doc/meaning/models.md)). Prose written in or alongside code remains governed by the [documentation standards](../../doc/README.md).
 
 [Performance](../performance/README.md) and [quality](../quality/README.md) define their own standards; clean style cannot rescue incorrect computation or substantiate a performance claim.
 

@@ -2,13 +2,15 @@
 
 Documentation is a tree with links running through it. Directories contain files, files contain sections, and sections contain subsections; each contained unit is a node in one recursive hierarchy. Order gives sibling nodes a default reading path. Links create paths across branches.
 
-[Structure](README.md) calls the design of that tree and its links **topology**. A useful topology answers three questions without a repository-wide search:
+[Structure](README.md) calls the design of that tree and its links **topology**. A sound topology turns local documentation into a living map that lets readers explore on demand and answer three questions without a repository-wide search:
 
 - Where am I?
 - Where does this subject belong?
 - Where should I go next?
 
-Pentagram's aims govern all three answers. Ergonomic topology keeps useful paths close to the work. Deterministic topology gives each subject a predictable home and makes relationships explicit. Efficient topology keeps reading and editing local, avoids competing copies, and gives tools regular structure to follow. The same properties expose system boundaries and keep documentation connected to implementation and evidence.
+Ergonomic topology keeps useful paths close to the work. Deterministic topology gives each subject a predictable home and makes relationships explicit. Efficient topology keeps reading and editing local, avoids competing copies, and gives tools regular structure to follow. By making exploratory discovery reliable from the nearest entry document, local topology keeps [required reading](../../env/theory.md#environmental-encounter) small and intentional while connecting documentation directly to implementation and evidence.
+
+Documentation topology works alongside code [partitioning](../../code/style/part.md): both organize files and directories by ownership boundary so each governing document lives beside the code it governs.
 
 ## Exercise the reading path
 
@@ -48,7 +50,7 @@ A leaf owns the detailed content for its subject and does not organize child doc
 
 Index and leaf are exclusive roles: no document should attempt to be both. When a surface has child documents, its index provides the ergonomic and efficient mechanism for traversal and exploration. Move detailed content into leaves instead of mixing that content into the index.
 
-A small surface can remain entirely in its README. Add a leaf when a subject needs independent depth, a distinct path to use, or a stable target—or when keeping deep reference or internal detail in an always-loaded entry surface would burden every reader's context budget. Length alone is not a reason to split a document, and avoiding another file is not a reason to combine unrelated jobs.
+A small surface can remain entirely in its README. Add a leaf when a subject needs independent depth, a distinct path to use, or a stable target—or when keeping deep reference or internal detail inside a required-reading entry surface would burden every reader's context budget. Length alone is not a reason to split a document, and avoiding another file is not a reason to combine unrelated jobs.
 
 A structured format can define a **companion** whose exact path binds it to another repository file. A companion supports or validates its owner without becoming another authority or ordinary navigation child. The format must define discovery, structure, and validation precisely; otherwise make the content a leaf with an index entry. For example, [test: store tests beside their subject](../quality/tst.md#store-tests-beside-their-subject) binds `guide.test.md` to `guide.md` and `parser.test.md` to `parser.rs` when each pair occupies the same directory.
 
@@ -74,7 +76,7 @@ Reference, generation, and projection let several documents use one governing so
 
 Reference must leave enough context at the point of use. Generation must name a canonical input and use a reproducible transformation. Projection must preserve provenance, scope, and status. None of the three mechanisms creates a second authority.
 
-Purposeful repetition can make a document locally sufficient, including repeating essential rules on an operating surface so they remain in force before retrieval or after context compaction, provided the repetition links its governing owner and introduces no second authority. Semantic duplication cannot: multiple apparently governing versions will eventually compete or drift.
+Purposeful repetition can make a document locally sufficient, including repeating essential boundaries on a required-reading surface so they remain in force before retrieval or after context compaction, provided the repetition links its governing owner and introduces no second authority. Semantic duplication cannot: multiple apparently governing versions will eventually compete or drift.
 
 ## Change the whole topology
 

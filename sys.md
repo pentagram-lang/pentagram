@@ -65,7 +65,7 @@ Apply [subtractive design](rm/README.md) as the primary tool for every change ac
 
 Every word in documentation and every term in code carries meaning ([house style](doc/style/house.md) and [terminology](doc/style/terminology.md)). Do not string words together as interchangeable tokens; read back what you write literally and verify that it says what you mean. Extending documentation or code adds complexity and risk, so choose the more concise formulation whenever it remains clear and correct.
 
-Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect. Code is acceptable only as a clearly correct expression of clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
+Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect, and accepted repository code must express clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
 
 Keep project state in the [project system](proj/README.md) rather than in repository documentation or code, and run all meaningful work through a documented active task.
 
@@ -122,7 +122,7 @@ Keep shell commands legible and avoid noisy command chains. Resolve paths before
 
 Read-only investigation is broadly allowed. Mutating actions must remain within the operator's scope. Destructive actions, external communication, credential use, privilege changes, and irreversible operations require clear authorization for the exact target and effect.
 
-Under [documentation standards](doc/README.md), keep documentation standalone, factual about current behaviour, and explicit about normative requirements. Under [coding standards](code/README.md), keep code subordinate to its governing documentation—do not invent undocumented behaviour or obscure agreement—though exploration may lead during iteration provided both agree before completion.
+Under [documentation standards](doc/README.md), keep documentation standalone, factual about current behaviour, and explicit about normative requirements. Under [coding standards](code/README.md) and [contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation), keep accepted code subordinate to its governing documentation—do not invent undocumented behaviour or obscure agreement.
 
 ## Handoff
 
