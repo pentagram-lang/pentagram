@@ -343,3 +343,166 @@ def test_end_to_end_cli_lifecycle_noop_effects_replace_and_errors(
   code, out, _ = run('archive', 'demo')
   assert code == 0
   assert 'Archived demo:' in out
+
+
+def test_cli_read_views_show_list_history_and_handoff_json_text(
+  tmp_path: Path,
+) -> None:
+  (tmp_path / 'guide.md').write_text('guide', encoding='utf-8')
+  runner = CliRunner()
+
+  def run(*args: str) -> tuple[int, str, str]:
+    res = runner.invoke(project_group, ['--root', str(tmp_path), *args])
+    return res.exit_code, res.stdout, res.stderr
+
+  assert (
+    run(
+      'create',
+      'vtest',
+      '--details',
+      'Charter line 1\nCharter line 2',
+      '--reading',
+      'guide.md',
+      'Core guide',
+    )[0]
+    == 0
+  )
+  assert (
+    run(
+      'stage',
+      'create',
+      'vtest',
+      '--name',
+      'Stage 1',
+      '--details',
+      'S1 line 1\nS1 line 2',
+    )[0]
+    == 0
+  )
+  assert (
+    run(
+      'task',
+      'create',
+      'vtest',
+      '--stage',
+      '1',
+      '--kind',
+      'build',
+      '--name',
+      'Task 1',
+      '--details',
+      'T1 line 1\nT1 line 2',
+      '--tag',
+      'views',
+    )[0]
+    == 0
+  )
+  assert run('task', 'activate', 'vtest', '1')[0] == 0
+  assert (
+    run('goal', 'create', 'vtest', '--text', 'Goal line 1\nGoal line 2')[0]
+    == 0
+  )
+  assert (
+    run(
+      'log',
+      'create',
+      'vtest',
+      '--task',
+      '1',
+      '--details',
+      'Log line 1\nLog line 2',
+    )[0]
+    == 0
+  )
+  assert (
+    run(
+      'decision',
+      'create',
+      'vtest',
+      '--result',
+      'Dec line 1\nDec line 2',
+      '--rationale',
+      'Rat full',
+    )[0]
+    == 0
+  )
+  assert (
+    run(
+      'decision',
+      'create',
+      'vtest',
+      '--result',
+      'Cancelled dec',
+      '--rationale',
+      'Old',
+    )[0]
+    == 0
+  )
+  assert run('decision', 'cancel', 'vtest', '2')[0] == 0
+  assert (
+    run(
+      'evidence',
+      'create',
+      'vtest',
+      '--process',
+      'Proc full',
+      '--result',
+      'Ev line 1\nEv line 2',
+    )[0]
+    == 0
+  )
+
+  # All 7 show commands (text + JSON) print full multiline fields.
+  for argv, expected in (
+    (['charter', 'show', 'vtest'], 'Charter line 2'),
+    (['stage', 'show', 'vtest', '1'], 'S1 line 2'),
+    (['task', 'show', 'vtest', '1'], 'T1 line 2'),
+    (['goal', 'show', 'vtest', '1'], 'Goal line 2'),
+    (['log', 'show', 'vtest', '1'], 'Log line 2'),
+    (['decision', 'show', 'vtest', '1'], 'Rat full'),
+    (['evidence', 'show', 'vtest', '1'], 'Proc full'),
+  ):
+    code, out, err = run(*argv)
+    assert code == 0, err
+    assert expected in out
+    code_j, out_j, err_j = run(*argv, '--json')
+    assert code_j == 0, err_j
+    assert isinstance(json.loads(out_j), dict)
+
+  # List commands show first line + ellipsis; filters and JSON work.
+  code, out, _ = run('stage', 'list', 'vtest', '--ready')
+  assert code == 0 and 'S1 line 1…' in out
+  code, out, _ = run('task', 'list', 'vtest', '--tag', 'views', '--ready')
+  assert code == 0 and 'Task 1' in out
+  code, out, _ = run('goal', 'list', 'vtest')
+  assert code == 0 and 'Goal line 1…' in out
+  code, out, _ = run('log', 'list', 'vtest', '--task', '1')
+  assert code == 0 and 'Log line 1…' in out
+  code, out, _ = run('decision', 'list', 'vtest', '--json')
+  assert code == 0
+  dec_rows = json.loads(out)
+  assert len(dec_rows) == 2 and dec_rows[0]['id'] == 2
+  code, out, _ = run('evidence', 'list', 'vtest', '--status', 'active')
+  assert code == 0 and 'Ev line 1…' in out
+
+  # Handoff excludes cancelled decision 2 while showing active decision 1.
+  code, out, _ = run('handoff', 'vtest')
+  assert code == 0
+  assert 'Charter line 2' in out
+  assert 'Dec line 2' in out
+  assert 'Cancelled dec' not in out
+  assert 'guide.md' in out
+  code_j, out_j, _ = run('handoff', 'vtest', '--json')
+  assert code_j == 0
+  h_data = json.loads(out_j)
+  assert h_data['total_decisions'] == 1
+  assert (
+    len(h_data['reading']) == 1 and h_data['reading'][0]['status'] == 'ok'
+  )
+
+  # History command (text + JSON) reflects status transition on decision 2.
+  code, out, _ = run('decision', 'history', 'vtest', '2')
+  assert code == 0 and 'status: active' in out
+  code_j, out_j, _ = run('decision', 'history', 'vtest', '2', '--json')
+  assert code_j == 0
+  assert json.loads(out_j)['items'][0]['previous'] == {'status': 'active'}

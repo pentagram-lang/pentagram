@@ -403,7 +403,12 @@ def format_history_text(page: HistoryPage) -> str:
     blocks.append('\n'.join(lines))
   text = '\n\n'.join(blocks)
   if page.has_more:
-    text += '\n\nMore history exists; pass a larger --limit.'
+    count = len(page.items)
+    noun = 'row' if count == 1 else 'rows'
+    text += (
+      f'\n\nShowing {count} audit {noun}; '
+      'more history exists (pass a larger --limit).'
+    )
   return text
 
 
