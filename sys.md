@@ -49,11 +49,10 @@ The [language tour](tour/README.md) is the aspirational reference for Pentagram 
 After context compaction, reread this file and then:
 
 1. Reread all [required reading](#required-reading).
-2. When working on a project, run `0 proj handoff NAME`, `0 proj show NAME`, and `0 proj stage list NAME`, regardless of focus (`handoff` omits charter scope, non-goals, constraints, and acceptance, which `show` prints, as well as stage outcomes and exit evidence, which `stage list` prints).
-3. In that project, when `Focus` is a goal, run `0 proj ref list NAME --stage STAGE --required-reading` for each stage the goal covers (`handoff` lists an active goal's stages; `0 proj goal list NAME` lists a blocked goal's stages). When `Focus` is `none`, identify the stage being resumed from `0 proj stage list NAME` and run `0 proj ref list NAME --stage STAGE --required-reading` for that stage. When `Focus` is a blocked task, run `0 proj task show NAME TASK` (`handoff` prints only an outline).
-4. When a field in the text handoff ends in `…`, it was truncated after 1,000 characters; run `0 proj handoff NAME --json` to read it in full. To activate a goal, read its exact text from `0 proj goal text NAME [GOAL]`.
-5. Read every `Required reading` entry returned by steps 2 and 3.
-6. Restart local reading from the nearest `README.md`, and re-establish task-relevant sources and evidence.
+2. When working on a project, run `0 proj handoff NAME`. Text `handoff` prints the full charter, highest-priority open goal, active stage and task, resolved `charter -> stage -> task` `Required reading` and `References`, blocked tasks, next ready work, and recent active ledger slices without mid-field truncation.
+3. Follow any inline omission notices from `handoff` that matter for resuming—for example, `0 proj stage show NAME ID` or `0 proj task show NAME ID` when resuming without an active stage or task, `0 proj decision show NAME ID` or `0 proj evidence show NAME ID` when rationale or process is needed, or `0 proj goal text NAME ID` to verify or activate a harness goal.
+4. Read every `Required reading` entry returned by step 2 (and any stage or task opened in step 3).
+5. Restart local reading from the nearest `README.md`, and re-establish task-relevant sources and evidence.
 
 Use the compaction statement and the recorded state together. Where they disagree—or anything gives reason to doubt a claim—verify the claim against the work itself.
 
@@ -128,6 +127,6 @@ Under [documentation standards](doc/README.md), keep documentation standalone, f
 
 ## Handoff
 
-Keep project state truthful and resumable throughout the work, because compaction can happen mid-task ([project workflow: keep the project true](proj/workflow.md#keep-the-project-true)). Whenever state changes, update whichever of the active task, summary, next action, evidence, blockers, unresolved uncertainty, and curated `Required reading` entries it affects, so `0 proj handoff` reflects what actually exists.
+Keep project state truthful and resumable throughout the work, because compaction can happen mid-task ([project workflow: keep the project true](proj/workflow.md#keep-the-project-true)). Whenever state changes, update whichever of the active task, stage or task details, logs, decisions, evidence, blockers, and curated `reading` or `ref` entries it affects, so `0 proj handoff` reflects what actually exists.
 
 When work stops, report the changed files, evidence collected, validation status, and remaining uncertainty to the operator or to the agent that delegated the work. Do not claim a stronger result than the evidence supports.

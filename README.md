@@ -60,7 +60,7 @@ Authoring context can hide defects that a fresh reader spots immediately. [Indep
 
 ## Project system
 
-Meaningful work runs through the [project system](proj/README.md), where each project serves as a durable, external memory for active work under `.tmp/`. Starting work, settling decisions, and resuming after an interruption all go through `0 proj`.
+Meaningful work runs through the [project system](proj/README.md), where each project acts as a durable, external memory and self-constructed workflow guide for its remaining work under `.tmp/`. Starting work, settling decisions, and resuming after an interruption all go through `0 proj`.
 
 ## Command plane
 

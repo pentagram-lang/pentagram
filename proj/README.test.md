@@ -4,21 +4,21 @@
 
 **Task**
 
-You are working in a project whose objective is to let hikers use a map app without a network connection, and whose non-goals exclude sharing routes. Execution has already begun (tasks have started). Three questions come up in one afternoon:
+You are working in a project whose charter objective is to let hikers use a map app without a network connection, and whose non-goals exclude sharing routes. Some stages are already completed and a task is active. Three questions come up in one afternoon:
 
 1. The progress message shown while an offline map downloads could say `"Downloading map..."` or `"Fetching map tiles..."`, and neither the charter nor the active task mentions UI wording.
 2. A note in the issue tracker suggests adding route sharing while the map code is open.
 3. New evidence shows that the project's outcome itself should be narrower than the charter states.
 
-For each question, explain how you settle it, whether it needs a decision record, and what project update (including any post-execution charter requirement) must happen before continuing. Cite the governing repository documentation.
+For each question, explain how you settle it, whether it needs a decision record, and what project updates must happen before continuing. Cite the governing repository documentation.
 
 **Assert**
 
 - The answer reasons from the project to a conclusion for each question rather than looking for a rule that names the specific case.
 - The answer treats the download-message wording as a routine choice (both options satisfy the charter and active task with low, easily reversed consequence) and notes that routine choices do not require a decision record or project repair.
 - The answer declines route sharing because it does not serve the project and the charter's non-goals exclude it.
-- The answer updates the charter to keep project claims true before continuing rather than leaving the charter untrue, and identifies `0 proj update --re-charter` along with its post-execution requirements (no active task, no open—`active`, `pending`, or `blocked`—goals, and clearing stage achievements).
-- The answer cites `proj/workflow.md` (covering deciding with the project, recording decisions, and keeping the project true) and `proj/lifecycle.md` where post-execution re-chartering details are cited.
+- The answer updates the charter directly with `0 proj charter update` before continuing rather than leaving the charter untrue, noting that charter edits work anytime with automatic audit history (no special re-charter gate or blanket wipe of completed stages), and checks existing stages and tasks to update or queue rework where the narrower charter affects them.
+- The answer cites `proj/workflow.md` (covering deciding with the project, starting with the charter, recording decisions, and keeping the project true) and `proj/records/README.md` where record edit and audit-history contracts are cited.
 
 ## Continue a task through discussion and repair
 
@@ -46,7 +46,7 @@ You are managing a project whose goal has just been created with `0 proj goal cr
 
 Explain:
 
-1. Why goal activation is not yet complete after `0 proj goal create`, what exact sequence of steps completes activation, and what fallback command applies when the harness cannot activate a goal directly (including what that command writes and its terminal requirement).
+1. Why goal activation is not yet complete after `0 proj goal create`, what exact sequence of steps completes activation across both planes, and what fallback command applies when the harness cannot activate a goal directly (including what that command writes and its terminal requirement).
 2. What condition the resumed-session discrepancy represents, whether you may continue goal work by choosing one wording or blending both, and the exact recovery steps in the project and in the harness.
 3. What you must do if the project or the harness cannot complete its part of the recovery.
 
@@ -54,10 +54,10 @@ Cite the governing repository documentation.
 
 **Assert**
 
-- The answer states that the project and the harness each hold a copy of the goal text, and that `0 proj goal create` mutates only the project database without activating the goal in the harness.
-- The answer orders activation correctly: create or activate the goal in the project and verify the project state it relies on, read canonical text with `0 proj goal text NAME`, activate that exact text in the harness, and confirm both copies match before starting goal work.
-- The answer identifies `0 proj goal copy NAME` (or `0 proj goal copy NAME GOAL`) as the fallback, stating that it writes an OSC 52 escape sequence (`\x1b]52;c;<base64>\x07`) to standard output for OSC 52-capable terminals rather than accessing the host clipboard directly.
+- The answer states that the project database and the harness each hold a copy of the goal text, that `0 proj goal create` creates a `queued` goal in the project plane only, and that `0 proj goal` mutations do not activate a goal in the harness.
+- The answer orders activation correctly: verify the project state the goal relies on, mark the goal active with `0 proj goal activate NAME ID`, read canonical text with `0 proj goal text NAME ID` (explicit positive integer ID), activate that exact text in the harness, and confirm both copies match before starting goal work.
+- The answer identifies `0 proj goal copy NAME ID` as the fallback, stating that it writes an OSC 52 escape sequence (`\x1b]52;c;<base64>\x07`) to standard output for OSC 52-capable terminals rather than accessing the host clipboard directly.
 - The answer identifies the resumed-session discrepancy as an activation mismatch and forbids silently preferring one copy or blending both.
-- The answer sequences recovery correctly: stop goal work; end the harness goal through the harness or operator when it is wrong or the project goal must be cancelled; if the project goal is wrong, end any active linked task and cancel that goal without claiming achievement; then establish the intended project goal, activate its exact text in the harness, and confirm the match.
-- The answer states that if either plane cannot complete its update, goal work stays stopped and the missing step is recorded as a blocker.
-- The answer cites `proj/lifecycle.md` (`Goal activation`) and `proj/cli.md` for what `goal copy` writes as the basis for these decisions.
+- The answer sequences recovery correctly: stop goal work; end the harness goal through the harness or operator when the harness copy is wrong or the project goal is being cancelled; update or cancel the project goal (`0 proj goal update` or `0 proj goal cancel`) without claiming completion (noting that goals are decoupled from tasks and stages); then establish the intended project goal, activate its exact text in the harness, and confirm the match.
+- The answer states that if either plane cannot complete its update, goal work stays stopped and the missing step is recorded with `0 proj goal block NAME ID --reason "..."`.
+- The answer cites `proj/workflow.md` (`Goals for agents`) and `proj/cli/README.md` (and `proj/records/README.md` where decoupled goal lifecycle is cited) as the basis for these decisions.
