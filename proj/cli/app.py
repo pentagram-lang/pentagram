@@ -17,6 +17,7 @@ from proj.records import (
   FieldSpec,
   FilterSpec,
   LedgerStatus,
+  MutationResult,
   RecordName,
   RecordSpec,
   StageStatus,
@@ -132,6 +133,32 @@ def _emit(
     click.echo(json.dumps(payload(), ensure_ascii=False))
   else:
     click.echo(text())
+
+
+def _emit_mutation[T](
+  record_name: RecordName,
+  res: MutationResult[T],
+  *,
+  record_id: int,
+  status: str | None,
+  to_json: Callable[[T], dict[str, JsonValue]],
+  as_json: bool,
+  harness_sync_project: str | None = None,
+) -> None:
+  _emit(
+    lambda: mutation_to_json(
+      to_json(res.record), changed=res.changed, effects=res.effects
+    ),
+    lambda: format_mutation_text(
+      record_name,
+      record_id,
+      status,
+      changed=res.changed,
+      effects=res.effects,
+      harness_sync_project=harness_sync_project,
+    ),
+    as_json,
+  )
 
 
 class DynamicKindOption(click.Option):
@@ -391,20 +418,13 @@ def _dispatch_create(
         reading=_pair_tuple(kw.get('reading')),
         ref=_pair_tuple(kw.get('ref')),
       )
-      _emit(
-        lambda: mutation_to_json(
-          stage_to_json(res.record),
-          changed=res.changed,
-          effects=res.effects,
-        ),
-        lambda: format_mutation_text(
-          'stage',
-          res.record.id,
-          res.record.status,
-          changed=res.changed,
-          effects=res.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'stage',
+        res,
+        record_id=res.record.id,
+        status=res.record.status,
+        to_json=stage_to_json,
+        as_json=as_json,
       )
       return
     if record == 'task':
@@ -421,39 +441,25 @@ def _dispatch_create(
         reading=_pair_tuple(kw.get('reading')),
         ref=_pair_tuple(kw.get('ref')),
       )
-      _emit(
-        lambda: mutation_to_json(
-          task_to_json(res_t.record),
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        lambda: format_mutation_text(
-          'task',
-          res_t.record.id,
-          res_t.record.status,
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'task',
+        res_t,
+        record_id=res_t.record.id,
+        status=res_t.record.status,
+        to_json=task_to_json,
+        as_json=as_json,
       )
       return
     if record == 'goal':
       res_g = create_goal(conn, text=_req_str(kw.get('text'), 'text'))
-      _emit(
-        lambda: mutation_to_json(
-          goal_to_json(res_g.record),
-          changed=res_g.changed,
-          effects=res_g.effects,
-        ),
-        lambda: format_mutation_text(
-          'goal',
-          res_g.record.id,
-          res_g.record.status,
-          changed=res_g.changed,
-          effects=res_g.effects,
-          harness_sync_project=project,
-        ),
-        as_json,
+      _emit_mutation(
+        'goal',
+        res_g,
+        record_id=res_g.record.id,
+        status=res_g.record.status,
+        to_json=goal_to_json,
+        as_json=as_json,
+        harness_sync_project=project,
       )
       return
     if record == 'log':
@@ -462,20 +468,13 @@ def _dispatch_create(
         task_id=_req_int(kw.get('task'), 'task'),
         details=_req_str(kw.get('details'), 'details'),
       )
-      _emit(
-        lambda: mutation_to_json(
-          log_to_json(res_l.record),
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        lambda: format_mutation_text(
-          'log',
-          res_l.record.id,
-          res_l.record.status,
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'log',
+        res_l,
+        record_id=res_l.record.id,
+        status=res_l.record.status,
+        to_json=log_to_json,
+        as_json=as_json,
       )
       return
     if record == 'decision':
@@ -484,20 +483,13 @@ def _dispatch_create(
         result=_req_str(kw.get('result'), 'result'),
         rationale=_req_str(kw.get('rationale'), 'rationale'),
       )
-      _emit(
-        lambda: mutation_to_json(
-          decision_to_json(res_d.record),
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        lambda: format_mutation_text(
-          'decision',
-          res_d.record.id,
-          res_d.record.status,
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'decision',
+        res_d,
+        record_id=res_d.record.id,
+        status=res_d.record.status,
+        to_json=decision_to_json,
+        as_json=as_json,
       )
       return
     if record == 'evidence':
@@ -506,20 +498,13 @@ def _dispatch_create(
         process=_req_str(kw.get('process'), 'process'),
         result=_req_str(kw.get('result'), 'result'),
       )
-      _emit(
-        lambda: mutation_to_json(
-          evidence_to_json(res_e.record),
-          changed=res_e.changed,
-          effects=res_e.effects,
-        ),
-        lambda: format_mutation_text(
-          'evidence',
-          res_e.record.id,
-          res_e.record.status,
-          changed=res_e.changed,
-          effects=res_e.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'evidence',
+        res_e,
+        record_id=res_e.record.id,
+        status=res_e.record.status,
+        to_json=evidence_to_json,
+        as_json=as_json,
       )
       return
 
@@ -626,20 +611,13 @@ def _dispatch_update(
         if ref_u is not UNSET
         else UNSET,
       )
-      _emit(
-        lambda: mutation_to_json(
-          charter_to_json(res_c.record),
-          changed=res_c.changed,
-          effects=res_c.effects,
-        ),
-        lambda: format_mutation_text(
-          'charter',
-          1,
-          None,
-          changed=res_c.changed,
-          effects=res_c.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'charter',
+        res_c,
+        record_id=1,
+        status=None,
+        to_json=charter_to_json,
+        as_json=as_json,
       )
       return
 
@@ -682,20 +660,13 @@ def _dispatch_update(
         if ref_u is not UNSET
         else UNSET,
       )
-      _emit(
-        lambda: mutation_to_json(
-          stage_to_json(res_s.record),
-          changed=res_s.changed,
-          effects=res_s.effects,
-        ),
-        lambda: format_mutation_text(
-          'stage',
-          res_s.record.id,
-          res_s.record.status,
-          changed=res_s.changed,
-          effects=res_s.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'stage',
+        res_s,
+        record_id=res_s.record.id,
+        status=res_s.record.status,
+        to_json=stage_to_json,
+        as_json=as_json,
       )
       return
 
@@ -752,20 +723,13 @@ def _dispatch_update(
         if ref_u is not UNSET
         else UNSET,
       )
-      _emit(
-        lambda: mutation_to_json(
-          task_to_json(res_t.record),
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        lambda: format_mutation_text(
-          'task',
-          res_t.record.id,
-          res_t.record.status,
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'task',
+        res_t,
+        record_id=res_t.record.id,
+        status=res_t.record.status,
+        to_json=task_to_json,
+        as_json=as_json,
       )
       return
 
@@ -776,21 +740,14 @@ def _dispatch_update(
         rid,
         text=UNSET if text_v is None else _req_str(text_v, 'text'),
       )
-      _emit(
-        lambda: mutation_to_json(
-          goal_to_json(res_g.record),
-          changed=res_g.changed,
-          effects=res_g.effects,
-        ),
-        lambda: format_mutation_text(
-          'goal',
-          res_g.record.id,
-          res_g.record.status,
-          changed=res_g.changed,
-          effects=res_g.effects,
-          harness_sync_project=project,
-        ),
-        as_json,
+      _emit_mutation(
+        'goal',
+        res_g,
+        record_id=res_g.record.id,
+        status=res_g.record.status,
+        to_json=goal_to_json,
+        as_json=as_json,
+        harness_sync_project=project,
       )
       return
 
@@ -805,20 +762,13 @@ def _dispatch_update(
           UNSET if details_v is None else _req_str(details_v, 'details')
         ),
       )
-      _emit(
-        lambda: mutation_to_json(
-          log_to_json(res_l.record),
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        lambda: format_mutation_text(
-          'log',
-          res_l.record.id,
-          res_l.record.status,
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'log',
+        res_l,
+        record_id=res_l.record.id,
+        status=res_l.record.status,
+        to_json=log_to_json,
+        as_json=as_json,
       )
       return
 
@@ -833,20 +783,13 @@ def _dispatch_update(
           UNSET if rat_v is None else _req_str(rat_v, 'rationale')
         ),
       )
-      _emit(
-        lambda: mutation_to_json(
-          decision_to_json(res_d.record),
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        lambda: format_mutation_text(
-          'decision',
-          res_d.record.id,
-          res_d.record.status,
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'decision',
+        res_d,
+        record_id=res_d.record.id,
+        status=res_d.record.status,
+        to_json=decision_to_json,
+        as_json=as_json,
       )
       return
 
@@ -858,20 +801,13 @@ def _dispatch_update(
       process=UNSET if proc_v is None else _req_str(proc_v, 'process'),
       result=UNSET if result_v is None else _req_str(result_v, 'result'),
     )
-    _emit(
-      lambda: mutation_to_json(
-        evidence_to_json(res_e.record),
-        changed=res_e.changed,
-        effects=res_e.effects,
-      ),
-      lambda: format_mutation_text(
-        'evidence',
-        res_e.record.id,
-        res_e.record.status,
-        changed=res_e.changed,
-        effects=res_e.effects,
-      ),
-      as_json,
+    _emit_mutation(
+      'evidence',
+      res_e,
+      record_id=res_e.record.id,
+      status=res_e.record.status,
+      to_json=evidence_to_json,
+      as_json=as_json,
     )
 
 
@@ -937,7 +873,8 @@ def _dispatch_list(
         as_json,
       )
       return
-    limit = _opt_int(kw.get('limit')) or DEFAULT_PAGE_LIMIT
+    raw_limit = _opt_int(kw.get('limit'))
+    limit = DEFAULT_PAGE_LIMIT if raw_limit is None else raw_limit
     status_l = cast(LedgerStatus | None, _opt_str(kw.get('status')))
     if record == 'log':
       logs = list_logs(
@@ -1008,114 +945,72 @@ def _dispatch_verb(
   with _guard(), open_project(root, project) as conn:
     if record == 'stage':
       res_s = set_stage_status(conn, rid, cast(StageStatus, target))
-      _emit(
-        lambda: mutation_to_json(
-          stage_to_json(res_s.record),
-          changed=res_s.changed,
-          effects=res_s.effects,
-        ),
-        lambda: format_mutation_text(
-          'stage',
-          res_s.record.id,
-          res_s.record.status,
-          changed=res_s.changed,
-          effects=res_s.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'stage',
+        res_s,
+        record_id=res_s.record.id,
+        status=res_s.record.status,
+        to_json=stage_to_json,
+        as_json=as_json,
       )
       return
     if record == 'task':
       res_t = set_task_status(
         conn, rid, cast(WorkStatus, target), reason=reason
       )
-      _emit(
-        lambda: mutation_to_json(
-          task_to_json(res_t.record),
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        lambda: format_mutation_text(
-          'task',
-          res_t.record.id,
-          res_t.record.status,
-          changed=res_t.changed,
-          effects=res_t.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'task',
+        res_t,
+        record_id=res_t.record.id,
+        status=res_t.record.status,
+        to_json=task_to_json,
+        as_json=as_json,
       )
       return
     if record == 'goal':
       res_g = set_goal_status(
         conn, rid, cast(WorkStatus, target), reason=reason
       )
-      _emit(
-        lambda: mutation_to_json(
-          goal_to_json(res_g.record),
-          changed=res_g.changed,
-          effects=res_g.effects,
-        ),
-        lambda: format_mutation_text(
-          'goal',
-          res_g.record.id,
-          res_g.record.status,
-          changed=res_g.changed,
-          effects=res_g.effects,
-          harness_sync_project=project,
-        ),
-        as_json,
+      _emit_mutation(
+        'goal',
+        res_g,
+        record_id=res_g.record.id,
+        status=res_g.record.status,
+        to_json=goal_to_json,
+        as_json=as_json,
+        harness_sync_project=project,
       )
       return
     if record == 'log':
       res_l = set_log_status(conn, rid, cast(LedgerStatus, target))
-      _emit(
-        lambda: mutation_to_json(
-          log_to_json(res_l.record),
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        lambda: format_mutation_text(
-          'log',
-          res_l.record.id,
-          res_l.record.status,
-          changed=res_l.changed,
-          effects=res_l.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'log',
+        res_l,
+        record_id=res_l.record.id,
+        status=res_l.record.status,
+        to_json=log_to_json,
+        as_json=as_json,
       )
       return
     if record == 'decision':
       res_d = set_decision_status(conn, rid, cast(LedgerStatus, target))
-      _emit(
-        lambda: mutation_to_json(
-          decision_to_json(res_d.record),
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        lambda: format_mutation_text(
-          'decision',
-          res_d.record.id,
-          res_d.record.status,
-          changed=res_d.changed,
-          effects=res_d.effects,
-        ),
-        as_json,
+      _emit_mutation(
+        'decision',
+        res_d,
+        record_id=res_d.record.id,
+        status=res_d.record.status,
+        to_json=decision_to_json,
+        as_json=as_json,
       )
       return
     res_e = set_evidence_status(conn, rid, cast(LedgerStatus, target))
-    _emit(
-      lambda: mutation_to_json(
-        evidence_to_json(res_e.record),
-        changed=res_e.changed,
-        effects=res_e.effects,
-      ),
-      lambda: format_mutation_text(
-        'evidence',
-        res_e.record.id,
-        res_e.record.status,
-        changed=res_e.changed,
-        effects=res_e.effects,
-      ),
-      as_json,
+    _emit_mutation(
+      'evidence',
+      res_e,
+      record_id=res_e.record.id,
+      status=res_e.record.status,
+      to_json=evidence_to_json,
+      as_json=as_json,
     )
 
 

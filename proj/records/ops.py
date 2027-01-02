@@ -612,6 +612,15 @@ def update_stage(
     return MutationResult(record=get_stage(conn, sid), changed=True)
 
 
+_STATUS_VERB: dict[str, str] = {
+  'queued': 'queue',
+  'active': 'activate',
+  'blocked': 'block',
+  'completed': 'complete',
+  'cancelled': 'cancel',
+}
+
+
 def set_stage_status(
   conn: sqlite3.Connection,
   stage_id: int,
@@ -627,23 +636,20 @@ def set_stage_status(
     graph = _load_dep_graph(conn, 'stage')
     effects: list[Effect] = []
     ts = _ts(now)
+    verb = _STATUS_VERB[target]
 
     if current.status == 'completed':
-      _require_no_active_or_completed_dependents(
-        graph, 'stage', sid, f'set status {target} on'
-      )
+      _require_no_active_or_completed_dependents(graph, 'stage', sid, verb)
 
     if target in ('completed', 'cancelled'):
       open_tasks = _open_tasks_in_stage(conn, sid)
       if open_tasks:
         details = ', '.join(f'{tid} ({st})' for tid, st in open_tasks)
-        verb = 'complete' if target == 'completed' else 'cancel'
         raise ProjectError(
           f'Cannot {verb} stage {sid}: open tasks remain: {details}'
         )
 
     if target in ('active', 'completed'):
-      verb = 'activate' if target == 'active' else 'complete'
       _require_deps_completed(
         graph, 'stage', sid, current.depends_on, verb
       )
@@ -924,7 +930,7 @@ def set_task_status(
   clean_reason: str | None = None
   if target == 'blocked':
     if reason is None:
-      raise ProjectError('block_reason is required when blocking a task')
+      raise ProjectError('Block reason is required when blocking a task')
     clean_reason = normalize_required_text(
       reason, field='reason', limit=LEDGER_MAX_LEN, multiline=True
     )
@@ -939,14 +945,14 @@ def set_task_status(
     stage = get_stage(conn, current.stage_id)
     effects: list[Effect] = []
     ts = _ts(now)
+    verb = _STATUS_VERB[target]
 
     if current.status == 'completed':
       _require_no_active_or_completed_dependents(
-        task_graph, 'task', tid, f'set status {target} on'
+        task_graph, 'task', tid, verb
       )
 
     if target in ('active', 'completed'):
-      verb = 'activate' if target == 'active' else 'complete'
       _require_deps_completed(
         task_graph, 'task', tid, current.depends_on, verb
       )
@@ -1063,7 +1069,7 @@ def set_goal_status(
   clean_reason: str | None = None
   if target == 'blocked':
     if reason is None:
-      raise ProjectError('block_reason is required when blocking a goal')
+      raise ProjectError('Block reason is required when blocking a goal')
     clean_reason = normalize_required_text(
       reason, field='reason', limit=LEDGER_MAX_LEN, multiline=True
     )

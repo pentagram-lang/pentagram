@@ -5,40 +5,116 @@ import json
 import sqlite3
 from pathlib import Path
 
+import click
 from click.testing import CliRunner
 
 from proj.cli import project_group
+from proj.records import RECORD_SPECS
 from proj.storage import (
   DEFAULT_KIND_NAMES,
+  DEPS_MAX_ITEMS,
   DETAILS_MAX_LEN,
+  LEDGER_MAX_LEN,
+  NAME_MAX_LEN,
+  READING_MAX_ITEMS,
+  REF_MAX_ITEMS,
+  TAGS_MAX_ITEMS,
   kinds_db_path,
   load_task_kinds,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
-def test_help_reflects_sections_limits_effects_and_live_kinds(
-  tmp_path: Path,
-) -> None:
+
+def _walk_command_paths(
+  group: click.Group, prefix: tuple[str, ...] = ()
+) -> list[tuple[str, ...]]:
+  paths = [prefix]
+  for name, cmd in group.commands.items():
+    sub = (*prefix, name)
+    if isinstance(cmd, click.Group):
+      paths.extend(_walk_command_paths(cmd, sub))
+    else:
+      paths.append(sub)
+  return paths
+
+
+def test_help_structural_sweep_across_all_commands(tmp_path: Path) -> None:
   runner = CliRunner()
+  all_paths = _walk_command_paths(project_group)
+  assert len(all_paths) >= 40
+
+  for path in all_paths:
+    res = runner.invoke(
+      project_group, ['--root', str(tmp_path), *path, '--help']
+    )
+    assert res.exit_code == 0, f'Failed --help on {path}: {res.output}'
+    # Every Docs: pointer in --help must resolve to a real repo file.
+    for line in res.output.splitlines():
+      stripped = line.strip()
+      if stripped.startswith('Docs: '):
+        doc_rel = stripped.removeprefix('Docs: ').strip()
+        assert (REPO_ROOT / doc_rel).is_file(), (
+          f'Broken Docs pointer on {path}: {doc_rel}'
+        )
+
+  # Sweeping --help across the CLI must not create .tmp/.proj.sqlite3.
+  assert not kinds_db_path(tmp_path).exists()
+
+  # Root help preserves the 3 sections.
   root_help = runner.invoke(
     project_group, ['--root', str(tmp_path), '--help']
   )
-  assert root_help.exit_code == 0
   assert 'Project commands:' in root_help.output
   assert 'Work records:' in root_help.output
   assert 'Ledger records:' in root_help.output
 
-  # --help must not create .tmp/.proj.sqlite3 and shows default kinds.
-  create_help = runner.invoke(
+  # Live schema limits appear in generated --help options.
+  task_create_help = runner.invoke(
     project_group, ['--root', str(tmp_path), 'task', 'create', '--help']
-  )
-  assert create_help.exit_code == 0
-  assert not kinds_db_path(tmp_path).exists()
-  assert f'<={DETAILS_MAX_LEN} chars' in create_help.output
-  for kind in DEFAULT_KIND_NAMES:
-    assert kind in create_help.output
+  ).output
+  for expected in (
+    f'<={NAME_MAX_LEN} chars',
+    f'<={DETAILS_MAX_LEN} chars',
+    f'<={DEPS_MAX_ITEMS} items',
+    f'<={TAGS_MAX_ITEMS} items',
+    f'<={READING_MAX_ITEMS} items',
+    f'<={REF_MAX_ITEMS} items',
+  ):
+    assert expected in task_create_help
 
-  # Custom kind added in .tmp/.proj.sqlite3 appears in live --help.
+  block_help = runner.invoke(
+    project_group, ['--root', str(tmp_path), 'task', 'block', '--help']
+  ).output
+  assert f'<={LEDGER_MAX_LEN} chars' in block_help
+
+  # Every gated/side-effect verb in RECORD_SPECS reports it in --help.
+  for rec_name, spec in RECORD_SPECS.items():
+    for verb in spec.verbs:
+      out = runner.invoke(
+        project_group,
+        ['--root', str(tmp_path), rec_name, verb.name, '--help'],
+      ).output
+      if verb.gate:
+        assert 'Requires:' in out, (
+          f'Missing Requires on {rec_name} {verb.name}'
+        )
+      if verb.effect:
+        assert 'Side effects:' in out, (
+          f'Missing Side effects on {rec_name} {verb.name}'
+        )
+
+
+def test_help_reflects_live_task_kinds_readonly(tmp_path: Path) -> None:
+  runner = CliRunner()
+  for sub in (('task', 'create'), ('task', 'update'), ('task', 'list')):
+    out = runner.invoke(
+      project_group, ['--root', str(tmp_path), *sub, '--help']
+    ).output
+    for kind in DEFAULT_KIND_NAMES:
+      assert kind in out
+  assert not kinds_db_path(tmp_path).exists()
+
   load_task_kinds(tmp_path)
   conn = sqlite3.connect(kinds_db_path(tmp_path))
   try:
@@ -48,22 +124,61 @@ def test_help_reflects_sections_limits_effects_and_live_kinds(
       )
   finally:
     conn.close()
-  live_help = runner.invoke(
-    project_group, ['--root', str(tmp_path), 'task', 'create', '--help']
+
+  for sub in (('task', 'create'), ('task', 'update'), ('task', 'list')):
+    out = runner.invoke(
+      project_group, ['--root', str(tmp_path), *sub, '--help']
+    ).output
+    assert 'spike' in out
+
+
+def test_overflow_and_non_positive_integers_exit_1_cleanly(
+  tmp_path: Path,
+) -> None:
+  runner = CliRunner()
+  assert (
+    runner.invoke(
+      project_group, ['--root', str(tmp_path), 'create', 'demo']
+    ).exit_code
+    == 0
   )
-  assert live_help.exit_code == 0
-  assert 'spike' in live_help.output
+  cases = [
+    ['stage', 'show', 'demo', '0'],
+    ['stage', 'show', 'demo', '--', '-1'],
+    ['stage', 'show', 'demo', str(1 << 80)],
+    ['task', 'show', 'demo', str(1 << 80), '--json'],
+    ['task', 'list', 'demo', '--stage', '0'],
+    ['task', 'list', 'demo', '--stage', str(1 << 80)],
+    ['task', 'history', 'demo', '1', '--limit', '0'],
+    ['task', 'history', 'demo', '1', '--limit', str(1 << 80)],
+    ['log', 'list', 'demo', '--limit', '0'],
+    ['log', 'list', 'demo', '--limit', '-3'],
+    ['log', 'list', 'demo', '--limit', str(1 << 80)],
+    ['log', 'list', 'demo', '--task', '0'],
+    ['decision', 'list', 'demo', '--limit', '0'],
+    ['evidence', 'list', 'demo', '--limit', '0'],
+    ['goal', 'text', 'demo', '0'],
+    ['goal', 'copy', 'demo', str(1 << 80)],
+  ]
+  for argv in cases:
+    res = runner.invoke(project_group, ['--root', str(tmp_path), *argv])
+    assert res.exit_code == 1, f'Expected exit 1 for {argv}: {res.stderr}'
+    assert res.stdout == ''
+    assert res.stderr.startswith('Error: ')
+    msg = res.stderr.removeprefix('Error: ').strip()
+    assert msg and msg[0].isupper()
 
-  # Side-effect commands note their effect in --help.
-  act_help = runner.invoke(
-    project_group, ['--root', str(tmp_path), 'task', 'activate', '--help']
+  # Click parse/type errors exit 2 on stderr.
+  bad_type = runner.invoke(
+    project_group,
+    ['--root', str(tmp_path), 'stage', 'show', 'demo', 'abc'],
   )
-  assert act_help.exit_code == 0
-  assert 'Side effects:' in act_help.output
-  assert 'Requires:' in act_help.output
+  assert bad_type.exit_code == 2
+  assert bad_type.stdout == ''
+  assert bad_type.stderr != ''
 
 
-def test_end_to_end_cli_lifecycle_json_noop_history_and_errors(
+def test_end_to_end_cli_lifecycle_noop_effects_replace_and_errors(
   tmp_path: Path,
 ) -> None:
   runner = CliRunner()
@@ -72,75 +187,113 @@ def test_end_to_end_cli_lifecycle_json_noop_history_and_errors(
     res = runner.invoke(project_group, ['--root', str(tmp_path), *args])
     return res.exit_code, res.stdout, res.stderr
 
+  # Validation failure on create leaves no database behind.
+  code, out, err = run(
+    'create', 'badproj', '--details', 'x' * (DETAILS_MAX_LEN + 1)
+  )
+  assert code == 1
+  assert out == ''
+  assert err.startswith('Error: Details exceeds limit')
+  assert not (tmp_path / '.tmp' / 'badproj.sqlite3').exists()
+
   code, out, err = run('create', 'demo', '--details', 'Line 1\nLine 2')
   assert code == 0, err
   assert 'Created demo:' in out
 
-  code, out, _ = run('list')
-  assert code == 0
-  assert 'Line 1…' in out
-
-  code, out, _ = run(
-    'charter', 'update', 'demo', '--details', 'Line 1\nLine 2'
+  # --replace archives previous project and reports it in text and JSON.
+  code, out, err = run(
+    'create', 'demo', '--details', 'Fresh', '--replace', '--json'
   )
+  assert code == 0, err
+  rep = json.loads(out)
+  assert rep['archive_path'] is not None
+  assert rep['archive_dir'] is not None
+
+  # No-op charter update (no flags and identical details).
+  code, out, _ = run('charter', 'update', 'demo')
+  assert code == 0
+  assert out.strip() == 'Charter: unchanged'
+  code, out, _ = run('charter', 'update', 'demo', '--details', ' Fresh ')
   assert code == 0
   assert out.strip() == 'Charter: unchanged'
 
-  code, out, _ = run('stage', 'create', 'demo', '--name', 'Core', '--json')
-  assert code == 0
-  st_data = json.loads(out)
-  assert st_data['id'] == 1
-  assert st_data['changed'] is True
-  assert st_data['effects'] == []
-
-  code, out, _ = run(
-    'task',
-    'create',
-    'demo',
-    '--stage',
-    '1',
-    '--kind',
-    'build',
-    '--name',
-    'Build core',
-    '--tag',
-    'v2',
+  # Create two stages and two tasks; test displacement effects in JSON.
+  assert run('stage', 'create', 'demo', '--name', 'S1')[0] == 0
+  assert run('stage', 'create', 'demo', '--name', 'S2')[0] == 0
+  assert (
+    run(
+      'task',
+      'create',
+      'demo',
+      '--stage',
+      '1',
+      '--kind',
+      'build',
+      '--name',
+      'T1',
+      '--tag',
+      'v2',
+    )[0]
+    == 0
   )
-  assert code == 0
-  assert out.strip() == 'Task 1: queued'
+  assert (
+    run(
+      'task',
+      'create',
+      'demo',
+      '--stage',
+      '2',
+      '--kind',
+      'build',
+      '--name',
+      'T2',
+    )[0]
+    == 0
+  )
 
   code, out, _ = run('task', 'activate', 'demo', '1')
   assert code == 0
-  assert out.strip() == ('Task 1: active\nStage 1: active (was queued)')
+  assert out.strip() == 'Task 1: active\nStage 1: active (was queued)'
+
+  code, out, _ = run('task', 'activate', 'demo', '2', '--json')
+  assert code == 0
+  act2 = json.loads(out)
+  assert act2['changed'] is True
+  assert act2['effects'] == [
+    {'record': 'task', 'id': 1, 'from': 'active', 'to': 'queued'},
+    {'record': 'stage', 'id': 1, 'from': 'active', 'to': 'queued'},
+    {'record': 'stage', 'id': 2, 'from': 'queued', 'to': 'active'},
+  ]
 
   # Repeated activate is a no-op.
-  code, out, _ = run('task', 'activate', 'demo', '1', '--json')
+  code, out, _ = run('task', 'activate', 'demo', '2', '--json')
   assert code == 0
   noop_data = json.loads(out)
   assert noop_data['changed'] is False
   assert noop_data['effects'] == []
 
-  # Clear tags via --clear-tags; conflicting --tag + --clear-tags errors.
+  # Clear flags and conflict checks.
   code, out, err = run(
     'task', 'update', 'demo', '1', '--tag', 'x', '--clear-tags'
   )
   assert code == 1
   assert out == ''
-  assert 'Error:' in err
+  assert err.startswith('Error: Cannot pass both --tag and --clear-tags')
 
   code, out, _ = run('task', 'update', 'demo', '1', '--clear-tags')
   assert code == 0
-  assert out.strip() == 'Task 1: active'
+  assert out.strip() == 'Task 1: queued'
 
-  code, out, _ = run('task', 'history', 'demo', '1')
-  assert code == 0
-  assert 'Audit ' in out
-
-  # Goal text & OSC 52 copy.
+  # Goal lifecycle, no-op omits harness-sync reminder, text & OSC 52 copy.
   code, out, _ = run('goal', 'create', 'demo', '--text', 'Ship v2')
   assert code == 0
   assert 'Goal 1: queued' in out
   assert '0 proj goal text demo 1' in out
+
+  code, out, _ = run('goal', 'queue', 'demo', '1')
+  assert code == 0
+  assert out.strip() == 'Goal 1: queued (unchanged)'
+  assert 'harness' not in out
 
   code, out, _ = run('goal', 'text', 'demo', '1')
   assert code == 0
@@ -151,9 +304,9 @@ def test_end_to_end_cli_lifecycle_json_noop_history_and_errors(
   expected_b64 = base64.b64encode(b'Ship v2').decode('ascii')
   assert out == f'\x1b]52;c;{expected_b64}\x07'
 
-  # Ledger records + handoff.
+  # Ledger records + handoff + archive.
   assert (
-    run('log', 'create', 'demo', '--task', '1', '--details', 'Log 1')[0]
+    run('log', 'create', 'demo', '--task', '2', '--details', 'Log 1')[0]
     == 0
   )
   assert (
@@ -170,7 +323,13 @@ def test_end_to_end_cli_lifecycle_json_noop_history_and_errors(
   )
   assert (
     run(
-      'evidence', 'create', 'demo', '--process', 'Test', '--result', 'Pass'
+      'evidence',
+      'create',
+      'demo',
+      '--process',
+      'Test',
+      '--result',
+      'Pass',
     )[0]
     == 0
   )
@@ -178,16 +337,9 @@ def test_end_to_end_cli_lifecycle_json_noop_history_and_errors(
   code, out, _ = run('handoff', 'demo')
   assert code == 0
   assert 'Project: demo' in out
-  assert 'Active task (1, build, stage 1): Build core' in out
+  assert 'Active task (2, build, stage 2): T2' in out
   assert 'Open goal (1, queued):' in out
 
-  # 64-bit integer overflow produces exit 1 with clean Error: on stderr.
-  code, out, err = run('task', 'show', 'demo', str(1 << 80), '--json')
-  assert code == 1
-  assert out == ''
-  assert 'Error:' in err
-
-  # Archive project.
   code, out, _ = run('archive', 'demo')
   assert code == 0
   assert 'Archived demo:' in out

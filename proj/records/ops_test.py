@@ -44,6 +44,12 @@ def _db() -> sqlite3.Connection:
   return conn
 
 
+def _audit_count(conn: sqlite3.Connection, table: str) -> int:
+  return int(
+    conn.execute(f'SELECT COUNT(*) FROM {table}_audit').fetchone()[0]
+  )
+
+
 def test_charter_update_noop_and_history() -> None:
   conn = _db()
   try:
@@ -92,7 +98,6 @@ def test_stage_and_task_lifecycle_displacement_and_invariants() -> None:
     ).record
     assert s1.status == 'queued'
 
-    # Cannot activate s2 while s1 is not completed.
     with pytest.raises(ProjectError, match='unmet stage dependencies'):
       set_stage_status(conn, s2.id, 'active', now=12)
 
@@ -121,18 +126,18 @@ def test_stage_and_task_lifecycle_displacement_and_invariants() -> None:
     assert act_t1.effects == (Effect('stage', s1.id, 'queued', 'active'),)
     assert get_stage(conn, s1.id).status == 'active'
 
-    # Activating t1 again is a no-op.
+    # Activating t1 again is a no-op with zero audit rows added.
+    before_audit = _audit_count(conn, 'task')
     act_again = set_task_status(conn, t1.id, 'active', now=16)
     assert not act_again.changed
     assert act_again.record.updated_at == 15
+    assert _audit_count(conn, 'task') == before_audit
 
     # Cannot activate or complete t2 before t1 is completed.
     with pytest.raises(ProjectError, match='unmet task dependencies'):
       set_task_status(conn, t2.id, 'active', now=17)
     with pytest.raises(ProjectError, match='unmet task dependencies'):
-      set_task_status(
-        conn, t2.id, 'complete' if False else 'completed', now=17
-      )
+      set_task_status(conn, t2.id, 'completed', now=17)
 
     # Queuing active stage s1 displaces its active task t1 to queued.
     q_s1 = set_stage_status(conn, s1.id, 'queued', now=18)
@@ -164,9 +169,11 @@ def test_stage_and_task_lifecycle_displacement_and_invariants() -> None:
     with pytest.raises(ProjectError, match='dependent tasks'):
       set_task_status(conn, t1.id, 'queued', now=24)
 
-    # Cannot complete s1 while t2 is still open.
+    # Cannot complete or cancel s1 while open tasks remain.
     with pytest.raises(ProjectError, match='open tasks remain'):
       set_stage_status(conn, s1.id, 'completed', now=25)
+    with pytest.raises(ProjectError, match='open tasks remain'):
+      set_stage_status(conn, s1.id, 'cancelled', now=25)
 
     set_task_status(conn, t2.id, 'completed', now=26)
     comp_s1 = set_stage_status(conn, s1.id, 'completed', now=27)
@@ -212,89 +219,251 @@ def test_stage_and_task_lifecycle_displacement_and_invariants() -> None:
     conn.close()
 
 
-def test_dependency_cycle_and_stage_move_on_active_task() -> None:
+def test_multihop_transitive_deps_dependents_and_cycles() -> None:
+  conn = _db()
+  try:
+    # 3-hop stage chain: s1 -> s2 -> s3.
+    s1 = create_stage(conn, name='S1', now=1).record
+    s2 = create_stage(conn, name='S2', depends_on=[s1.id], now=2).record
+    s3 = create_stage(conn, name='S3', depends_on=[s2.id], now=3).record
+
+    # Activating s3 reports BOTH unmet transitive deps 1 and 2 sorted.
+    with pytest.raises(ProjectError, match=r'1 \(queued\), 2 \(queued\)'):
+      set_stage_status(conn, s3.id, 'active', now=4)
+
+    # 3-hop cycle s1 -> s3 rejected.
+    with pytest.raises(ProjectError, match='cycle'):
+      update_stage(conn, s1.id, depends_on=[s3.id], now=5)
+
+    # Complete s1 and s2, activate s3; then s1 cannot leave completed.
+    set_stage_status(conn, s1.id, 'completed', now=6)
+    set_stage_status(conn, s2.id, 'completed', now=7)
+    set_stage_status(conn, s3.id, 'active', now=8)
+    for bad_status in ('queued', 'active', 'cancelled'):
+      with pytest.raises(
+        ProjectError, match=r'2 \(completed\), 3 \(active\)'
+      ):
+        set_stage_status(conn, s1.id, bad_status, now=9)
+
+    # Adding an uncompleted dep to active s3 is rejected.
+    s4 = create_stage(conn, name='S4', now=10).record
+    with pytest.raises(ProjectError, match=r'4 \(queued\)'):
+      update_stage(conn, s3.id, depends_on=[s2.id, s4.id], now=11)
+
+    # 3-hop task chain in s3: t1 -> t2 -> t3.
+    t1 = create_task(
+      conn,
+      stage_id=s3.id,
+      kind='build',
+      name='T1',
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=12,
+    ).record
+    t2 = create_task(
+      conn,
+      stage_id=s3.id,
+      kind='build',
+      name='T2',
+      depends_on=[t1.id],
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=13,
+    ).record
+    t3 = create_task(
+      conn,
+      stage_id=s3.id,
+      kind='build',
+      name='T3',
+      depends_on=[t2.id],
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=14,
+    ).record
+    with pytest.raises(ProjectError, match=r'1 \(queued\), 2 \(queued\)'):
+      set_task_status(conn, t3.id, 'active', now=15)
+    with pytest.raises(ProjectError, match='cycle'):
+      update_task(
+        conn,
+        t1.id,
+        depends_on=[t3.id],
+        allowed_kinds=DEFAULT_KIND_NAMES,
+        now=16,
+      )
+
+    set_task_status(conn, t1.id, 'completed', now=17)
+    set_task_status(conn, t2.id, 'completed', now=18)
+    set_task_status(conn, t3.id, 'active', now=19)
+    with pytest.raises(
+      ProjectError, match=r'2 \(completed\), 3 \(active\)'
+    ):
+      set_task_status(conn, t1.id, 'cancelled', now=20)
+    with pytest.raises(
+      ProjectError, match=r'2 \(completed\), 3 \(active\)'
+    ):
+      set_task_status(conn, t1.id, 'blocked', reason='oops', now=20)
+  finally:
+    conn.close()
+
+
+def test_displacement_and_stage_move_edge_cases() -> None:
   conn = _db()
   try:
     s1 = create_stage(conn, name='S1', now=1).record
     s2 = create_stage(conn, name='S2', now=2).record
-    update_stage(conn, s2.id, depends_on=[s1.id], now=3)
-    with pytest.raises(ProjectError, match='cycle'):
-      update_stage(conn, s1.id, depends_on=[s2.id], now=4)
-    with pytest.raises(ProjectError, match='itself'):
-      update_stage(conn, s1.id, depends_on=[s1.id], now=5)
+    s3 = create_stage(conn, name='S3', depends_on=[s1.id], now=3).record
 
-    # Remove dep so s2 can become active when active task moves to s2.
-    update_stage(conn, s2.id, depends_on=[], now=6)
     t1 = create_task(
       conn,
       stage_id=s1.id,
       kind='build',
-      name='Mover',
+      name='T1',
       allowed_kinds=DEFAULT_KIND_NAMES,
-      now=7,
+      now=4,
     ).record
-    set_task_status(conn, t1.id, 'active', now=8)
+    t2 = create_task(
+      conn,
+      stage_id=s2.id,
+      kind='build',
+      name='T2',
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=5,
+    ).record
+
+    # Activating t1 activates s1; then stage activate s2 displaces both.
+    set_task_status(conn, t1.id, 'active', now=6)
+    act_s2 = set_stage_status(conn, s2.id, 'active', now=7)
+    assert act_s2.effects == (
+      Effect('task', t1.id, 'active', 'queued'),
+      Effect('stage', s1.id, 'active', 'queued'),
+    )
+    assert get_task(conn, t1.id).status == 'queued'
+    assert get_stage(conn, s1.id).status == 'queued'
+
+    # Activate t2 in s2, then t1 displaces t2 and s2 and activates s1.
+    set_task_status(conn, t2.id, 'active', now=8)
+    act_t1 = set_task_status(conn, t1.id, 'active', now=9)
+    assert act_t1.effects == (
+      Effect('task', t2.id, 'active', 'queued'),
+      Effect('stage', s2.id, 'active', 'queued'),
+      Effect('stage', s1.id, 'queued', 'active'),
+    )
+
+    # Moving active t1 into s3 fails because s3 has unmet dep s1.
+    with pytest.raises(ProjectError, match='unmet stage dependencies'):
+      update_task(
+        conn,
+        t1.id,
+        stage_id=s3.id,
+        allowed_kinds=DEFAULT_KIND_NAMES,
+        now=10,
+      )
+    # Moving active t1 into s2 switches active stage cleanly.
     moved = update_task(
       conn,
       t1.id,
       stage_id=s2.id,
       allowed_kinds=DEFAULT_KIND_NAMES,
-      now=9,
+      now=11,
     )
     assert moved.record.stage_id == s2.id
     assert moved.effects == (
       Effect('stage', s1.id, 'active', 'queued'),
       Effect('stage', s2.id, 'queued', 'active'),
     )
-    assert get_stage(conn, s1.id).status == 'queued'
-    assert get_stage(conn, s2.id).status == 'active'
+
+    # Cancelled empty stage reverts to queued when a queued task moves in.
+    s_empty = create_stage(conn, name='Empty', now=12).record
+    set_stage_status(conn, s_empty.id, 'cancelled', now=13)
+    moved_q = update_task(
+      conn,
+      t2.id,
+      stage_id=s_empty.id,
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=14,
+    )
+    assert moved_q.effects == (
+      Effect('stage', s_empty.id, 'cancelled', 'queued'),
+    )
   finally:
     conn.close()
 
 
-def test_goal_and_ledger_records_lifecycle() -> None:
+def test_uniform_noop_across_all_seven_records() -> None:
   conn = _db()
   try:
-    g1 = create_goal(conn, text='Goal one', now=1).record
-    g2 = create_goal(conn, text='Goal two', now=2).record
-    assert g1.status == 'queued'
-    assert set_goal_status(conn, g1.id, 'active', now=3).effects == ()
-    act_g2 = set_goal_status(conn, g2.id, 'active', now=4)
-    assert act_g2.effects == (Effect('goal', g1.id, 'active', 'queued'),)
-    assert (
-      update_goal(conn, g2.id, text='Goal two', now=5).changed is False
-    )
-    assert update_goal(conn, g2.id, text='Goal 2', now=6).changed is True
+    s1 = create_stage(conn, name='S1', details='d', now=1).record
+    t1 = create_task(
+      conn,
+      stage_id=s1.id,
+      kind='build',
+      name='T1',
+      tags=['a', 'b'],
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=2,
+    ).record
+    g1 = create_goal(conn, text='G1', now=3).record
+    l1 = create_log(conn, task_id=t1.id, details='L1', now=4).record
+    d1 = create_decision(conn, result='D1', rationale='R1', now=5).record
+    e1 = create_evidence(conn, process='P1', result='E1', now=6).record
 
-    s1 = create_stage(conn, name='S1', now=7).record
+    # No-flag and whitespace/order-normalized updates produce 0 audit rows.
+    assert not update_charter(conn, now=20).changed
+    assert not update_stage(conn, s1.id, name=' S1 ', now=20).changed
+    assert not update_task(
+      conn,
+      t1.id,
+      tags=['b', 'a', 'b'],
+      allowed_kinds=DEFAULT_KIND_NAMES,
+      now=20,
+    ).changed
+    assert not update_goal(conn, g1.id, text=' G1 ', now=20).changed
+    assert not update_log(conn, l1.id, details=' L1 ', now=20).changed
+    assert not update_decision(
+      conn, d1.id, result=' D1 ', rationale=' R1 ', now=20
+    ).changed
+    assert not update_evidence(
+      conn, e1.id, process=' P1 ', result=' E1 ', now=20
+    ).changed
+
+    assert not set_stage_status(conn, s1.id, 'queued', now=20).changed
+    assert not set_task_status(conn, t1.id, 'queued', now=20).changed
+    assert not set_goal_status(conn, g1.id, 'queued', now=20).changed
+    assert not set_log_status(conn, l1.id, 'active', now=20).changed
+    assert not set_decision_status(conn, d1.id, 'active', now=20).changed
+    assert not set_evidence_status(conn, e1.id, 'active', now=20).changed
+
+    for tbl in (
+      'charter',
+      'stage',
+      'task',
+      'goal',
+      'log',
+      'decision',
+      'evidence',
+    ):
+      assert _audit_count(conn, tbl) == 0
+  finally:
+    conn.close()
+
+
+def test_goal_displacement_does_not_touch_active_task_or_stage() -> None:
+  conn = _db()
+  try:
+    s1 = create_stage(conn, name='S1', now=1).record
     t1 = create_task(
       conn,
       stage_id=s1.id,
       kind='explore',
       name='T1',
       allowed_kinds=DEFAULT_KIND_NAMES,
-      now=8,
+      now=2,
     ).record
+    set_task_status(conn, t1.id, 'active', now=3)
 
-    log1 = create_log(conn, task_id=t1.id, details='Found x', now=9).record
-    assert log1.status == 'active'
-    assert update_log(conn, log1.id, details='Found y', now=10).changed
-    assert set_log_status(conn, log1.id, 'cancelled', now=11).changed
-    assert not set_log_status(conn, log1.id, 'cancelled', now=12).changed
-    assert set_log_status(conn, log1.id, 'active', now=13).changed
-
-    dec = create_decision(
-      conn, result='Use A', rationale='Simpler', now=14
-    ).record
-    assert update_decision(
-      conn, dec.id, rationale='Clearer', now=15
-    ).changed
-    assert set_decision_status(conn, dec.id, 'cancelled', now=16).changed
-
-    ev = create_evidence(
-      conn, process='Ran pytest', result='21 passed', now=17
-    ).record
-    assert update_evidence(conn, ev.id, result='22 passed', now=18).changed
-    assert set_evidence_status(conn, ev.id, 'cancelled', now=19).changed
+    g1 = create_goal(conn, text='Goal one', now=4).record
+    g2 = create_goal(conn, text='Goal two', now=5).record
+    set_goal_status(conn, g1.id, 'active', now=6)
+    act_g2 = set_goal_status(conn, g2.id, 'active', now=7)
+    assert act_g2.effects == (Effect('goal', g1.id, 'active', 'queued'),)
+    assert get_stage(conn, s1.id).status == 'active'
+    assert get_task(conn, t1.id).status == 'active'
   finally:
     conn.close()

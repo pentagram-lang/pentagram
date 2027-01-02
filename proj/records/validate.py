@@ -18,10 +18,18 @@ from proj.storage import (
 )
 
 
+def _field_label(field: str) -> str:
+  text = field.replace('_', ' ').strip()
+  if not text:
+    return 'Field'
+  return f'{text[0].upper()}{text[1:]}'
+
+
 def validate_int64(value: int, field: str) -> int:
   if value < SQLITE_INT64_MIN or value > SQLITE_INT64_MAX:
     raise ProjectError(
-      f'{field} exceeds SQLite 64-bit integer range (got {value})'
+      f'{_field_label(field)} exceeds SQLite 64-bit integer range '
+      f'(got {value})'
     )
   return value
 
@@ -29,7 +37,9 @@ def validate_int64(value: int, field: str) -> int:
 def validate_positive_id(value: int, field: str = 'id') -> int:
   validate_int64(value, field)
   if value <= 0:
-    raise ProjectError(f'{field} must be a positive integer (got {value})')
+    raise ProjectError(
+      f'{_field_label(field)} must be a positive integer (got {value})'
+    )
   return value
 
 
@@ -40,16 +50,17 @@ def validate_page_limit(value: int) -> int:
 def normalize_required_text(
   raw: str, *, field: str, limit: int, multiline: bool
 ) -> str:
+  label = _field_label(field)
   if '\x00' in raw:
-    raise ProjectError(f'{field} must not contain NUL bytes')
+    raise ProjectError(f'{label} must not contain NUL bytes')
   text = raw.strip()
   if not text:
-    raise ProjectError(f'{field} must not be empty')
+    raise ProjectError(f'{label} must not be empty')
   if not multiline and ('\n' in text or '\r' in text):
-    raise ProjectError(f'{field} must be single-line text')
+    raise ProjectError(f'{label} must be single-line text')
   if len(text) > limit:
     raise ProjectError(
-      f'{field} exceeds limit of {limit} characters (got {len(text)})'
+      f'{label} exceeds limit of {limit} characters (got {len(text)})'
     )
   return text
 
@@ -59,16 +70,17 @@ def normalize_optional_text(
 ) -> str | None:
   if raw is None:
     return None
+  label = _field_label(field)
   if '\x00' in raw:
-    raise ProjectError(f'{field} must not contain NUL bytes')
+    raise ProjectError(f'{label} must not contain NUL bytes')
   text = raw.strip()
   if not text:
     return None
   if not multiline and ('\n' in text or '\r' in text):
-    raise ProjectError(f'{field} must be single-line text')
+    raise ProjectError(f'{label} must be single-line text')
   if len(text) > limit:
     raise ProjectError(
-      f'{field} exceeds limit of {limit} characters (got {len(text)})'
+      f'{label} exceeds limit of {limit} characters (got {len(text)})'
     )
   return text
 
@@ -94,7 +106,8 @@ def normalize_dep_ids(
   )
   if len(ids) > DEPS_MAX_ITEMS:
     raise ProjectError(
-      f'{field} exceeds limit of {DEPS_MAX_ITEMS} items (got {len(ids)})'
+      f'{_field_label(field)} exceeds limit of {DEPS_MAX_ITEMS} items '
+      f'(got {len(ids)})'
     )
   return ids
 
@@ -112,46 +125,58 @@ def normalize_tags(raw_tags: Sequence[str]) -> tuple[str, ...]:
   )
   if len(tags) > TAGS_MAX_ITEMS:
     raise ProjectError(
-      f'tags exceeds limit of {TAGS_MAX_ITEMS} items (got {len(tags)})'
+      f'Tags exceeds limit of {TAGS_MAX_ITEMS} items (got {len(tags)})'
     )
   return tags
 
 
 def normalize_path_spec(raw_path: str, *, field: str) -> str:
-  text = normalize_required_text(
-    raw_path, field=f'{field} path', limit=PATH_MAX_LEN, multiline=False
-  )
+  label = _field_label(f'{field} path')
+  if '\x00' in raw_path:
+    raise ProjectError(f'{label} must not contain NUL bytes')
+  text = raw_path.strip()
+  if not text:
+    raise ProjectError(f'{label} must not be empty')
+  if '\n' in text or '\r' in text:
+    raise ProjectError(f'{label} must be single-line text')
   base, sep, fragment = text.partition('#')
   if '\\' in base:
+    raise ProjectError(f'{label} must use forward slashes (got {text!r})')
+  if base != base.strip():
     raise ProjectError(
-      f'{field} path must use forward slashes (got {text!r})'
+      f'{label} must not have whitespace around "#" (got {text!r})'
     )
   if not base:
     raise ProjectError(
-      f'{field} path must include a file path before "#" (got {text!r})'
+      f'{label} must include a file path before "#" (got {text!r})'
     )
   if base.startswith('/'):
-    raise ProjectError(f'{field} path must be relative (got {text!r})')
+    raise ProjectError(f'{label} must be relative (got {text!r})')
   parts = PurePosixPath(base).parts
   if not parts or any(part == '..' for part in parts):
     raise ProjectError(
-      f'{field} path must stay inside the repository (got {text!r})'
+      f'{label} must stay inside the repository (got {text!r})'
     )
   clean_base = PurePosixPath(*parts).as_posix()
   if clean_base in ('', '.'):
-    raise ProjectError(f'{field} path is empty after normalization')
+    raise ProjectError(f'{label} is empty after normalization')
   if sep:
-    clean_frag = fragment.strip()
-    if not clean_frag:
+    if '#' in fragment:
       raise ProjectError(
-        f'{field} fragment after "#" must not be empty (got {text!r})'
+        f'{label} must contain at most one "#" fragment (got {text!r})'
+      )
+    clean_frag = fragment.strip()
+    if not clean_frag or clean_frag != fragment:
+      raise ProjectError(
+        f'{_field_label(field)} fragment after "#" must be non-empty '
+        f'without leading whitespace (got {text!r})'
       )
     normalized = f'{clean_base}#{clean_frag}'
   else:
     normalized = clean_base
   if len(normalized) > PATH_MAX_LEN:
     raise ProjectError(
-      f'{field} path exceeds limit of {PATH_MAX_LEN} characters '
+      f'{label} exceeds limit of {PATH_MAX_LEN} characters '
       f'(got {len(normalized)})'
     )
   return normalized
@@ -176,7 +201,8 @@ def normalize_path_entries(
     entries.append(PathEntry(path=path, reason=reason))
   if len(entries) > max_items:
     raise ProjectError(
-      f'{field} exceeds limit of {max_items} items (got {len(entries)})'
+      f'{_field_label(field)} exceeds limit of {max_items} items '
+      f'(got {len(entries)})'
     )
   return tuple(entries)
 
