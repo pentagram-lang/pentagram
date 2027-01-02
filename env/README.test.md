@@ -49,7 +49,7 @@ A change contains documentation and an executable command implemented in `comman
 - The answer says environment tests assert understanding or action from an encounter with the complete environment and may also assert an applicable system result. Each test has one evidence boundary, while documentation tests, environment tests, and manual code tests can coexist as sibling tests in one companion.
 - The answer distinguishes participant action from a system result by the proposition asserted, even when one execution trace supplies evidence for both, and does not use one test to combine documentation, environment, and manual-code evidence boundaries.
 - The answer explains that documentation tests, environment tests, and manual code tests share the `.test.md` companion schema, can accompany any file type, and are distinguished by their task, assertions, and causal boundary rather than by the subject's file type. It maps a companion for `command.rs` to `command.test.md`.
-- The answer cites `doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst.md`, and `code/style/part.md`.
+- The answer cites `doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst/README.md`, and `code/style/part.md`.
 
 ## Design one environment for a destructive command
 

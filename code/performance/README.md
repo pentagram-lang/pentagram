@@ -148,7 +148,7 @@ Within that target mesh, each measurement mode observes a distinct execution lay
 
 - **Weaknesses:** In-process work counters are disconnected from physical silicon realities, remaining blind to instruction selection, cache misses, pipeline stalls, branch mispredictions, and memory bus latency. Reducing allocation or iteration counts does not by itself guarantee faster elapsed time on real hardware.
 
-- **Ideal stages:** This mode is best suited for the `dev loop` and `pre-merge` CI gates because its speed and noise-free determinism let checks run on every change without flaking. When deterministic cost accounting is used as a pass/fail gate, it is treated as a performance-oriented test governed by all testing and flake rules in [test](../quality/tst.md).
+- **Ideal stages:** This mode is best suited for the `dev loop` and `pre-merge` CI gates because its speed and noise-free determinism let checks run on every change without flaking. When deterministic cost accounting is used as a pass/fail gate, it is treated as a performance-oriented test governed by all testing and flake rules in [test](../quality/tst/README.md).
 
 ### Wall-clock latency timers
 

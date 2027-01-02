@@ -26,7 +26,7 @@ Quality serves the [manifesto's aims](../../manifesto.md) of ergonomics, determi
 
 ## Test
 
-[Test](tst.md) specifies how to design, stage, run, and maintain automated and manual tests, combining overlapping verification techniques across lifecycle stages for high confidence in correctness.
+[Test](tst/README.md) specifies how to design, stage, run, and maintain automated and manual tests, combining overlapping verification techniques across lifecycle stages for high confidence in correctness.
 
 ## Review
 

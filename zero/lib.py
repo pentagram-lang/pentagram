@@ -530,7 +530,7 @@ def pytest_cmd(
     use_parallel = True
   return (
     'pytest',
-    *(['-n', 'auto'] if use_parallel else []),
+    *(['-p', 'xdist', '-n', 'auto'] if use_parallel else []),
     *(['-k', keyword] if keyword else []),
     *(['-m', marker] if marker else []),
     *(targets or (suite_dir,)),

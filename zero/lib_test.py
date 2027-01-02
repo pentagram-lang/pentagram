@@ -532,19 +532,30 @@ def test_filename_grammar_and_command_builders() -> None:
     '/py',
     '--error-on-warning',
   )
-  assert pytest_cmd('ztest') == ('pytest', '-n', 'auto', 'zero')
+  assert pytest_cmd('ztest') == (
+    'pytest',
+    '-p',
+    'xdist',
+    '-n',
+    'auto',
+    'zero',
+  )
   assert pytest_cmd('ztest', test_count=PYTEST_PARALLEL_THRESHOLD - 1) == (
     'pytest',
     'zero',
   )
   assert pytest_cmd('ztest', test_count=PYTEST_PARALLEL_THRESHOLD) == (
     'pytest',
+    '-p',
+    'xdist',
     '-n',
     'auto',
     'zero',
   )
   assert pytest_cmd('ztest', test_count=1, parallel=True) == (
     'pytest',
+    '-p',
+    'xdist',
     '-n',
     'auto',
     'zero',

@@ -67,6 +67,8 @@ Every word in documentation and every term in code carries meaning ([house style
 
 Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect, and accepted repository code must express clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
 
+Before writing or changing tests, read [test design](code/quality/tst/design.md) and any local test documentation beside the suite. Treat test code as first-class code under performance design—matching the fastest sound substrate to the boundary under test, watching durations, and defending the `100 ms` `dev loop` budget—assert whole exact composite values in straight-line form with deterministic inputs, factor tests cleanly without narrative comments, and target real fault lines without weakening production types or APIs.
+
 Keep project state in the [project system](proj/README.md) rather than in repository documentation or code, and run all meaningful work through a documented active task.
 
 Follow the [project workflow](proj/workflow.md) closely; its guidance is required for agents unless the operator directs otherwise.

@@ -26,3 +26,7 @@ Write operations execute inside `BEGIN IMMEDIATE` transactions.
 ## Local task-kind configuration
 
 Valid task kinds are stored outside individual project databases in `.tmp/.proj.sqlite3` (a hidden dotfile excluded from project discovery). The first write path seeds the eight default kinds (`explore`, `prototype`, `remove`, `move`, `refactor`, `build`, `reconcile`, `verify`); read-only paths such as `--help` read the file without creating or modifying it and fall back to the default eight when absent. There is no CLI for editing task kinds—contributors may modify `.tmp/.proj.sqlite3` directly at their own risk.
+
+## Test substrate
+
+`proj/storage/tst.py` provides `ram_temp_base` and `ram_tempdir` for `proj/` tests that exercise `.tmp/` filesystem, SQLite file, or CLI boundaries on RAM-backed `tmpfs` (`/dev/shm` when writable, falling back to `tempfile.gettempdir()`). Pure schema, record, and query tests run against `connect_memory()` directly; see [test design](../../code/quality/tst/design.md) and [checks and tests: Python tests](../../zero/checks.md#python-tests).

@@ -562,11 +562,11 @@ def test_pytest_nodeid_validation_and_btest_argv(
 
   assert calls == [
     ['pytest', 'zero'],
-    ['pytest', '-n', 'auto', 'zero'],
-    ['pytest', '-n', 'auto', 'zero'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero'],
     ['pytest', 'zero'],
     ['pytest', '-k', 'db', '-m', 'fast', 'proj'],
-    ['pytest', '-n', 'auto', 'zero/lib_test.py::test_a'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero/lib_test.py::test_a'],
     list(btest_cmd()),
     list(
       btest_cmd(

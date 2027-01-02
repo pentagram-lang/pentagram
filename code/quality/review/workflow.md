@@ -4,7 +4,7 @@ Within [review](README.md), the author asks an independent reviewer to inspect a
 
 ## Decide whether review adds evidence
 
-Follow [shared review workflow: decide whether review adds evidence](../../../review/workflow.md#decide-whether-review-adds-evidence) using [code criteria](../criteria.md). Stage verification into tiered evidence: apply inexpensive static checks ([lint](../lint.md) and [type](../type.md)) and local [test](../tst.md) suites before arranging an independent review.
+Follow [shared review workflow: decide whether review adds evidence](../../../review/workflow.md#decide-whether-review-adds-evidence) using [code criteria](../criteria.md). Stage verification into tiered evidence: apply inexpensive static checks ([lint](../lint.md) and [type](../type.md)) and local [test](../tst/README.md) suites before arranging an independent review.
 
 ## Prepare the handoff
 
@@ -30,7 +30,7 @@ Name every file, module, or package under review, and name the local governing d
 
 ## Evaluate the report
 
-Follow [shared review workflow: evaluate the report](../../../review/workflow.md#evaluate-the-report) using [code criteria](../criteria.md), [contributing: code and governing documentation](../../../CONTRIBUTING.md#code-and-governing-documentation), local contracts, [subtractive design](../../../rm/README.md), and applicable code standards—covering [performance](../../performance/README.md), [style](../../style/README.md), [type](../type.md), [error handling](../err.md), [test](../tst.md), and [lint](../lint.md). Record any needed preceding architectural or governing-documentation work through the [project system](../../../proj/README.md) instead of writing speculative implementations.
+Follow [shared review workflow: evaluate the report](../../../review/workflow.md#evaluate-the-report) using [code criteria](../criteria.md), [contributing: code and governing documentation](../../../CONTRIBUTING.md#code-and-governing-documentation), local contracts, [subtractive design](../../../rm/README.md), and applicable code standards—covering [performance](../../performance/README.md), [style](../../style/README.md), [type](../type.md), [error handling](../err.md), [test](../tst/README.md), and [lint](../lint.md). Record any needed preceding architectural or governing-documentation work through the [project system](../../../proj/README.md) instead of writing speculative implementations.
 
 ## Review a repair
 

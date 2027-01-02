@@ -40,7 +40,7 @@ Follow this six-step recipe to design each function:
 
 5. **Complete the function.** Fill in the template to transform inputs into outputs, enforce any remaining runtime preconditions, and propagate or raise declared errors, guided by the purpose statement and worked examples.
 
-6. **Test the function.** Verify the worked examples against the implementation, then use [test: design judgement](../quality/tst.md#design-judgement) to select which cases belong in committed tests and at which isolation boundary. When a test fails, trace the defect back to the earlier step: fix the implementation, revise the template, correct the examples, or repair the data definition.
+6. **Test the function.** Verify the worked examples against the implementation, then use [test design: design judgement](../quality/tst/design.md#design-judgement) to select which cases belong in committed tests and at which isolation boundary. When a test fails, trace the defect back to the earlier step: fix the implementation, revise the template, correct the examples, or repair the data definition.
 
 When a task is too large for a single function, divide it into distinct data transformations, design each function with this recipe, and compose them. When the full problem is complex, design the core computation first and add requirements through iterative refinement.
 
@@ -108,7 +108,7 @@ Restrict effect-program assembly to a thin orchestration layer so most functions
 
 - **Runtime overhead:** Chaining closures and boxing deferred effect nodes introduces heap allocation and indirect dispatch, making monadic interpreters unsuitable for tight inner loops or latency-critical hot paths ([performance](../performance/README.md)).
 
-- **Verification blind spots:** A simulated or fake interpreter checks only orchestration logic against its own simplified model; it cannot verify real substrate behaviour such as operating-system, filesystem, subprocess, or storage semantics. Choose between real execution on `tmpfs`, real in-memory engines, and minimal domain-primitive doubles using [test: design judgement](../quality/tst.md#design-judgement).
+- **Verification blind spots:** A simulated or fake interpreter checks only orchestration logic against its own simplified model; it cannot verify real substrate behaviour such as operating-system, filesystem, subprocess, or storage semantics. Choose between real execution on `tmpfs`, real in-memory engines, and minimal domain-primitive doubles using [test design: design judgement](../quality/tst/design.md#design-judgement).
 
 ## Leave OOP goop behind
 

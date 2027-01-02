@@ -28,7 +28,7 @@ Functions that can fail with an operational error must make that possibility exp
 
 ### Crashes
 
-A crash represents a bug or a violated internal invariant—such as a failed precondition, postcondition, or data-structure assertion (see [test: internal invariant assertions](tst.md#internal-invariant-assertions)). When an internal invariant fails, the program's reasoning foundation is broken: local assumptions no longer hold, state may be corrupted, and no state within the failing unit can be trusted or reused.
+A crash represents a bug or a violated internal invariant—such as a failed precondition, postcondition, or data-structure assertion (see [test techniques: internal invariant assertions](tst/techniques.md#internal-invariant-assertions)). When an internal invariant fails, the program's reasoning foundation is broken: local assumptions no longer hold, state may be corrupted, and no state within the failing unit can be trusted or reused.
 
 Do not route invariant violations through normal error return paths. Instead, terminate the failing isolation unit immediately so corrupted state cannot propagate or persist. In current Rust and Python implementations, an invariant crash terminates the active thread, test, or process immediately with diagnostic context; in the target Pentagram runtime, a crash tears down the enclosing task or isolated memory arena so a supervision boundary can restart from a known-good state while capturing diagnostic context for telemetry. Conversely, library and production code must never crash on untrusted external inputs or expected operational failures; those must be handled as domain data or declared errors.
 
