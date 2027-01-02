@@ -6,7 +6,7 @@ Concretely, a project holds the outcome being pursued, the current state of the 
 
 Read the project to decide what comes next. When the plan changes, update the project first, then do the work.
 
-This guide is opinionated and stricter than what `0 proj` enforces in code. For everyday operations, this guide and `0 proj <command> --help` are enough. Consult [project references](refs.md) for multi-file working bundles or exact reference-resolution rules, [lifecycle](lifecycle.md) for enforced state rules and why a command can reject a change, [storage and architecture](storage.md) for `.tmp/` lifecycle, archiving, schema, and concurrency limits, and the [command reference](cli.md) for full `--json` schemas, formatting contracts, and edge cases.
+This guide is opinionated and stricter than what `0 proj` enforces in code. For everyday operations, this guide and `0 proj <command> --help` are enough. Consult [project records](records/README.md) for record fields, limits, and enforced invariants, [project storage](storage/README.md) for `.tmp/` lifecycle, archiving, schema, and task-kind configuration, [project views](views/README.md) for ordering, path resolution, and handoff contracts, and [project CLI](cli/README.md) for command structure, `--json`, and error reporting.
 
 ## Decide with the project
 
@@ -69,7 +69,7 @@ A new project seeds eight default task kinds. `explore` and `prototype` can run 
 - **`reconcile`:** bring drifted documentation and code back into agreement.
 - **`verify`:** check the work of one or more tasks as a whole (for example, through review, tests, or stage-exit checks).
 
-Projects can add custom kinds with `0 proj kind create` ([lifecycle: task kinds](lifecycle.md#task-kinds)).
+Task kinds are configured in `.tmp/.proj.sqlite3` ([project storage](storage/README.md)).
 
 Order tasks with `--depends-on` on `task create` or with `0 proj task add-dependency` later. A task can activate only when every prerequisite task is `completed`; a `cancelled` task never satisfies a dependency.
 
@@ -129,7 +129,7 @@ When notes, design sketches, or scans outgrow task fields, keep them under `.tmp
   --desc "Parser and evaluator seams found during exploration"
 ```
 
-Consult [project references](refs.md) for multi-file bundle layouts or exact reference-resolution rules.
+Consult [project records](records/README.md) and [project views](views/README.md) for path normalization and union-resolution rules.
 
 Consult recorded history whenever work builds on or revisits earlier findings: `0 proj task list-logs` shows what a task tried and encountered, `0 proj evidence list` surfaces established facts and verification results, and `0 proj decision list --json` shows the rationale, alternatives, and consequences that text `decision list` omits.
 
@@ -141,7 +141,7 @@ Give each claim one home. When work invalidates a claim, correct it and every de
 
 No command edits or deletes a decision, an evidence record, or a task log. When one turns out to be wrong, record a new entry stating what changed. Because `decision list` and `evidence list` print newest first, check for newer records on the same subject before relying on older ones.
 
-Charter and strategy claims carry the widest blast radius because downstream tasks are planned from them. Update a stage's `--strategy` when the approach changes, and update the charter when purpose or boundaries change. Once the first task has started, changing a charter field to a new value requires `0 proj update --re-charter`. That command rejects active tasks or open (non-terminal) goals, overwrites the old charter text, and clears every stage achievement ([lifecycle: charter](lifecycle.md#charter)).
+Charter and strategy claims carry the widest blast radius because downstream tasks are planned from them. Update a stage's details when the approach changes, and update the charter when purpose or boundaries change ([project records](records/README.md)).
 
 Keeping claims truthful across the full project makes `0 proj handoff` accurate for resuming work or choosing the next task (`0 proj task ready` lists tasks eligible to start). Because text `0 proj handoff` is a compact slice, read omitted context directly when resuming: `0 proj show` prints charter boundaries, `0 proj stage list` prints stage outcomes and exit evidence, `0 proj ref list --stage STAGE --required-reading` prints stage required reading for each stage a goal covers (or for the resumed stage under `none` focus; `0 proj goal list` shows a blocked goal's stages, and omitting `--required-reading` returns the full project-to-stage union), `0 proj task show` expands blocked tasks, and `0 proj handoff --json` prints fields truncated at `1,000` characters (`…`) in full. Keep the handoff's **summary** (where the work stands) and **next action** current whenever work advances via `0 proj update --summary` and `--next-action`.
 
@@ -173,9 +173,9 @@ Goal text serves both the agent and the **harness** (the program running the age
 
 End every goal with the final bolded sentences so both the agent and harness share an explicit stopping condition.
 
-Record the goal and its stages with `0 proj goal create --text --stage`, which also marks the goal active in the project. Creating or activating a goal while another goal is active defers the displaced goal to `pending` and returns any active task linked to it to `pending` with a `handoff` log entry. When a goal cannot proceed, block it with `0 proj goal block`; resolving its final open goal-level blocker reactivates it (again displacing any active goal). Depending on the harness, either the agent activates that exact text directly or the operator copies it with `0 proj goal copy` and activates it. Whenever the project's active goal changes—or differs from the harness's active goal—stop goal work and reconcile them under [lifecycle: goal activation](lifecycle.md#goal-activation).
+Record the goal with `0 proj goal create --text`, then activate it with `0 proj goal activate`. Whenever the project's active goal changes—or differs from the harness's active goal—stop goal work and reconcile them ([project records](records/README.md)).
 
-When the result is verified, attach goal-linked evidence (`0 proj evidence create --goal`) and mark the goal achieved (`0 proj goal achieve`).
+When the result is verified, mark the goal completed (`0 proj goal complete`).
 
 ## Commands
 
@@ -185,18 +185,15 @@ Most `0 proj` commands follow `<record> <verb> <project> [ID]`:
 0 proj task show trig 1
 ```
 
-`0 proj list` discovers projects under `.tmp/` without a `<project>` argument. Project-level commands (`create`, `show`, `update`, `handoff`, `archive`) take `<project>` directly without `<record>`, as in `0 proj show trig`. Pass `--root` before the subcommand when targeting another repository root, and pass `--json` on the subcommand for structured output. Stages accept either an ID or a name, and goal commands omit `[GOAL]` to target the active goal (except `goal activate`, which requires an ID).
+`0 proj list` discovers projects under `.tmp/` without a `<project>` argument. Project-level commands (`create`, `handoff`, `archive`) take `<project>` directly without `<record>`, as in `0 proj handoff trig`. Pass `--root` before the subcommand when targeting another repository root, and pass `--json` on the subcommand for structured output. Every targeted command requires an explicit positive integer ID.
 
 Shared verbs keep consistent meaning across record types:
 
-- **`create`** adds a record (`goal create` also activates the new goal).
-- **`list`** prints records of one type; logs, decisions, and evidence default to the newest `20` (`--limit` changes this), and blockers default to `open` (`--status` selects others).
-- **`show`** prints one project, goal, or task along with its linked records.
+- **`create`** adds a record.
+- **`list`** prints records of one type; logs, decisions, and evidence default to the newest `16` (`--limit` changes this).
+- **`show`** prints one record in full.
 - **`update`** modifies only the named fields.
-- **`activate`**, **`block`**, **`complete`**, **`achieve`**, **`reopen`**, and **`cancel`** transition status (tasks are completed; stages and goals are achieved).
-- **`resolve`** closes an open blocker once the missing decision or capability arrives.
-- **`add`** and **`remove`** manage file references (`ref add`/`remove`), dependencies (`add-dependency`/`remove-dependency`), and tags (`add-tag`/`remove-tag`); `add-log` appends a task log entry.
+- **`queue`**, **`activate`**, **`block`**, **`complete`**, and **`cancel`** transition status one-to-one.
+- **`history`** prints backward-delta audit rows for a record.
 
-Several flags (`--depends-on`, `--tag`, and `--stage` on `goal create`) can be repeated. `0 proj archive` checks no project state, and archived projects cannot be inspected or restored through `0 proj`.
-
-Add `--help` to any command or group (`0 proj --help`, `0 proj task --help`, `0 proj task update --help`) for exact options. For full JSON schemas, text escaping and truncation rules, handoff omissions, side-effect notices, repeated-change semantics, and exit statuses, consult the [command reference](cli.md).
+Add `--help` to any command or group (`0 proj --help`, `0 proj task --help`, `0 proj task update --help`) for exact options. For CLI and rendering contracts, consult [project CLI](cli/README.md) and [project views](views/README.md).

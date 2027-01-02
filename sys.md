@@ -77,7 +77,7 @@ Handle operator questions literally, and use whatever research is needed to deve
 
 ## Tools
 
-`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, [project workflow](proj/workflow.md) and `0 proj <command> --help` for everyday `0 proj` use, and the [project command reference](proj/cli.md) for full `0 proj` schemas and contracts. Start from these common commands:
+`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, [project workflow](proj/workflow.md) and `0 proj <command> --help` for everyday `0 proj` use, and the [project CLI](proj/cli/README.md) for `0 proj` command and error contracts. Start from these common commands:
 
 - `0 fix` formats the repository.
 - `0 check <check>` runs a single focused check (see [checks and tests](zero/checks.md) for subcommands and test filters).
@@ -102,7 +102,7 @@ When starting or resuming authorized mutating project work, run `jj status`, run
 
 The current project's owned mutable subgraph is the boundary for history mutation; use `wip:` descriptions until preparing the final commit message, never rewrite immutable or unrelated changes, and return `@` to the intended project tip after any temporary `jj edit`. Moving a bookmark is local, whereas pushing or force-pushing a remote bookmark is an external effect that requires operator authority for the named target and effect. Operation recovery (`jj undo`, `jj redo`, and `jj op restore`) cannot restore ignored files, unsnapshotted edits, or external effects.
 
-The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for project state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch. Projects store per-project working documents, scripts, and data under `.tmp/<project-name>/` and register file references and required reading with `0 proj ref` under [project references](proj/refs.md).
+The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for project state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch. Projects store per-project working documents, scripts, and data under `.tmp/<project-name>/` and attach file references and required reading on `charter`, `stage`, and `task` records under [project records](proj/records/README.md).
 
 Published text must describe repository-portable behaviour and workflow, not the current state of in-progress project work, planning, or temporary artifacts. Under [documentation standards](doc/README.md), published surfaces stand on their own; keep project state in the [project system](proj/README.md).
 
