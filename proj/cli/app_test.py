@@ -3,9 +3,12 @@ from __future__ import annotations
 import base64
 import json
 import sqlite3
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import click
+import pytest
 from click.testing import CliRunner
 
 from proj.cli import project_group
@@ -22,8 +25,34 @@ from proj.storage import (
   kinds_db_path,
   load_task_kinds,
 )
+from proj.storage.tst import ram_tempdir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def shm_root() -> Iterator[Path]:
+  with ram_tempdir(prefix='proj-cli-test-') as root:
+    yield root
+
+
+def _install_clock(
+  monkeypatch: pytest.MonkeyPatch, start: int = 1000
+) -> None:
+  tick = start
+
+  def fake_time() -> float:
+    nonlocal tick
+    current = tick
+    tick += 1
+    return float(current)
+
+  monkeypatch.setattr(time, 'time', fake_time)
+
+
+def _invoke(root: Path, *args: str) -> tuple[int, str, str]:
+  res = CliRunner().invoke(project_group, ['--root', str(root), *args])
+  return res.exit_code, res.stdout, res.stderr
 
 
 def _walk_command_paths(
@@ -39,18 +68,16 @@ def _walk_command_paths(
   return paths
 
 
-def test_help_structural_sweep_across_all_commands(tmp_path: Path) -> None:
-  runner = CliRunner()
+def test_help_structural_sweep_across_all_commands(shm_root: Path) -> None:
   all_paths = _walk_command_paths(project_group)
   assert len(all_paths) >= 40
 
+  outputs: dict[tuple[str, ...], str] = {}
   for path in all_paths:
-    res = runner.invoke(
-      project_group, ['--root', str(tmp_path), *path, '--help']
-    )
-    assert res.exit_code == 0, f'Failed --help on {path}: {res.output}'
-    # Every Docs: pointer in --help must resolve to a real repo file.
-    for line in res.output.splitlines():
+    code, out, _ = _invoke(shm_root, *path, '--help')
+    assert code == 0, f'Failed --help on {path}: {out}'
+    outputs[path] = out
+    for line in out.splitlines():
       stripped = line.strip()
       if stripped.startswith('Docs: '):
         doc_rel = stripped.removeprefix('Docs: ').strip()
@@ -58,21 +85,16 @@ def test_help_structural_sweep_across_all_commands(tmp_path: Path) -> None:
           f'Broken Docs pointer on {path}: {doc_rel}'
         )
 
-  # Sweeping --help across the CLI must not create .tmp/.proj.sqlite3.
-  assert not kinds_db_path(tmp_path).exists()
+  assert not kinds_db_path(shm_root).exists()
 
-  # Root help preserves the 3 sections.
-  root_help = runner.invoke(
-    project_group, ['--root', str(tmp_path), '--help']
+  root_out = outputs[()]
+  assert (
+    'Project commands:' in root_out
+    and 'Work records:' in root_out
+    and 'Ledger records:' in root_out
   )
-  assert 'Project commands:' in root_help.output
-  assert 'Work records:' in root_help.output
-  assert 'Ledger records:' in root_help.output
 
-  # Live schema limits appear in generated --help options.
-  task_create_help = runner.invoke(
-    project_group, ['--root', str(tmp_path), 'task', 'create', '--help']
-  ).output
+  task_create_help = outputs[('task', 'create')]
   for expected in (
     f'<={NAME_MAX_LEN} chars',
     f'<={DETAILS_MAX_LEN} chars',
@@ -83,18 +105,11 @@ def test_help_structural_sweep_across_all_commands(tmp_path: Path) -> None:
   ):
     assert expected in task_create_help
 
-  block_help = runner.invoke(
-    project_group, ['--root', str(tmp_path), 'task', 'block', '--help']
-  ).output
-  assert f'<={LEDGER_MAX_LEN} chars' in block_help
+  assert f'<={LEDGER_MAX_LEN} chars' in outputs[('task', 'block')]
 
-  # Every gated/side-effect verb in RECORD_SPECS reports it in --help.
   for rec_name, spec in RECORD_SPECS.items():
     for verb in spec.verbs:
-      out = runner.invoke(
-        project_group,
-        ['--root', str(tmp_path), rec_name, verb.name, '--help'],
-      ).output
+      out = outputs[(rec_name, verb.name)]
       if verb.gate:
         assert 'Requires:' in out, (
           f'Missing Requires on {rec_name} {verb.name}'
@@ -105,18 +120,15 @@ def test_help_structural_sweep_across_all_commands(tmp_path: Path) -> None:
         )
 
 
-def test_help_reflects_live_task_kinds_readonly(tmp_path: Path) -> None:
-  runner = CliRunner()
+def test_help_reflects_live_task_kinds_readonly(shm_root: Path) -> None:
   for sub in (('task', 'create'), ('task', 'update'), ('task', 'list')):
-    out = runner.invoke(
-      project_group, ['--root', str(tmp_path), *sub, '--help']
-    ).output
+    _, out, _ = _invoke(shm_root, *sub, '--help')
     for kind in DEFAULT_KIND_NAMES:
       assert kind in out
-  assert not kinds_db_path(tmp_path).exists()
+  assert not kinds_db_path(shm_root).exists()
 
-  load_task_kinds(tmp_path)
-  conn = sqlite3.connect(kinds_db_path(tmp_path))
+  load_task_kinds(shm_root)
+  conn = sqlite3.connect(kinds_db_path(shm_root))
   try:
     with conn:
       conn.execute(
@@ -126,237 +138,296 @@ def test_help_reflects_live_task_kinds_readonly(tmp_path: Path) -> None:
     conn.close()
 
   for sub in (('task', 'create'), ('task', 'update'), ('task', 'list')):
-    out = runner.invoke(
-      project_group, ['--root', str(tmp_path), *sub, '--help']
-    ).output
+    _, out, _ = _invoke(shm_root, *sub, '--help')
     assert 'spike' in out
 
 
-def test_overflow_and_non_positive_integers_exit_1_cleanly(
-  tmp_path: Path,
+@pytest.mark.parametrize(
+  ('argv', 'expected_err'),
+  [
+    (
+      ['stage', 'show', 'demo', '0'],
+      'Error: Stage id must be a positive integer (got 0)\n',
+    ),
+    (
+      ['stage', 'show', 'demo', '--', '-1'],
+      'Error: Stage id must be a positive integer (got -1)\n',
+    ),
+    (
+      ['stage', 'show', 'demo', str(1 << 80)],
+      f'Error: Stage id exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+    (
+      ['task', 'show', 'demo', str(1 << 80), '--json'],
+      f'Error: Task id exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+    (
+      ['task', 'list', 'demo', '--stage', '0'],
+      'Error: Stage id must be a positive integer (got 0)\n',
+    ),
+    (
+      ['task', 'list', 'demo', '--stage', str(1 << 80)],
+      f'Error: Stage id exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+    (
+      ['task', 'history', 'demo', '1', '--limit', '0'],
+      'Error: Limit must be a positive integer (got 0)\n',
+    ),
+    (
+      ['task', 'history', 'demo', '1', '--limit', str(1 << 80)],
+      f'Error: Limit exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+    (
+      ['log', 'list', 'demo', '--limit', '0'],
+      'Error: Limit must be a positive integer (got 0)\n',
+    ),
+    (
+      ['log', 'list', 'demo', '--limit', '-3'],
+      'Error: Limit must be a positive integer (got -3)\n',
+    ),
+    (
+      ['log', 'list', 'demo', '--limit', str(1 << 80)],
+      f'Error: Limit exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+    (
+      ['log', 'list', 'demo', '--task', '0'],
+      'Error: Task id must be a positive integer (got 0)\n',
+    ),
+    (
+      ['decision', 'list', 'demo', '--limit', '0'],
+      'Error: Limit must be a positive integer (got 0)\n',
+    ),
+    (
+      ['evidence', 'list', 'demo', '--limit', '0'],
+      'Error: Limit must be a positive integer (got 0)\n',
+    ),
+    (
+      ['goal', 'text', 'demo', '0'],
+      'Error: Goal id must be a positive integer (got 0)\n',
+    ),
+    (
+      ['goal', 'copy', 'demo', str(1 << 80)],
+      f'Error: Goal id exceeds SQLite 64-bit integer range '
+      f'(got {1 << 80})\n',
+    ),
+  ],
+)
+def test_cli_rejects_non_positive_and_overflow_integers(
+  shm_root: Path, argv: list[str], expected_err: str
 ) -> None:
-  runner = CliRunner()
-  assert (
-    runner.invoke(
-      project_group, ['--root', str(tmp_path), 'create', 'demo']
-    ).exit_code
-    == 0
+  assert _invoke(shm_root, 'create', 'demo')[0] == 0
+  assert _invoke(shm_root, *argv) == (1, '', expected_err)
+
+
+def test_cli_click_parse_error_exits_2(shm_root: Path) -> None:
+  assert _invoke(shm_root, 'stage', 'show', 'demo', 'abc') == (
+    2,
+    '',
+    'Usage: proj stage show [OPTIONS] PROJECT STAGE_ID\n'
+    "Try 'proj stage show --help' for help.\n\n"
+    "Error: Invalid value for 'STAGE_ID': 'abc' is not a valid integer.\n",
   )
-  cases = [
-    ['stage', 'show', 'demo', '0'],
-    ['stage', 'show', 'demo', '--', '-1'],
-    ['stage', 'show', 'demo', str(1 << 80)],
-    ['task', 'show', 'demo', str(1 << 80), '--json'],
-    ['task', 'list', 'demo', '--stage', '0'],
-    ['task', 'list', 'demo', '--stage', str(1 << 80)],
-    ['task', 'history', 'demo', '1', '--limit', '0'],
-    ['task', 'history', 'demo', '1', '--limit', str(1 << 80)],
-    ['log', 'list', 'demo', '--limit', '0'],
-    ['log', 'list', 'demo', '--limit', '-3'],
-    ['log', 'list', 'demo', '--limit', str(1 << 80)],
-    ['log', 'list', 'demo', '--task', '0'],
-    ['decision', 'list', 'demo', '--limit', '0'],
-    ['evidence', 'list', 'demo', '--limit', '0'],
-    ['goal', 'text', 'demo', '0'],
-    ['goal', 'copy', 'demo', str(1 << 80)],
-  ]
-  for argv in cases:
-    res = runner.invoke(project_group, ['--root', str(tmp_path), *argv])
-    assert res.exit_code == 1, f'Expected exit 1 for {argv}: {res.stderr}'
-    assert res.stdout == ''
-    assert res.stderr.startswith('Error: ')
-    msg = res.stderr.removeprefix('Error: ').strip()
-    assert msg and msg[0].isupper()
-
-  # Click parse/type errors exit 2 on stderr.
-  bad_type = runner.invoke(
-    project_group,
-    ['--root', str(tmp_path), 'stage', 'show', 'demo', 'abc'],
-  )
-  assert bad_type.exit_code == 2
-  assert bad_type.stdout == ''
-  assert bad_type.stderr != ''
 
 
-def test_end_to_end_cli_lifecycle_noop_effects_replace_and_errors(
-  tmp_path: Path,
+def test_cli_create_validation_replace_and_archive(
+  shm_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  runner = CliRunner()
+  _install_clock(monkeypatch, start=1000)
 
-  def run(*args: str) -> tuple[int, str, str]:
-    res = runner.invoke(project_group, ['--root', str(tmp_path), *args])
-    return res.exit_code, res.stdout, res.stderr
-
-  # Validation failure on create leaves no database behind.
-  code, out, err = run(
-    'create', 'badproj', '--details', 'x' * (DETAILS_MAX_LEN + 1)
+  assert _invoke(
+    shm_root,
+    'create',
+    'badproj',
+    '--details',
+    'x' * (DETAILS_MAX_LEN + 1),
+  ) == (
+    1,
+    '',
+    f'Error: Details exceeds limit of {DETAILS_MAX_LEN} characters '
+    f'(got {DETAILS_MAX_LEN + 1})\n',
   )
-  assert code == 1
-  assert out == ''
-  assert err.startswith('Error: Details exceeds limit')
-  assert not (tmp_path / '.tmp' / 'badproj.sqlite3').exists()
+  assert not (shm_root / '.tmp' / 'badproj.sqlite3').exists()
 
-  code, out, err = run('create', 'demo', '--details', 'Line 1\nLine 2')
-  assert code == 0, err
-  assert 'Created demo:' in out
+  db_path = shm_root / '.tmp' / 'demo.sqlite3'
+  assert _invoke(
+    shm_root, 'create', 'demo', '--details', 'Line 1\nLine 2'
+  ) == (0, f'Created demo: {db_path}\n', '')
 
-  # --replace archives previous project and reports it in text and JSON.
-  code, out, err = run(
-    'create', 'demo', '--details', 'Fresh', '--replace', '--json'
+  code, out, err = _invoke(
+    shm_root, 'create', 'demo', '--details', 'Fresh', '--replace', '--json'
   )
-  assert code == 0, err
-  rep = json.loads(out)
-  assert rep['archive_path'] is not None
-  assert rep['archive_dir'] is not None
+  assert (code, err) == (0, '')
+  assert json.loads(out) == {
+    'name': 'demo',
+    'path': str(db_path),
+    'archive_path': str(
+      shm_root / '.tmp' / 'archive' / 'demo-1002.sqlite3'
+    ),
+    'archive_dir': str(shm_root / '.tmp' / 'archive' / 'demo-1002'),
+  }
 
-  # No-op charter update (no flags and identical details).
-  code, out, _ = run('charter', 'update', 'demo')
-  assert code == 0
-  assert out.strip() == 'Charter: unchanged'
-  code, out, _ = run('charter', 'update', 'demo', '--details', ' Fresh ')
-  assert code == 0
-  assert out.strip() == 'Charter: unchanged'
-
-  # Create two stages and two tasks; test displacement effects in JSON.
-  assert run('stage', 'create', 'demo', '--name', 'S1')[0] == 0
-  assert run('stage', 'create', 'demo', '--name', 'S2')[0] == 0
-  assert (
-    run(
-      'task',
-      'create',
-      'demo',
-      '--stage',
-      '1',
-      '--kind',
-      'build',
-      '--name',
-      'T1',
-      '--tag',
-      'v2',
-    )[0]
-    == 0
-  )
-  assert (
-    run(
-      'task',
-      'create',
-      'demo',
-      '--stage',
-      '2',
-      '--kind',
-      'build',
-      '--name',
-      'T2',
-    )[0]
-    == 0
+  assert _invoke(shm_root, 'archive', 'demo') == (
+    0,
+    f'Archived demo: {shm_root / ".tmp" / "archive" / "demo-1003.sqlite3"}'
+    f' (+ {shm_root / ".tmp" / "archive" / "demo-1003"})\n',
+    '',
   )
 
-  code, out, _ = run('task', 'activate', 'demo', '1')
-  assert code == 0
-  assert out.strip() == 'Task 1: active\nStage 1: active (was queued)'
 
-  code, out, _ = run('task', 'activate', 'demo', '2', '--json')
-  assert code == 0
-  act2 = json.loads(out)
-  assert act2['changed'] is True
-  assert act2['effects'] == [
-    {'record': 'task', 'id': 1, 'from': 'active', 'to': 'queued'},
-    {'record': 'stage', 'id': 1, 'from': 'active', 'to': 'queued'},
-    {'record': 'stage', 'id': 2, 'from': 'queued', 'to': 'active'},
-  ]
+def test_cli_mutations_noop_effects_clear_and_goal_commands(
+  shm_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  _install_clock(monkeypatch, start=2000)
+  assert _invoke(shm_root, 'create', 'demo', '--details', 'Fresh')[0] == 0
 
-  # Repeated activate is a no-op.
-  code, out, _ = run('task', 'activate', 'demo', '2', '--json')
-  assert code == 0
-  noop_data = json.loads(out)
-  assert noop_data['changed'] is False
-  assert noop_data['effects'] == []
-
-  # Clear flags and conflict checks.
-  code, out, err = run(
-    'task', 'update', 'demo', '1', '--tag', 'x', '--clear-tags'
+  assert _invoke(shm_root, 'charter', 'update', 'demo') == (
+    0,
+    'Charter: unchanged\n',
+    '',
   )
-  assert code == 1
-  assert out == ''
-  assert err.startswith('Error: Cannot pass both --tag and --clear-tags')
+  assert _invoke(
+    shm_root, 'charter', 'update', 'demo', '--details', ' Fresh '
+  ) == (0, 'Charter: unchanged\n', '')
 
-  code, out, _ = run('task', 'update', 'demo', '1', '--clear-tags')
-  assert code == 0
-  assert out.strip() == 'Task 1: queued'
+  assert _invoke(shm_root, 'stage', 'create', 'demo', '--name', 'S1') == (
+    0,
+    'Stage 1: queued\n',
+    '',
+  )
+  assert _invoke(shm_root, 'stage', 'create', 'demo', '--name', 'S2') == (
+    0,
+    'Stage 2: queued\n',
+    '',
+  )
+  assert _invoke(
+    shm_root,
+    'task',
+    'create',
+    'demo',
+    '--stage',
+    '1',
+    '--kind',
+    'build',
+    '--name',
+    'T1',
+    '--tag',
+    'v2',
+  ) == (0, 'Task 1: queued\n', '')
+  assert _invoke(
+    shm_root,
+    'task',
+    'create',
+    'demo',
+    '--stage',
+    '2',
+    '--kind',
+    'build',
+    '--name',
+    'T2',
+  ) == (0, 'Task 2: queued\n', '')
 
-  # Goal lifecycle, no-op omits harness-sync reminder, text & OSC 52 copy.
-  code, out, _ = run('goal', 'create', 'demo', '--text', 'Ship v2')
-  assert code == 0
-  assert 'Goal 1: queued' in out
-  assert '0 proj goal text demo 1' in out
+  assert _invoke(shm_root, 'task', 'activate', 'demo', '1') == (
+    0,
+    'Task 1: active\nStage 1: active (was queued)\n',
+    '',
+  )
 
-  code, out, _ = run('goal', 'queue', 'demo', '1')
-  assert code == 0
-  assert out.strip() == 'Goal 1: queued (unchanged)'
-  assert 'harness' not in out
+  code, out, err = _invoke(
+    shm_root, 'task', 'activate', 'demo', '2', '--json'
+  )
+  assert (code, err) == (0, '')
+  assert json.loads(out) == {
+    'id': 2,
+    'stage_id': 2,
+    'kind': 'build',
+    'name': 'T2',
+    'details': None,
+    'status': 'active',
+    'block_reason': None,
+    'depends_on': [],
+    'tags': [],
+    'reading': [],
+    'ref': [],
+    'created_at': 2004,
+    'updated_at': 2006,
+    'changed': True,
+    'effects': [
+      {'record': 'task', 'id': 1, 'from': 'active', 'to': 'queued'},
+      {'record': 'stage', 'id': 1, 'from': 'active', 'to': 'queued'},
+      {'record': 'stage', 'id': 2, 'from': 'queued', 'to': 'active'},
+    ],
+  }
 
-  code, out, _ = run('goal', 'text', 'demo', '1')
-  assert code == 0
-  assert out == 'Ship v2\n'
+  code, out, err = _invoke(
+    shm_root, 'task', 'activate', 'demo', '2', '--json'
+  )
+  assert (code, err) == (0, '')
+  assert json.loads(out) == {
+    'id': 2,
+    'stage_id': 2,
+    'kind': 'build',
+    'name': 'T2',
+    'details': None,
+    'status': 'active',
+    'block_reason': None,
+    'depends_on': [],
+    'tags': [],
+    'reading': [],
+    'ref': [],
+    'created_at': 2004,
+    'updated_at': 2006,
+    'changed': False,
+    'effects': [],
+  }
 
-  code, out, _ = run('goal', 'copy', 'demo', '1')
-  assert code == 0
+  assert _invoke(
+    shm_root, 'task', 'update', 'demo', '1', '--tag', 'x', '--clear-tags'
+  ) == (1, '', 'Error: Cannot pass both --tag and --clear-tags\n')
+  assert _invoke(
+    shm_root, 'task', 'update', 'demo', '1', '--clear-tags'
+  ) == (0, 'Task 1: queued\n', '')
+
+  assert _invoke(
+    shm_root, 'goal', 'create', 'demo', '--text', 'Ship v2'
+  ) == (
+    0,
+    'Goal 1: queued\n'
+    'Project plane only; sync the harness goal with '
+    '0 proj goal text demo 1 or 0 proj goal copy demo 1.\n',
+    '',
+  )
+  assert _invoke(shm_root, 'goal', 'queue', 'demo', '1') == (
+    0,
+    'Goal 1: queued (unchanged)\n',
+    '',
+  )
+  assert _invoke(shm_root, 'goal', 'text', 'demo', '1') == (
+    0,
+    'Ship v2\n',
+    '',
+  )
   expected_b64 = base64.b64encode(b'Ship v2').decode('ascii')
-  assert out == f'\x1b]52;c;{expected_b64}\x07'
-
-  # Ledger records + handoff + archive.
-  assert (
-    run('log', 'create', 'demo', '--task', '2', '--details', 'Log 1')[0]
-    == 0
-  )
-  assert (
-    run(
-      'decision',
-      'create',
-      'demo',
-      '--result',
-      'Dec 1',
-      '--rationale',
-      'Why',
-    )[0]
-    == 0
-  )
-  assert (
-    run(
-      'evidence',
-      'create',
-      'demo',
-      '--process',
-      'Test',
-      '--result',
-      'Pass',
-    )[0]
-    == 0
+  assert _invoke(shm_root, 'goal', 'copy', 'demo', '1') == (
+    0,
+    f'\x1b]52;c;{expected_b64}\x07',
+    '',
   )
 
-  code, out, _ = run('handoff', 'demo')
-  assert code == 0
-  assert 'Project: demo' in out
-  assert 'Active task (2, build, stage 2): T2' in out
-  assert 'Open goal (1, queued):' in out
 
-  code, out, _ = run('archive', 'demo')
-  assert code == 0
-  assert 'Archived demo:' in out
-
-
-def test_cli_read_views_show_list_history_and_handoff_json_text(
-  tmp_path: Path,
+def test_cli_views_show_list_history_and_handoff_text_and_json(
+  shm_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-  (tmp_path / 'guide.md').write_text('guide', encoding='utf-8')
-  runner = CliRunner()
-
-  def run(*args: str) -> tuple[int, str, str]:
-    res = runner.invoke(project_group, ['--root', str(tmp_path), *args])
-    return res.exit_code, res.stdout, res.stderr
+  _install_clock(monkeypatch, start=3000)
+  (shm_root / 'guide.md').write_text('guide', encoding='utf-8')
 
   assert (
-    run(
+    _invoke(
+      shm_root,
       'create',
       'vtest',
       '--details',
@@ -368,7 +439,8 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     == 0
   )
   assert (
-    run(
+    _invoke(
+      shm_root,
       'stage',
       'create',
       'vtest',
@@ -380,7 +452,8 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     == 0
   )
   assert (
-    run(
+    _invoke(
+      shm_root,
       'task',
       'create',
       'vtest',
@@ -397,13 +470,21 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     )[0]
     == 0
   )
-  assert run('task', 'activate', 'vtest', '1')[0] == 0
+  assert _invoke(shm_root, 'task', 'activate', 'vtest', '1')[0] == 0
   assert (
-    run('goal', 'create', 'vtest', '--text', 'Goal line 1\nGoal line 2')[0]
+    _invoke(
+      shm_root,
+      'goal',
+      'create',
+      'vtest',
+      '--text',
+      'Goal line 1\nGoal line 2',
+    )[0]
     == 0
   )
   assert (
-    run(
+    _invoke(
+      shm_root,
       'log',
       'create',
       'vtest',
@@ -415,7 +496,8 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     == 0
   )
   assert (
-    run(
+    _invoke(
+      shm_root,
       'decision',
       'create',
       'vtest',
@@ -427,7 +509,8 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     == 0
   )
   assert (
-    run(
+    _invoke(
+      shm_root,
       'decision',
       'create',
       'vtest',
@@ -438,9 +521,10 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     )[0]
     == 0
   )
-  assert run('decision', 'cancel', 'vtest', '2')[0] == 0
+  assert _invoke(shm_root, 'decision', 'cancel', 'vtest', '2')[0] == 0
   assert (
-    run(
+    _invoke(
+      shm_root,
       'evidence',
       'create',
       'vtest',
@@ -452,57 +536,343 @@ def test_cli_read_views_show_list_history_and_handoff_json_text(
     == 0
   )
 
-  # All 7 show commands (text + JSON) print full multiline fields.
-  for argv, expected in (
-    (['charter', 'show', 'vtest'], 'Charter line 2'),
-    (['stage', 'show', 'vtest', '1'], 'S1 line 2'),
-    (['task', 'show', 'vtest', '1'], 'T1 line 2'),
-    (['goal', 'show', 'vtest', '1'], 'Goal line 2'),
-    (['log', 'show', 'vtest', '1'], 'Log line 2'),
-    (['decision', 'show', 'vtest', '1'], 'Rat full'),
-    (['evidence', 'show', 'vtest', '1'], 'Proc full'),
-  ):
-    code, out, err = run(*argv)
-    assert code == 0, err
-    assert expected in out
-    code_j, out_j, err_j = run(*argv, '--json')
-    assert code_j == 0, err_j
-    assert isinstance(json.loads(out_j), dict)
-
-  # List commands show first line + ellipsis; filters and JSON work.
-  code, out, _ = run('stage', 'list', 'vtest', '--ready')
-  assert code == 0 and 'S1 line 1…' in out
-  code, out, _ = run('task', 'list', 'vtest', '--tag', 'views', '--ready')
-  assert code == 0 and 'Task 1' in out
-  code, out, _ = run('goal', 'list', 'vtest')
-  assert code == 0 and 'Goal line 1…' in out
-  code, out, _ = run('log', 'list', 'vtest', '--task', '1')
-  assert code == 0 and 'Log line 1…' in out
-  code, out, _ = run('decision', 'list', 'vtest', '--json')
-  assert code == 0
-  dec_rows = json.loads(out)
-  assert len(dec_rows) == 2 and dec_rows[0]['id'] == 2
-  code, out, _ = run('evidence', 'list', 'vtest', '--status', 'active')
-  assert code == 0 and 'Ev line 1…' in out
-
-  # Handoff excludes cancelled decision 2 while showing active decision 1.
-  code, out, _ = run('handoff', 'vtest')
-  assert code == 0
-  assert 'Charter line 2' in out
-  assert 'Dec line 2' in out
-  assert 'Cancelled dec' not in out
-  assert 'guide.md' in out
-  code_j, out_j, _ = run('handoff', 'vtest', '--json')
-  assert code_j == 0
-  h_data = json.loads(out_j)
-  assert h_data['total_decisions'] == 1
-  assert (
-    len(h_data['reading']) == 1 and h_data['reading'][0]['status'] == 'ok'
+  assert _invoke(shm_root, 'charter', 'show', 'vtest') == (
+    0,
+    'Details:\n'
+    '  Charter line 1\n'
+    '  Charter line 2\n'
+    'Created: 3000\n'
+    'Updated: 3000\n'
+    '\n'
+    'Required reading:\n'
+    'Level    Status  Path      Reason\n'
+    '-------  ------  --------  ----------\n'
+    'charter  ok      guide.md  Core guide\n',
+    '',
+  )
+  assert _invoke(shm_root, 'stage', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Name: Stage 1\n'
+    'Status: active\n'
+    'Ready: yes\n'
+    'Deps: -\n'
+    'Details:\n'
+    '  S1 line 1\n'
+    '  S1 line 2\n'
+    'Created: 3001\n'
+    'Updated: 3003\n'
+    '\n'
+    'Required reading:\n'
+    'Level    Status  Path      Reason\n'
+    '-------  ------  --------  ----------\n'
+    'charter  ok      guide.md  Core guide\n'
+    '\n'
+    'Tasks:\n'
+    'ID  Stage  Kind   Status  Ready  Deps  Tags   Name\n'
+    '--  -----  -----  ------  -----  ----  -----  ------\n'
+    '1   1      build  active  yes    -     views  Task 1\n',
+    '',
+  )
+  assert _invoke(shm_root, 'task', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Stage: 1\n'
+    'Kind: build\n'
+    'Name: Task 1\n'
+    'Status: active\n'
+    'Ready: yes\n'
+    'Deps: -\n'
+    'Tags: views\n'
+    'Blocker: -\n'
+    'Details:\n'
+    '  T1 line 1\n'
+    '  T1 line 2\n'
+    'Created: 3002\n'
+    'Updated: 3003\n'
+    '\n'
+    'Required reading:\n'
+    'Level    Status  Path      Reason\n'
+    '-------  ------  --------  ----------\n'
+    'charter  ok      guide.md  Core guide\n'
+    '\n'
+    'Active logs:\n'
+    '  Log 1 (3005):\n'
+    '    Log line 1\n'
+    '    Log line 2\n',
+    '',
+  )
+  assert _invoke(shm_root, 'goal', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Status: queued\n'
+    'Blocker: -\n'
+    'Text:\n'
+    '  Goal line 1\n'
+    '  Goal line 2\n'
+    'Created: 3004\n'
+    'Updated: 3004\n',
+    '',
+  )
+  assert _invoke(shm_root, 'log', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Task: 1\n'
+    'Status: active\n'
+    'Details:\n'
+    '  Log line 1\n'
+    '  Log line 2\n'
+    'Created: 3005\n'
+    'Updated: 3005\n',
+    '',
+  )
+  assert _invoke(shm_root, 'decision', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Status: active\n'
+    'Result:\n'
+    '  Dec line 1\n'
+    '  Dec line 2\n'
+    'Rationale: Rat full\n'
+    'Created: 3006\n'
+    'Updated: 3006\n',
+    '',
+  )
+  assert _invoke(shm_root, 'evidence', 'show', 'vtest', '1') == (
+    0,
+    'ID: 1\n'
+    'Status: active\n'
+    'Process: Proc full\n'
+    'Result:\n'
+    '  Ev line 1\n'
+    '  Ev line 2\n'
+    'Created: 3009\n'
+    'Updated: 3009\n',
+    '',
   )
 
-  # History command (text + JSON) reflects status transition on decision 2.
-  code, out, _ = run('decision', 'history', 'vtest', '2')
-  assert code == 0 and 'status: active' in out
-  code_j, out_j, _ = run('decision', 'history', 'vtest', '2', '--json')
-  assert code_j == 0
-  assert json.loads(out_j)['items'][0]['previous'] == {'status': 'active'}
+  assert _invoke(shm_root, 'stage', 'list', 'vtest', '--ready') == (
+    0,
+    'ID  Status  Ready  Deps  Name     Details\n'
+    '--  ------  -----  ----  -------  ----------\n'
+    '1   active  yes    -     Stage 1  S1 line 1…\n',
+    '',
+  )
+  assert _invoke(
+    shm_root, 'task', 'list', 'vtest', '--tag', 'views', '--ready'
+  ) == (
+    0,
+    'ID  Stage  Kind   Status  Ready  Deps  Tags   Name\n'
+    '--  -----  -----  ------  -----  ----  -----  ------\n'
+    '1   1      build  active  yes    -     views  Task 1\n',
+    '',
+  )
+  assert _invoke(shm_root, 'goal', 'list', 'vtest') == (
+    0,
+    'ID  Status  Text          Blocker\n'
+    '--  ------  ------------  -------\n'
+    '1   queued  Goal line 1…  -\n',
+    '',
+  )
+  assert _invoke(shm_root, 'log', 'list', 'vtest', '--task', '1') == (
+    0,
+    'ID  Task  Status  Updated  Details\n'
+    '--  ----  ------  -------  -----------\n'
+    '1   1     active  3005     Log line 1…\n',
+    '',
+  )
+  code, out, err = _invoke(shm_root, 'decision', 'list', 'vtest', '--json')
+  assert (code, err) == (0, '')
+  assert json.loads(out) == [
+    {
+      'id': 2,
+      'result': 'Cancelled dec',
+      'rationale': 'Old',
+      'status': 'cancelled',
+      'created_at': 3007,
+      'updated_at': 3008,
+    },
+    {
+      'id': 1,
+      'result': 'Dec line 1\nDec line 2',
+      'rationale': 'Rat full',
+      'status': 'active',
+      'created_at': 3006,
+      'updated_at': 3006,
+    },
+  ]
+  assert _invoke(
+    shm_root, 'evidence', 'list', 'vtest', '--status', 'active'
+  ) == (
+    0,
+    'ID  Status  Updated  Result\n'
+    '--  ------  -------  ----------\n'
+    '1   active  3009     Ev line 1…\n',
+    '',
+  )
+
+  assert _invoke(shm_root, 'handoff', 'vtest') == (
+    0,
+    'Project: vtest\n'
+    'Charter:\n'
+    '  Charter line 1\n'
+    '  Charter line 2\n'
+    '\n'
+    'Open goal (1, queued):\n'
+    '  Text:\n'
+    '    Goal line 1\n'
+    '    Goal line 2\n'
+    '\n'
+    'Active stage (1): Stage 1\n'
+    '  Deps: -\n'
+    '  Details:\n'
+    '    S1 line 1\n'
+    '    S1 line 2\n'
+    '\n'
+    'Active task (1, build, stage 1): Task 1\n'
+    '  Deps: -\n'
+    '  Tags: views\n'
+    '  Details:\n'
+    '    T1 line 1\n'
+    '    T1 line 2\n'
+    '\n'
+    'Required reading:\n'
+    'Level    Status  Path      Reason\n'
+    '-------  ------  --------  ----------\n'
+    'charter  ok      guide.md  Core guide\n'
+    '\n'
+    'Active logs:\n'
+    '  Log 1 (task 1, 3005):\n'
+    '    Log line 1\n'
+    '    Log line 2\n'
+    '\n'
+    'Active decisions:\n'
+    '  Decision 1 (3006):\n'
+    '    Dec line 1\n'
+    '    Dec line 2\n'
+    'Rationale omitted; run 0 proj decision show vtest ID\n'
+    '\n'
+    'Active evidence:\n'
+    '  Evidence 1 (3009):\n'
+    '    Ev line 1\n'
+    '    Ev line 2\n'
+    'Process omitted; run 0 proj evidence show vtest ID\n',
+    '',
+  )
+
+  code_j, out_j, err_j = _invoke(shm_root, 'handoff', 'vtest', '--json')
+  assert (code_j, err_j) == (0, '')
+  assert json.loads(out_j) == {
+    'project': 'vtest',
+    'charter': {
+      'id': 1,
+      'details': 'Charter line 1\nCharter line 2',
+      'reading': [{'path': 'guide.md', 'reason': 'Core guide'}],
+      'ref': [],
+      'created_at': 3000,
+      'updated_at': 3000,
+    },
+    'open_goal': {
+      'id': 1,
+      'text': 'Goal line 1\nGoal line 2',
+      'status': 'queued',
+      'block_reason': None,
+      'created_at': 3004,
+      'updated_at': 3004,
+    },
+    'total_open_goals': 1,
+    'active_stage': {
+      'id': 1,
+      'name': 'Stage 1',
+      'details': 'S1 line 1\nS1 line 2',
+      'status': 'active',
+      'depends_on': [],
+      'reading': [],
+      'ref': [],
+      'created_at': 3001,
+      'updated_at': 3003,
+    },
+    'active_task': {
+      'id': 1,
+      'stage_id': 1,
+      'kind': 'build',
+      'name': 'Task 1',
+      'details': 'T1 line 1\nT1 line 2',
+      'status': 'active',
+      'block_reason': None,
+      'depends_on': [],
+      'tags': ['views'],
+      'reading': [],
+      'ref': [],
+      'created_at': 3002,
+      'updated_at': 3003,
+    },
+    'reading': [
+      {
+        'path': 'guide.md',
+        'reason': 'Core guide',
+        'level': 'charter',
+        'status': 'ok',
+      }
+    ],
+    'ref': [],
+    'blocked_tasks': [],
+    'total_blocked_tasks': 0,
+    'ready_tasks': [],
+    'total_ready_tasks': 0,
+    'ready_stages': [],
+    'total_ready_stages': 0,
+    'logs': [
+      {
+        'id': 1,
+        'task_id': 1,
+        'details': 'Log line 1\nLog line 2',
+        'status': 'active',
+        'created_at': 3005,
+        'updated_at': 3005,
+      }
+    ],
+    'total_logs': 1,
+    'decisions': [
+      {
+        'id': 1,
+        'result': 'Dec line 1\nDec line 2',
+        'rationale': 'Rat full',
+        'status': 'active',
+        'created_at': 3006,
+        'updated_at': 3006,
+      }
+    ],
+    'total_decisions': 1,
+    'evidence': [
+      {
+        'id': 1,
+        'process': 'Proc full',
+        'result': 'Ev line 1\nEv line 2',
+        'status': 'active',
+        'created_at': 3009,
+        'updated_at': 3009,
+      }
+    ],
+    'total_evidence': 1,
+  }
+
+  assert _invoke(shm_root, 'decision', 'history', 'vtest', '2') == (
+    0,
+    'Audit 1 (prior state at 3007):\n  status: active\n',
+    '',
+  )
+  code_h, out_h, err_h = _invoke(
+    shm_root, 'decision', 'history', 'vtest', '2', '--json'
+  )
+  assert (code_h, err_h) == (0, '')
+  assert json.loads(out_h) == {
+    'items': [
+      {
+        'audit_id': 1,
+        'updated_at': 3007,
+        'previous': {'status': 'active'},
+      }
+    ],
+    'has_more': False,
+  }

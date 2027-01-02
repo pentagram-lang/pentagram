@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
+
+import pytest
 
 from proj.storage import (
   DEFAULT_KIND_NAMES,
@@ -10,23 +13,30 @@ from proj.storage import (
   load_task_kinds,
   read_task_kinds_readonly,
 )
+from proj.storage.tst import ram_tempdir
+
+EXPECTED_DEFAULTS = tuple(sorted(DEFAULT_KIND_NAMES))
+
+
+@pytest.fixture
+def shm_root() -> Iterator[Path]:
+  with ram_tempdir(prefix='proj-kinds-test-') as root:
+    yield root
 
 
 def test_read_task_kinds_readonly_returns_defaults_without_writing(
-  tmp_path: Path,
+  shm_root: Path,
 ) -> None:
-  kinds = read_task_kinds_readonly(tmp_path)
-  assert kinds == tuple(sorted(DEFAULT_KIND_NAMES))
-  assert not (tmp_path / '.tmp').exists()
+  assert read_task_kinds_readonly(shm_root) == EXPECTED_DEFAULTS
+  assert not (shm_root / '.tmp').exists()
 
 
 def test_load_task_kinds_seeds_and_respects_direct_sql_edits(
-  tmp_path: Path,
+  shm_root: Path,
 ) -> None:
-  path = kinds_db_path(tmp_path)
-  assert path == tmp_path / '.tmp' / KINDS_DB_FILENAME
-  kinds = load_task_kinds(tmp_path)
-  assert kinds == tuple(sorted(DEFAULT_KIND_NAMES))
+  path = kinds_db_path(shm_root)
+  assert path == shm_root / '.tmp' / KINDS_DB_FILENAME
+  assert load_task_kinds(shm_root) == EXPECTED_DEFAULTS
   assert path.is_file()
 
   conn = sqlite3.connect(path)
@@ -43,24 +53,26 @@ def test_load_task_kinds_seeds_and_respects_direct_sql_edits(
   expected = tuple(
     sorted((set(DEFAULT_KIND_NAMES) - {'move'}) | {'spike'})
   )
-  assert load_task_kinds(tmp_path) == expected
-  assert read_task_kinds_readonly(tmp_path) == expected
+  assert load_task_kinds(shm_root) == expected
+  assert read_task_kinds_readonly(shm_root) == expected
 
 
-def test_read_task_kinds_readonly_falls_back_on_corrupt_or_symlink(
-  tmp_path: Path,
+def test_read_task_kinds_readonly_falls_back_on_corrupt_file(
+  shm_root: Path,
 ) -> None:
-  path = kinds_db_path(tmp_path)
+  path = kinds_db_path(shm_root)
   path.parent.mkdir(parents=True)
   path.write_text('not a sqlite db', encoding='utf-8')
-  assert read_task_kinds_readonly(tmp_path) == tuple(
-    sorted(DEFAULT_KIND_NAMES)
-  )
+  assert read_task_kinds_readonly(shm_root) == EXPECTED_DEFAULTS
 
-  path.unlink()
-  target = tmp_path / 'outside.sqlite3'
-  target.write_text('', encoding='utf-8')
-  path.symlink_to(target)
-  assert read_task_kinds_readonly(tmp_path) == tuple(
-    sorted(DEFAULT_KIND_NAMES)
-  )
+
+def test_read_task_kinds_readonly_falls_back_on_symlink(
+  shm_root: Path,
+) -> None:
+  repo = shm_root / 'repo'
+  outside = shm_root / 'outside.sqlite3'
+  outside.write_text('', encoding='utf-8')
+  path = kinds_db_path(repo)
+  path.parent.mkdir(parents=True)
+  path.symlink_to(outside)
+  assert read_task_kinds_readonly(repo) == EXPECTED_DEFAULTS
