@@ -295,13 +295,13 @@ def test_agy_preflight_rejects_skills_rules_mcp_and_plugins(
     ),
     f"AGY standalone MCP server 'srv' in {mcp_cfg} blocks launch "
     '(no persistent disable setting)',
-    f"AGY plugin 'p_enabled' ({p_enabled}) is enabled; "
-    f"set plugins['p_enabled'].enabled: false in {cfg_json}",
-    f"AGY plugin 'p_missing_key' override in {cfg_json} "
-    "must set plugins['p_missing_key'].enabled: false",
-    f"AGY plugin 'p_no_flag' ({p_no_flag}) must set "
-    f"plugins['p_no_flag'].enabled: false in {cfg_json} or disabled: true "
-    f'in {p_no_flag}',
+    f"AGY plugin 'p_enabled' ({p_enabled}) is enabled in {cfg_json} "
+    "(plugins['p_enabled'].enabled must be false)",
+    f"AGY plugin 'p_missing_key' override in {cfg_json} has "
+    "plugins['p_missing_key'].enabled=None (must be false)",
+    f"AGY plugin 'p_no_flag' ({p_no_flag}) is not disabled "
+    f"(requires plugins['p_no_flag'].enabled=false in {cfg_json} or "
+    f'disabled=true in {p_no_flag})',
   )
 
 

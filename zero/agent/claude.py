@@ -104,9 +104,8 @@ def _check_settings_files(
         saw_auto_memory_disabled = True
       else:
         findings.append(
-          f'Claude autoMemoryEnabled must be false in {path}; '
-          f'run bare `claude` in {resolved_root} and use `/memory`, '
-          f'or set `"autoMemoryEnabled": false` in {path}'
+          f'Claude autoMemoryEnabled is {auto_mem!r} in {path} '
+          '(must be false)'
         )
 
     if 'enabledPlugins' in data:
@@ -119,18 +118,14 @@ def _check_settings_files(
         for name, enabled in sorted(plugins.items()):
           if enabled is not False:
             findings.append(
-              f'Claude plugin {name!r} is enabled in {path}; '
-              f'run bare `claude` in {resolved_root} and use `/plugin`, '
-              f'or set `enabledPlugins[{name!r}]` to `false` in {path}'
+              f'Claude plugin {name!r} is enabled in {path} '
+              f'(enabledPlugins[{name!r}] must be false)'
             )
 
   if not saw_auto_memory_disabled:
-    user_settings = home / '.claude' / 'settings.json'
     findings.append(
-      'Claude autoMemoryEnabled must be set to false in at least one '
-      f'loaded settings file; run bare `claude` in {resolved_root} and '
-      f'use `/memory`, or set `"autoMemoryEnabled": false` in '
-      f'{user_settings}'
+      'Claude autoMemoryEnabled is not set to false in any loaded '
+      'settings file'
     )
   return findings
 
@@ -178,7 +173,6 @@ def _check_ambient_claude_files(home: Path) -> list[str]:
 def _check_top_level_mcp(
   claude_json: dict[str, object],
   claude_json_path: Path,
-  resolved_root: Path,
 ) -> list[str]:
   findings: list[str] = []
 
@@ -191,10 +185,8 @@ def _check_top_level_mcp(
     else:
       for name in sorted(enabled_top):
         findings.append(
-          f'Claude top-level MCP server {name!r} is enabled in '
-          f'{claude_json_path}; run bare `claude` in {resolved_root} and '
-          f'use `/mcp`, or remove {name!r} from `enabledMcpServers` in '
-          f'{claude_json_path}'
+          f'Claude top-level MCP server {name!r} is listed in '
+          f'enabledMcpServers in {claude_json_path} (must be empty)'
         )
 
   disabled_top: list[str] | None = []
@@ -217,10 +209,8 @@ def _check_top_level_mcp(
       for name in sorted(mcp_top):
         if name not in disabled_set:
           findings.append(
-            f'Claude top-level MCP server {name!r} must be listed in '
-            f'disabledMcpServers in {claude_json_path}; run bare `claude` '
-            f'in {resolved_root} and use `/mcp`, or add {name!r} to '
-            f'`disabledMcpServers` in {claude_json_path}'
+            f'Claude top-level MCP server {name!r} is not listed in '
+            f'disabledMcpServers in {claude_json_path}'
           )
 
   return findings
@@ -248,10 +238,8 @@ def _check_project_mcp(
 
   if projects is None or root_key not in projects:
     findings.append(
-      f'Claude project entry projects[{root_key!r}] missing in '
-      f'{claude_json_path}; run bare `claude` in {resolved_root} and use '
-      '`/mcp` to disable the built-in Claude.ai connectors, or add '
-      f'`projects[{root_key!r}].disabledMcpServers` in {claude_json_path}'
+      f'Claude project entry projects[{root_key!r}] is missing in '
+      f'{claude_json_path}'
     )
     return findings
 
@@ -273,11 +261,9 @@ def _check_project_mcp(
     else:
       for name in sorted(enabled_proj):
         findings.append(
-          f'Claude project MCP server {name!r} is enabled in '
-          f'{claude_json_path}; run bare `claude` in {resolved_root} and '
-          f'use `/mcp`, or remove {name!r} from '
-          f'`projects[{root_key!r}].enabledMcpServers` in '
-          f'{claude_json_path}'
+          f'Claude project MCP server {name!r} is listed in '
+          f'projects[{root_key!r}].enabledMcpServers in '
+          f'{claude_json_path} (must be empty)'
         )
 
   disabled_proj: list[str] | None = []
@@ -305,11 +291,8 @@ def _check_project_mcp(
     for name in sorted(required_disabled):
       if name not in disabled_proj_set:
         findings.append(
-          f'Claude project MCP server {name!r} must be listed in '
+          f'Claude project MCP server {name!r} is not listed in '
           f'projects[{root_key!r}].disabledMcpServers in '
-          f'{claude_json_path}; run bare `claude` in {resolved_root} and '
-          f'use `/mcp`, or add {name!r} to '
-          f'`projects[{root_key!r}].disabledMcpServers` in '
           f'{claude_json_path}'
         )
 
@@ -336,21 +319,15 @@ def _check_project_mcp(
       for name in sorted(repo_mcp_servers):
         if name not in disabled_set:
           findings.append(
-            f'Claude .mcp.json server {name!r} must be listed in '
+            f'Claude .mcp.json server {name!r} is not listed in '
             f'projects[{root_key!r}].disabledMcpjsonServers in '
-            f'{claude_json_path}; run bare `claude` in {resolved_root} '
-            f'and use `/mcp`, or add {name!r} to '
-            f'`projects[{root_key!r}].disabledMcpjsonServers` in '
             f'{claude_json_path}'
           )
         if name in enabled_set:
           findings.append(
-            f'Claude .mcp.json server {name!r} must not appear in '
+            f'Claude .mcp.json server {name!r} is listed in '
             f'projects[{root_key!r}].enabledMcpjsonServers in '
-            f'{claude_json_path}; run bare `claude` in {resolved_root} '
-            f'and use `/mcp`, or remove {name!r} from '
-            f'`projects[{root_key!r}].enabledMcpjsonServers` in '
-            f'{claude_json_path}'
+            f'{claude_json_path} (must not be enabled)'
           )
 
   return findings
@@ -398,17 +375,12 @@ def preflight_claude(
     findings.append(claude_json_outcome.message)
   elif isinstance(claude_json_outcome, FileMissing):
     findings.append(
-      f'Claude state file {claude_json_path} is missing; run bare '
-      f'`claude` in {resolved_root} and use `/mcp` to initialize state '
-      'and disable MCP servers, or create '
-      f'`projects[{str(resolved_root)!r}].disabledMcpServers` in '
-      f'{claude_json_path}'
+      f'Claude state file {claude_json_path} is missing '
+      '(required for project MCP configuration)'
     )
   else:
     findings.extend(
-      _check_top_level_mcp(
-        claude_json_outcome.data, claude_json_path, resolved_root
-      )
+      _check_top_level_mcp(claude_json_outcome.data, claude_json_path)
     )
     findings.extend(
       _check_project_mcp(

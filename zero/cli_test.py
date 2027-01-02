@@ -14,7 +14,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from proj.db import create_project_db
+from proj.storage import create_project_db
 from zero.cli import (
   AliasedGroup,
   cli,
@@ -562,11 +562,11 @@ def test_pytest_nodeid_validation_and_btest_argv(
 
   assert calls == [
     ['pytest', 'zero'],
-    ['pytest', '-n', 'auto', 'zero'],
-    ['pytest', '-n', 'auto', 'zero'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero'],
     ['pytest', 'zero'],
     ['pytest', '-k', 'db', '-m', 'fast', 'proj'],
-    ['pytest', '-n', 'auto', 'zero/lib_test.py::test_a'],
+    ['pytest', '-p', 'xdist', '-n', 'auto', 'zero/lib_test.py::test_a'],
     list(btest_cmd()),
     list(
       btest_cmd(
@@ -616,10 +616,7 @@ def test_run_passthrough_proj_mount_and_main_chdir(
 
   proj_res = runner.invoke(cli, ['p', 'list'], obj=shm_repo)
   assert proj_res.exit_code == 0
-  assert proj_res.output == (
-    'Name  Status  Objective  Summary  Next action\n'
-    '----  ------  ---------  -------  -----------\n'
-  )
+  assert proj_res.output == 'Name  Details\n----  -------\n'
 
   nested = shm_repo / 'nested'
   nested.mkdir()
@@ -1071,7 +1068,7 @@ def test_main_wires_default_root_to_proj_from_subdirectory(
   shm_repo: Path,
   capsys: pytest.CaptureFixture[str],
 ) -> None:
-  create_project_db(shm_repo, name='wired', objective='Verify root wiring')
+  create_project_db(shm_repo, name='wired', details='Verify root wiring')
   nested = shm_repo / 'sub' / 'dir'
   nested.mkdir(parents=True)
   prev = Path.cwd()
@@ -1079,7 +1076,16 @@ def test_main_wires_default_root_to_proj_from_subdirectory(
   try:
     capsys.readouterr()
     with pytest.raises(SystemExit) as update_exit:
-      main(['proj', 'update', 'wired', '--summary', 'Updated via main'])
+      main(
+        [
+          'proj',
+          'charter',
+          'update',
+          'wired',
+          '--details',
+          'Updated via main',
+        ]
+      )
     assert update_exit.value.code == 0
     assert Path.cwd() == nested.resolve()
 
@@ -1089,9 +1095,7 @@ def test_main_wires_default_root_to_proj_from_subdirectory(
     assert list_exit.value.code == 0
     assert Path.cwd() == nested.resolve()
     assert capsys.readouterr().out == (
-      'Name   Status  Objective           Summary           Next action\n'
-      '-----  ------  ------------------  ----------------  -----------\n'
-      'wired  active  Verify root wiring  Updated via main  -\n'
+      'Name   Details\n-----  ----------------\nwired  Updated via main\n'
     )
     assert not (nested / '.tmp').exists()
   finally:

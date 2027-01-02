@@ -1,21 +1,25 @@
 # Meaning
 
-Within [documentation standards](../README.md), meaning determines what documentation says and what readers may rely on. Claims make individual propositions inspectable. Models organize those propositions around questions, concepts, and distinctions. Equations build exact answers from a small mathematical basis when that precision helps. Together, the three forms create a system readers can understand, apply, and check.
+Within [documentation standards](../README.md), meaning governs how written text encodes claims and how readers construct verifiable understanding from that text. Rather than treating documentation as a bag of prose rules, the documents here start from an epistemological basis—what makes a documented subject checkable and usable for reasoning—and build each representation on top of it.
 
-Meaning works with the other documentation pillars. [Structure](../structure/README.md) gives meaning a home, order, and links that delegate authority. [Style](../style/README.md) makes meaning clear without changing its force. [Quality](../quality/README.md) evaluates whether the documented meaning is correct and works for its readers. Meaning governs the semantic content and relationships that the other pillars arrange, express, and evaluate.
+Meaning works alongside [structure](../structure/README.md) (where documentation lives and connects), [style](../style/README.md) (how it is expressed), and [quality](../quality/README.md) (whether the complete surface works). Every documented meaning must be clearly correct ([quality criteria](../quality/criteria.md)) in service of the [manifesto's aims](../../manifesto.md) of ergonomics, determinism, and efficiency.
 
-Meaning is one part of clear correctness. Its claims, concepts, relationships, and notation must accurately describe the subject within the stated scope. The [quality criteria](../quality/criteria.md) judge that meaning together with structure, style, and reader use; correct claims do not compensate for relationships readers cannot follow.
+## Theory
 
-Meaning must embody and support the aims defined in the [Pentagram manifesto](../../manifesto.md). Ergonomic meaning lets readers form a model they can reuse. Deterministic meaning makes conclusions follow from explicit conditions and gives implementation and tests a shared semantic authority to realize and validate. Efficient meaning lets stable concepts do repeated explanatory work and states resource behaviour clearly enough to preserve useful efficiencies and repair waste.
+[Theory](theory.md) explains how text makes meaning and how readers build verifiable understanding in their own minds. It separates verifiable from apparent understanding and explains the epistemic distinctions documentation keeps explicit.
 
 ## Claims
 
-[Claims](claims.md) defines how documentation makes each proposition inspectable. It keeps the proposition's kind, status, scope, authority, conditions, and evidence relationship clear.
+[Claims](claims.md) defines how documentation makes each individual proposition inspectable. It keeps every claim's scope and authority explicit so readers can check what a text asserts against evidence.
+
+## Description and guidance
+
+[Description and guidance](guidance.md) explains how description and guidance do distinct work—why accurate description anchors reasoning, what separates strong, grounded guidance from brittle or conflicting rules, and why diagnostics lead with problem description over fix prescriptions.
 
 ## Models
 
-[Models](models.md) defines how documentation connects claims into a coherent account that answers declared questions. It identifies the concepts, contractual distinctions, dependencies, and allowed variation readers need to predict unfamiliar cases.
+[Models](models.md) explains what makes a working model usable for reasoning and sets out a process for constructing, testing, and aligning models across any subject.
 
 ## Equations
 
-[Equations](equations.md) defines a small mathematical notation for exact statements without imitating Pentagram code or prescribing an implementation. It distinguishes root equations from derived equations and shows how an equation can answer a model question directly or support an inspectable derivation. The same equations can govern different implementations.
+[Equations](equations.md) defines a plain-text mathematical notation for exact statements without imitating target language syntax or prescribing an implementation. It separates root equations from derived equations so one specification can govern different implementations.

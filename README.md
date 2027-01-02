@@ -44,15 +44,15 @@ The [build system](buck/README.md) (`buck/`) configures Buck2 toolchains, `debug
 
 ## Documentation standards
 
-Because documentation serves as the primary semantic authority for Pentagram's systems, the [documentation standards](doc/README.md) define how local surfaces carry meaning, organize their reading paths, express prose consistently, and prove their quality—governing any work that writes, reorganizes, or judges documentation.
+Documentation serves as the repository's living map and primary semantic authority; the [documentation standards](doc/README.md) define how local surfaces carry descriptive meaning, organize exploratory reading paths, express prose consistently, and prove their quality—governing any work that writes, reorganizes, or judges documentation.
 
 ## Coding standards
 
-Code executes faithfully, including its defects, and unclear construction compounds with every subsequent edit. The [coding standards](code/README.md) govern how implementation realizes its documentation with clarity, speed, and practical assurance against defects, applying whenever writing, refactoring, or judging code.
+Code executes faithfully, including its defects, and unclear construction compounds with every subsequent edit. The [coding standards](code/README.md) govern how written code expresses documented meaning clearly for both readers and machines, combining speed, verifiable structure, and practical assurance against defects whenever writing, refactoring, or judging code.
 
 ## Environment standards
 
-Accurate documentation and working code can still mislead participants when they interact poorly. The [environment standards](env/README.md) govern how documentation and code work together to shape what humans and agents understand, do, and observe, serving changes that affect workflows, diagnostics, or operating surfaces.
+Accurate documentation and working code can still fight the humans and agents using them when their interaction hides state, wastes attention, or steers action poorly. The [environment standards](env/README.md) govern how documentation and code work together to leverage human and agent capabilities across workflows, diagnostics, and operating surfaces.
 
 ## Independent review
 
@@ -60,7 +60,7 @@ Authoring context can hide defects that a fresh reader spots immediately. [Indep
 
 ## Project system
 
-Meaningful work runs through the [project system](proj/README.md), where each project serves as a durable, external memory for active work under `.tmp/`. Starting work, settling decisions, and resuming after an interruption all go through `0 proj`.
+Meaningful work runs through the [project system](proj/README.md), where each project acts as a durable, external memory and self-constructed workflow guide for its remaining work under `.tmp/`. Starting work, settling decisions, and resuming after an interruption all go through `0 proj`.
 
 ## Command plane
 

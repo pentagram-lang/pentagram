@@ -6,7 +6,7 @@ Start from shared design first; most improvements to an environment's structure 
 
 ## Support human schema activation and working memory
 
-Humans carry durable domain experience across encounters while working within limited active working memory. Environmental cues work best when they activate recognizable schemas instead of forcing humans to memorize opaque identifiers or fragile sequences.
+Humans carry durable domain experience across encounters while working within limited active working memory. Environmental cues leverage that capability when clear descriptions activate recognizable schemas instead of forcing humans to memorize fragile scripts or competing rules.
 
 Present the active decision first and reveal secondary detail when it becomes useful. Preserve consistent cues across transitions between documentation, commands, and output so a human who pauses or returns later can re-orient immediately without rebuilding the task from memory.
 
@@ -16,7 +16,7 @@ Present the active decision first and reveal secondary detail when it becomes us
 
 ## Keep interactive work controllable and legible
 
-Humans work interactively, shift attention between tasks, and suffer cognitive fatigue when interfaces hide progress or flood them with repetitive alerts. Keep interactive flows interruptible and clearly paced: surface consequential choices at the moment of commitment, confirm long-running or blocking execution visibly so stalls remain distinguishable from work in progress, and keep ordinary paths calm so warnings retain their force.
+Humans work interactively, shift attention between tasks, and suffer cognitive fatigue when interfaces hide progress, prescribe stale fixes, or flood them with repetitive alerts. Keep interactive flows interruptible and clearly paced by surfacing consequential choices at the moment of commitment and confirming long-running or blocking execution visibly so stalls stay distinguishable from active work. Keep ordinary paths calm so warnings retain their force, and describe failures accurately so humans can inspect and decide without fighting bad advice.
 
 ## Design for accessibility
 

@@ -4,15 +4,15 @@ Within [review](README.md), environment review inspects a named environmental su
 
 ## Read the handoff and environment
 
-Follow [shared review protocol: read the handoff and subject](../../../review/protocol.md#read-the-handoff-and-subject), inspecting active project state only when the handoff explicitly names it as part of the environment or evidence. Inspect every named document, code path, interface, state boundary, and dependency as it currently exists; unnamed linked or dependent surfaces remain context only.
+Follow [shared review protocol: read the handoff and subject](../../../review/protocol.md#read-the-handoff-and-subject), inspecting active project state only when the handoff explicitly names it as part of the environment or evidence. Inspect every named document, code path, interface, state boundary, and dependency as it exists; unnamed linked or dependent surfaces remain context only.
 
-Use the [theory: environmental encounter](../../theory.md#environmental-encounter) model to distinguish state created or preserved by documentation or code in the `total-environment` from external conditions supplied by `participant`, `situation`, or `encounter-noise`.
+Use the [theory: environmental encounter](../../theory.md#environmental-encounter) model to distinguish state created or preserved by documentation or code in the total environment from external participant, situation, and encounter-noise conditions.
 
 ## Judge the environment
 
 Follow [shared review protocol: judge clearly correct](../../../review/protocol.md#judge-clearly-correct) using [environment criteria](../criteria.md), the supplied intent for desirable and important undesirable effects and their conditions, the design hypothesis for the proposed causal path, and local requirements owned by affected documentation, code, interfaces, and systems. Environment review supplies evidence about the combined result without replacing those local authorities.
 
-Follow the causal path from each participant's situation through exposed information, actions, constraints, feedback, and state across conceptual and actual execution. Report a problem when the named environment establishes a contradiction, an unsafe or misleading action or result, or another condition preventing intended use or violating an applicable requirement. Keep observed conditions separate from predicted participant or execution consequences when evidence for those effects is missing.
+Follow the causal path from each participant's situation through required and exploratory reading, interfaces, constraints, and feedback across conceptual and actual execution. Report a problem when the named environment introduces a contradiction, unwarranted or conflicting guidance, an unsafe or misleading interface or diagnostic, or another condition preventing intended use or violating an applicable requirement. Keep observed conditions separate from predicted participant or execution consequences when evidence for those effects is missing.
 
 ## Report the evidence
 

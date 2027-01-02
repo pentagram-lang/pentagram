@@ -49,11 +49,10 @@ The [language tour](tour/README.md) is the aspirational reference for Pentagram 
 After context compaction, reread this file and then:
 
 1. Reread all [required reading](#required-reading).
-2. When working on a project, run `0 proj handoff NAME`, `0 proj show NAME`, and `0 proj stage list NAME`, regardless of focus (`handoff` omits charter scope, non-goals, constraints, and acceptance, which `show` prints, as well as stage outcomes and exit evidence, which `stage list` prints).
-3. In that project, when `Focus` is a goal, run `0 proj ref list NAME --stage STAGE --required-reading` for each stage the goal covers (`handoff` lists an active goal's stages; `0 proj goal list NAME` lists a blocked goal's stages). When `Focus` is `none`, identify the stage being resumed from `0 proj stage list NAME` and run `0 proj ref list NAME --stage STAGE --required-reading` for that stage. When `Focus` is a blocked task, run `0 proj task show NAME TASK` (`handoff` prints only an outline).
-4. When a field in the text handoff ends in `…`, it was truncated after 1,000 characters; run `0 proj handoff NAME --json` to read it in full. To activate a goal, read its exact text from `0 proj goal text NAME [GOAL]`.
-5. Read every `Required reading` entry returned by steps 2 and 3.
-6. Restart local reading from the nearest `README.md`, and re-establish task-relevant sources and evidence.
+2. When working on a project, run `0 proj handoff NAME`. Text `handoff` prints the full charter, highest-priority open goal, active stage and task, resolved `charter -> stage -> task` `Required reading` and `References`, blocked tasks, next ready work, and recent active ledger slices without mid-field truncation.
+3. Follow any inline omission notices from `handoff` that matter for resuming—for example, `0 proj stage show NAME ID` or `0 proj task show NAME ID` when resuming without an active stage or task, `0 proj decision show NAME ID` or `0 proj evidence show NAME ID` when rationale or process is needed, or `0 proj goal text NAME ID` to verify or activate a harness goal.
+4. Read every `Required reading` entry returned by step 2 (and any stage or task opened in step 3).
+5. Restart local reading from the nearest `README.md`, and re-establish task-relevant sources and evidence.
 
 Use the compaction statement and the recorded state together. Where they disagree—or anything gives reason to doubt a claim—verify the claim against the work itself.
 
@@ -65,7 +64,9 @@ Apply [subtractive design](rm/README.md) as the primary tool for every change ac
 
 Every word in documentation and every term in code carries meaning ([house style](doc/style/house.md) and [terminology](doc/style/terminology.md)). Do not string words together as interchangeable tokens; read back what you write literally and verify that it says what you mean. Extending documentation or code adds complexity and risk, so choose the more concise formulation whenever it remains clear and correct.
 
-Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect. Code is acceptable only as a clearly correct expression of clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
+Under the [contribution guide](CONTRIBUTING.md), every contribution must be clearly correct for current requirements: it must do what it is supposed to do and be easy to understand. Within practical limits of subject matter and resources, a contribution cannot be accepted while anything remains unclear or incorrect, and accepted repository code must express clearly correct governing documentation ([contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation)).
+
+Before writing or changing tests, read [test design](code/quality/tst/design.md) and any local test documentation beside the suite. Treat test code as first-class code under performance design—matching the fastest sound substrate to the boundary under test, watching durations, and defending the `100 ms` `dev loop` budget—assert whole exact composite values in straight-line form with deterministic inputs, factor tests cleanly without narrative comments, and target real fault lines without weakening production types or APIs.
 
 Keep project state in the [project system](proj/README.md) rather than in repository documentation or code, and run all meaningful work through a documented active task.
 
@@ -77,7 +78,7 @@ Handle operator questions literally, and use whatever research is needed to deve
 
 ## Tools
 
-`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, [project workflow](proj/workflow.md) and `0 proj <command> --help` for everyday `0 proj` use, and the [project command reference](proj/cli.md) for full `0 proj` schemas and contracts. Start from these common commands:
+`0` and `zero` are Devenv-provided commands on `PATH` for the [command plane](zero/README.md) in `zero/`. From a checkout, either finds the local `zero/__main__.py`, enters its repository root, and runs the local package. Consult [launcher and layout](zero/launcher.md) for `0 fix` and `0 run`, [checks and tests](zero/checks.md) for all `0 check` subcommands and filters, [watch mode](zero/watch-mode.md) for `0 watch`, [project workflow](proj/workflow.md) and `0 proj <command> --help` for everyday `0 proj` use, and the [project CLI](proj/cli/README.md) for `0 proj` command and error contracts. Start from these common commands:
 
 - `0 fix` formats the repository.
 - `0 check <check>` runs a single focused check (see [checks and tests](zero/checks.md) for subcommands and test filters).
@@ -102,7 +103,7 @@ When starting or resuming authorized mutating project work, run `jj status`, run
 
 The current project's owned mutable subgraph is the boundary for history mutation; use `wip:` descriptions until preparing the final commit message, never rewrite immutable or unrelated changes, and return `@` to the intended project tip after any temporary `jj edit`. Moving a bookmark is local, whereas pushing or force-pushing a remote bookmark is an external effect that requires operator authority for the named target and effect. Operation recovery (`jj undo`, `jj redo`, and `jj op restore`) cannot restore ignored files, unsnapshotted edits, or external effects.
 
-The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for project state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch. Projects store per-project working documents, scripts, and data under `.tmp/<project-name>/` and register file references and required reading with `0 proj ref` under [project references](proj/refs.md).
+The `.tmp/` directory is repository-ignored and is the durable location for all non-published project work. Use it for project state, external clones, research outputs, and other artifacts that must persist across sessions without entering a published branch. Projects store per-project working documents, scripts, and data under `.tmp/<project-name>/` and attach file references and required reading on `charter`, `stage`, and `task` records under [project records](proj/records/README.md).
 
 Published text must describe repository-portable behaviour and workflow, not the current state of in-progress project work, planning, or temporary artifacts. Under [documentation standards](doc/README.md), published surfaces stand on their own; keep project state in the [project system](proj/README.md).
 
@@ -122,10 +123,10 @@ Keep shell commands legible and avoid noisy command chains. Resolve paths before
 
 Read-only investigation is broadly allowed. Mutating actions must remain within the operator's scope. Destructive actions, external communication, credential use, privilege changes, and irreversible operations require clear authorization for the exact target and effect.
 
-Under [documentation standards](doc/README.md), keep documentation standalone, factual about current behaviour, and explicit about normative requirements. Under [coding standards](code/README.md), keep code subordinate to its governing documentation—do not invent undocumented behaviour or obscure agreement—though exploration may lead during iteration provided both agree before completion.
+Under [documentation standards](doc/README.md), keep documentation standalone, factual about current behaviour, and explicit about normative requirements. Under [coding standards](code/README.md) and [contribution guide: code and governing documentation](CONTRIBUTING.md#code-and-governing-documentation), keep accepted code subordinate to its governing documentation—do not invent undocumented behaviour or obscure agreement.
 
 ## Handoff
 
-Keep project state truthful and resumable throughout the work, because compaction can happen mid-task ([project workflow: keep the project true](proj/workflow.md#keep-the-project-true)). Whenever state changes, update whichever of the active task, summary, next action, evidence, blockers, unresolved uncertainty, and curated `Required reading` entries it affects, so `0 proj handoff` reflects what actually exists.
+Keep project state truthful and resumable throughout the work, because compaction can happen mid-task ([project workflow: keep the project true](proj/workflow.md#keep-the-project-true)). Whenever state changes, update whichever of the active task, stage or task details, logs, decisions, evidence, blockers, and curated `reading` or `ref` entries it affects, so `0 proj handoff` reflects what actually exists.
 
 When work stops, report the changed files, evidence collected, validation status, and remaining uncertainty to the operator or to the agent that delegated the work. Do not claim a stronger result than the evidence supports.

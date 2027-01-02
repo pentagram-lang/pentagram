@@ -1,0 +1,49 @@
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -367,7 +367,7 @@
+         # Handle any "-p no:plugin" args.
+         pluginmanager.consider_preparse(invocation_params.args, exclude_only=True)
+ 
+-    for spec in default_plugins:
++    for spec in essential_plugins:
+         pluginmanager.import_plugin(spec)
+ 
+     return config
+@@ -1331,9 +1331,7 @@
+         """
+         mode = getattr(self.known_args_namespace, "assertmode", "plain")
+ 
+-        disable_autoload = getattr(
+-            self.known_args_namespace, "disable_plugin_autoload", False
+-        ) or bool(os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD"))
++        disable_autoload = True
+         if mode == "rewrite":
+             import _pytest.assertion
+ 
+@@ -1571,18 +1569,8 @@
+                 self._inicfg.update(overrides)
+                 self._inicache.clear()
+         self._checkversion()
+-        self._consider_importhook()
+         self._configure_python_path()
+         self.pluginmanager.consider_preparse(args, exclude_only=False)
+-        if (
+-            not os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD")
+-            and not self.known_args_namespace.disable_plugin_autoload
+-        ):
+-            # Autoloading from distribution package entry point has
+-            # not been disabled.
+-            self.pluginmanager.load_setuptools_entrypoints("pytest11")
+-        # Otherwise only plugins explicitly specified in PYTEST_PLUGINS
+-        # are going to be loaded.
+         self.pluginmanager.consider_env()
+ 
+         # Parse again, now including options added in pytest_addoption
+@@ -1591,6 +1579,7 @@
+         self.known_args_namespace = self._parser.parse_known_args(
+             args, namespace=copy.copy(self.option)
+         )
++        self._consider_importhook()
+ 
+         self._validate_plugins()
+         self._warn_about_skipped_plugins()

@@ -2,11 +2,11 @@
 
 Within [meaning](README.md), an equation is an exact mathematical statement relating expressions under declared conditions. It may assert an equality, an inequality, or another named relation. Pentagram documentation uses equation as the generic term for all three forms. An equation does not prescribe an implementation or execute from left to right.
 
-[Claims](claims.md) governs the status, scope, authority, and evidence of every equation, and [models](models.md) governs how a model defines its questions, system concepts, and contractual distinctions. An equation set refers to that governing model when declaring mathematical names, domains, mappings, and local notation, whether model and equations live in one document or several. It gives selected claims an exact form and builds answers from a small governing basis.
+[Theory](theory.md) explains how derivation extends verifiable understanding from a small governing basis; [claims](claims.md) governs the status, scope, authority, and evidence of every equation, and [models](models.md) governs how a model defines its questions, system concepts, and contractual distinctions. An equation set refers to that governing model when declaring mathematical names, domains, mappings, and local notation, whether model and equations live in one document or several. It gives selected claims an exact form and builds answers from a small governing basis.
 
 Equations have two roles in an equation set. A root equation is stated independently. A derived equation follows from root equations, earlier derived equations, and stated mathematics. A derivation is the reasoning that produces a derived equation or another answer. A model question can be answered by a stated equation or by a reader performing a derivation.
 
-This document applies the aims of the [Pentagram manifesto](../../manifesto.md) to precise expression. Small, familiar notation reduces reading and editing friction. Explicit variables and conditions make conclusions predictable. Reusable relationships reduce repeated explanation and give implementation and tests a shared contract without imposing unnecessary formal machinery.
+Small, explicit notation serves the [manifesto's aims](../../manifesto.md) of ergonomics, determinism, and efficiency by making derivations checkable without imposing unnecessary formal machinery.
 
 ## Use equations where precision matters
 

@@ -10,7 +10,7 @@ Follow [shared review protocol: read the handoff and subject](../../../review/pr
 
 Follow [shared review protocol: judge clearly correct](../../../review/protocol.md#judge-clearly-correct) using [documentation criteria](../criteria.md) and its delegation to [meaning](../../meaning/README.md), [structure](../../structure/README.md), [style](../../style/README.md), [subtractive design](../../../rm/README.md), and local documentation. Correct meaning cannot rescue a path readers cannot follow, and fluent prose cannot make a false claim correct.
 
-Inspect the reading path ([topology: exercise the reading path](../../structure/topology.md#exercise-the-reading-path)), how each paragraph carries its thought ([house style: follow the thought](../../style/house.md#follow-the-thought)), and whether tone and confidence fit authority and use ([house style: use the correct voice](../../style/house.md#use-the-correct-voice)) as part of the complete criteria. Report an omission when the stated reader use cannot be understood or carried out without it, or when an applicable standard requires it.
+Inspect the reading path ([topology: exercise the reading path](../../structure/topo.md#exercise-the-reading-path)), how each paragraph carries its thought ([house style: follow the thought](../../style/house.md#follow-the-thought)), and whether tone and confidence fit authority and use ([house style: use the correct voice](../../style/house.md#use-the-correct-voice)) as part of the complete criteria. Report an omission when the stated reader use cannot be understood or carried out without it, or when an applicable standard requires it.
 
 ## Report the evidence
 

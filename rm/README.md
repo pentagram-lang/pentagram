@@ -22,7 +22,7 @@ A defect is rarely isolated to its immediate visible symptom; it usually signals
 
 ## Remove what no longer serves
 
-Remove unused or outdated material across code and documentation (as well as supporting surfaces such as configuration and workspace artifacts). When a requirement changes, remove what served the old requirement unless it still serves a current one. Do not leave old support competing with the present system.
+Remove unused or outdated material across code and documentation (as well as supporting surfaces such as configuration and workspace artifacts). When a requirement changes, remove what served the old requirement unless it still serves a current one. Do not leave old support competing with the present system, and subtract material that duplicates another authority as a second specification or adds unwarranted prescriptive guidance where clear description suffices ([description and guidance](../doc/meaning/guidance.md)).
 
 ## Verify removals
 

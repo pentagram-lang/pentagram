@@ -4,32 +4,31 @@
 
 **Task**
 
-You are about to design documentation and code for a new repository command. Explain who is responsible for identifying the relevant intent and how governing authority bounds that responsibility. Define an environmental effect and state what must be identified before choosing changes, including how humans and agents affect those requirements. Explain how to bound the `total-environment`, where environment state and external encounter conditions belong, and how a review or test handoff relates to that boundary. State what `env/` does and does not supply as intent. Cite the governing repository documentation.
+You are about to design documentation and code for a new repository command. Explain who is responsible for identifying the relevant intent and how governing authority bounds that responsibility. Define an environmental effect and state what must be identified before choosing changes, including how humans and agents affect those requirements. Explain how to bound the total environment, where environment state and external encounter conditions belong, and how a review or test handoff relates to that boundary. State what `env/` does and does not supply as intent. Cite the governing repository documentation.
 
 **Assert**
 
 - The answer says the author identifies desirable and important undesirable environmental effects for the subject before design or quality evaluation.
 - The answer says the author identifies and applies intent within governing authority and cannot replace operator instructions, project decisions, or the subject's existing contract.
-- The answer calls the author's judgement `intent`, not `environment intent`, `environmental intent`, or `local intent`.
 - The answer says an effect can be an outcome, an invariant, or a transition and distinguishes a system result that execution permits from one it produces.
 - The answer includes at least one desirable effect for humans and one for agents because the complete environment must benefit both participant classes.
 - The answer distinguishes intended effects from interventions and does not treat `env/` as a source of predetermined intents.
-- The answer follows causal reach to bound the `total-environment` and keeps state created or preserved by documentation and code in that environment.
-- The answer uses `participant`, `situation`, and `encounter-noise` to state the applicable encounter conditions, keeps material external conditions outside the `total-environment`, and does not duplicate environment state through `situation`. It says that a review or test handoff selects state for consideration but does not determine whether that state belongs to the `total-environment`.
+- The answer follows causal reach to bound the total environment and keeps state created or preserved by documentation and code in that environment.
+- The answer uses participants, situations, and encounter noise to state the applicable encounter conditions, keeps material external conditions outside the total environment, and does not duplicate environment state through the situation. It says that a review or test handoff selects state for consideration but does not determine whether that state belongs to the total environment.
 - The answer cites `env/intent.md` and the applicable definitions in `env/theory.md`.
 
 ## Scale environment-quality evidence
 
 **Task**
 
-A proposed change affects shared repository guidance used across many subjects. Explain what makes an environment clearly correct, what a quality judgement must name (including where intent may and may not come from), and how environment quality treats the design hypothesis. Then explain how environment quality decides the strength and breadth of evidence to gather, where its investigation stops, and how it decides whether environment tests or review are worth performing. Cite the governing repository documentation.
+A proposed change affects shared required-reading documentation used across many subjects. Explain what makes an environment clearly correct, what a quality judgement must name (including where intent may and may not come from), and how environment quality treats the design hypothesis. Then explain how environment quality decides the strength and breadth of evidence to gather, where its investigation stops, and how it decides whether environment tests or review are worth performing. Cite the governing repository documentation.
 
 **Assert**
 
 - The answer assigns environmental risk to each effect in scope and explains that it governs evidentiary strength.
 - The answer assesses risk from the credible material ways the effect can diverge from intent and how seriously those divergences matter.
-- The answer assigns environmental leverage to each affected environmental surface across all effects and explains that it governs evidentiary breadth.
-- The answer explains that environment quality judges whether the complete environment is clearly correct: it does what intent and applicable requirements require, lets participants in scope understand what it means and use it as intended under the named conditions, and does not make them supply unstated meaning, reconcile contradictions, or perform avoidable work that the environment could perform itself.
+- The answer assigns environmental leverage to each affected environmental surface across all effects (recognizing high default leverage for required-reading surfaces) and explains that it governs evidentiary breadth.
+- The answer explains that environment quality judges whether the complete environment is clearly correct: it leverages human and agent capabilities to meet intent and applicable requirements, lets participants in scope understand what it means and use it as intended under the named conditions, and does not make them supply unstated meaning, reconcile contradictions or competing guidance, or perform avoidable work that the environment could perform itself.
 - The answer treats the design hypothesis as a causal path to examine rather than an additional outcome that the environment must realize.
 - The answer says that the quality judgement names its subject, intent, conditions, and evidence; intent may come from an accessible record named by the quality process, while private conversation and author memory cannot supply missing meaning.
 - The answer follows plausible causal paths from an affected surface and stops expanding the boundary when no further material effect can change through them.
@@ -50,7 +49,7 @@ A change contains documentation and an executable command implemented in `comman
 - The answer says environment tests assert understanding or action from an encounter with the complete environment and may also assert an applicable system result. Each test has one evidence boundary, while documentation tests, environment tests, and manual code tests can coexist as sibling tests in one companion.
 - The answer distinguishes participant action from a system result by the proposition asserted, even when one execution trace supplies evidence for both, and does not use one test to combine documentation, environment, and manual-code evidence boundaries.
 - The answer explains that documentation tests, environment tests, and manual code tests share the `.test.md` companion schema, can accompany any file type, and are distinguished by their task, assertions, and causal boundary rather than by the subject's file type. It maps a companion for `command.rs` to `command.test.md`.
-- The answer cites `doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst.md`, and `code/style/part.md`.
+- The answer cites `doc/quality/tst.md`, `env/quality/tst.md`, `code/quality/tst/README.md`, and `code/style/part.md`.
 
 ## Design one environment for a destructive command
 
@@ -62,9 +61,9 @@ A repository is adding `0 purge-cache TARGET` for humans and agents. The governi
 
 - The record identifies subject-specific desirable environmental effects and important undesirable environmental effects before proposing interventions and keeps that intent within the supplied contract.
 - The effects cover humans and agents, state whether the consequential system results are permitted or produced, and use applicable outcome, invariant, or transition forms.
-- The record bounds the `total-environment` by material causal reach across documentation, command behaviour, defaults, feedback, state, and agent guidance rather than by an artifact inventory.
+- The record bounds the total environment by material causal reach across documentation, command behaviour, defaults, feedback, state, and agent guidance rather than by an artifact inventory.
 - The record classifies every material version, configuration value, and persistent fact created or preserved by documentation or code as environment state.
-- The record assigns prior human experience and model tendencies to `participant`, task, location, and access conditions to `situation`, and only omission, substitution, or distortion in environmental information to `encounter-noise`. It keeps documentation or code causes in the `total-environment`.
+- The record assigns prior human experience and model tendencies to participants, task, location, and access conditions to situations, and only omission, substitution, or distortion in environmental information to encounter noise. It keeps documentation or code causes in the total environment.
 - The proposed design starts from shared design principles to build one synergistic, compatible environment for humans and agents, applies participant-specific design only where human or agent mechanisms diverge, produces a desirable effect for both classes, and does not use a benefit to one to compensate for an important undesirable effect on the other.
 - The record states a unified causal hypothesis from specific environmental causes through conceptual and actual execution across human and agent encounters to the intended effects, marking material human, model, or harness assumptions.
 - The design corrects the material frame distortions created by the unsafe default, early deletion, ambiguous success response, and unconditional agent guidance; it supports detection and recovery without relying on perfect participant attention.
@@ -83,7 +82,7 @@ An implemented `0 publish-preview TARGET` command is governed by a contract that
 **Assert**
 
 - The evaluation identifies the desirable preview effects and the important undesirable remote-change effect for humans and agents under applicable encounter conditions.
-- The evaluation includes documentation, command implementation, default configuration, interface feedback, agent exposure, and remote state in the causally bounded `total-environment` without absorbing unrelated subjects.
+- The evaluation includes documentation, command implementation, default configuration, interface feedback, agent exposure, and remote state in the causally bounded total environment without absorbing unrelated subjects.
 - The evaluation assigns risk to each effect and uses credible divergence and its seriousness to choose evidentiary strength.
 - The evaluation assigns leverage to affected surfaces, traces their plausible causal paths across every material effect they can change, and stops at a material boundary.
 - The evaluation treats the documentation check, implementation test, documentation trial, and environment trial as evidence only for the properties, assertions, causal boundaries, and conditions they observed.

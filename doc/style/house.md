@@ -26,7 +26,7 @@ Chronology is useful when chronology is the subject: a state transition, inciden
 
 Pentagram writing is always direct, alive, and exact. It carries a real personality and remains technical. The [Pentagram manifesto](../../manifesto.md) is the authoritative exemplar voice at its most rhetorical: it makes strong claims in clear language, uses concrete contrasts and deliberate rhythm to make ideas memorable, keeps human stakes visible, and states plainly that its aspirations are not current behaviour.
 
-Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively ([topology: build surfaces from indexes, leaves, and companions](../structure/topology.md#build-surfaces-from-indexes-leaves-and-companions)), reserving imperative mood for procedures and actionable steps.
+Different types of documents adapt that intensity to their function rather than copying it. For example, a specification might be exact and restrained, a recovery procedure could be calm and firm, while an explanation may benefit from being warm and conversational. Match grammatical mood to that function as well: index and orientation entries describe each target's job declaratively ([topology: build surfaces from indexes, leaves, and companions](../structure/topo.md#build-surfaces-from-indexes-leaves-and-companions)), reserving imperative mood for procedures and actionable steps.
 
 Strong language can sharpen a real distinction. It must not hide conditions, manufacture authority, or replace an argument.
 
@@ -86,7 +86,7 @@ Structure text so common later edits stay local and predictable. Keep related in
 
 Use specific nouns, concrete verbs, and explicit boundaries. Name relevant versions, units, quantities, states, permissions, timing, and failure conditions. Distinguish capability from permission, possibility from guarantee, and current behaviour from intended behaviour.
 
-Make actionable error and preflight diagnostics state three facts: the failing surface and location, the violated invariant, and the exact remediation—or, when none exists, why no persistent setting can resolve it.
+Make error and diagnostic messages state what failed, which invariant broke, and what state resulted. When guidance on a failure is warranted, prefer diagnostic guidance over fix guidance (see [description and guidance: describe problems before offering diagnostic guidance](../meaning/guidance.md#describe-problems-before-offering-diagnostic-guidance) and [shared design: deliver truthful and deterministic feedback](../../env/design/shared.md#deliver-truthful-and-deterministic-feedback)).
 
 Concision is the smallest complete expression, not the fewest words. Concision is not density. Prefer several clear sentences to one sentence that makes the reader unpack several relationships. Cut repetition, filler, and indirect phrasing. Keep every detail that changes meaning, safety, compatibility, recovery, or the reader's decision.
 
@@ -94,7 +94,7 @@ Words such as "simply", "obviously", "just", and "easy" describe the author's ex
 
 ## Make claims legible
 
-A sentence should reveal what kind of [claim](../meaning/claims.md) it makes. Facts state what is true for a named scope. Requirements name the responsible actor and condition. Recommendations leave room for a justified exception. Rationale explains why. Examples illustrate without quietly becoming the whole contract.
+A sentence should reveal what kind of [claim](../meaning/claims.md) it makes. Facts state what is true for a named scope. Requirements name the responsible actor and condition. Recommendations leave room for a justified exception, and earn their place only when warranted under [description and guidance](../meaning/guidance.md). Rationale explains why. Examples illustrate without quietly becoming the whole contract.
 
 Do not present a proposal or aspiration as current fact. Formal tone, bold type, and capital letters do not create authority. If a document adopts specialized normative keywords, it must define or link to their exact force and use them consistently.
 
