@@ -23,10 +23,7 @@ from zero.agent.common import (
   scan_ambient_files,
 )
 
-_FEATURE_REMEDIATIONS = (
-  ('memories', 'codex features disable memories'),
-  ('plugins', 'codex features disable plugins'),
-)
+_DISALLOWED_FEATURES = ('memories', 'plugins')
 
 
 def _read_toml_config(path: Path, label: str) -> MappingFileResult:
@@ -99,23 +96,21 @@ def _check_config_tables(
       profile = data['profile']
       if not (isinstance(profile, str) and profile == ''):
         findings.append(
-          f'Codex config {cfg_path} sets profile={profile!r}; '
-          'clear or remove `profile`'
+          f'Codex config {cfg_path} sets profile={profile!r} '
+          '(must be empty or omitted)'
         )
 
     if 'developer_instructions' in data:
       dev_inst = data['developer_instructions']
       if not isinstance(dev_inst, str):
         findings.append(
-          f'Codex config {cfg_path} has non-string '
-          'developer_instructions; remove or clear '
-          '`developer_instructions`'
+          f'Codex config {cfg_path} has non-string developer_instructions '
+          '(must be empty or omitted)'
         )
       elif dev_inst != '':
         findings.append(
-          f'Codex config {cfg_path} sets non-empty '
-          'developer_instructions; remove or clear '
-          '`developer_instructions`'
+          f'Codex config {cfg_path} sets non-empty developer_instructions '
+          '(must be empty or omitted)'
         )
 
     if 'project_doc_fallback_filenames' in data:
@@ -123,14 +118,13 @@ def _check_config_tables(
       if not isinstance(fallbacks, list):
         findings.append(
           f'Codex config {cfg_path} has non-list '
-          'project_doc_fallback_filenames; remove or clear '
-          '`project_doc_fallback_filenames`'
+          'project_doc_fallback_filenames (must be empty or omitted)'
         )
       elif fallbacks:
         findings.append(
           f'Codex config {cfg_path} sets '
-          f'project_doc_fallback_filenames={fallbacks!r}; remove or clear '
-          '`project_doc_fallback_filenames`'
+          f'project_doc_fallback_filenames={fallbacks!r} '
+          '(must be empty or omitted)'
         )
 
     if 'features' in data:
@@ -140,11 +134,11 @@ def _check_config_tables(
           f'Codex config {cfg_path} has non-table [features]'
         )
       else:
-        for key, cmd in _FEATURE_REMEDIATIONS:
+        for key in _DISALLOWED_FEATURES:
           if key in features and features[key] is not False:
             findings.append(
-              f'Codex feature {key!r} must be false or omitted in '
-              f'{cfg_path}; run `{cmd}`'
+              f'Codex feature {key!r} is {features[key]!r} in {cfg_path} '
+              '(must be false or omitted)'
             )
 
     if 'mcp_servers' in data:
@@ -158,8 +152,8 @@ def _check_config_tables(
           entry = json_object(raw_entry)
           if entry is None or entry.get('enabled') is not False:
             findings.append(
-              f'Codex MCP server {name!r} in {cfg_path} must set '
-              'enabled = false'
+              f'Codex MCP server {name!r} in {cfg_path} is not disabled '
+              '(enabled must be false)'
             )
 
     if 'skills' in data:
@@ -229,8 +223,7 @@ def preflight_codex(
     elif isinstance(outcome, AmbientFile):
       findings.append(
         'Codex ambient instruction file blocks launch '
-        '(no persistent disable setting; remove or relocate the file): '
-        f'{outcome.path}'
+        f'(no persistent disable setting): {outcome.path}'
       )
 
   mem_files, mem_errors = scan_ambient_files(
@@ -252,16 +245,14 @@ def preflight_codex(
   )
   findings.extend(skill_errors)
   excluded = (codex_dir / 'plugins', codex_dir / '.tmp' / 'plugins')
-  home_cfg_path = codex_dir / 'config.toml'
   for skill_file in skill_files:
     if any(is_under(skill_file, root) for root in excluded):
       continue
     states = skill_states.get(skill_file.resolve(), [])
     if not states or not all(states):
       findings.append(
-        f'Codex skill {skill_file} must be disabled: run bare `codex` '
-        'and disable it via `/skills`, or add a `[[skills.config]]` '
-        f'entry with `enabled = false` in {home_cfg_path}'
+        f'Codex skill {skill_file} is not disabled in [[skills.config]] '
+        '(enabled must be false)'
       )
 
   return tuple(findings)

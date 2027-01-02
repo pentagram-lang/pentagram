@@ -379,23 +379,24 @@ def _check_plugins(
       override_enabled = override.get('enabled')
       if not isinstance(override_enabled, bool):
         findings.append(
-          f'AGY plugin {plugin_name!r} override in {config_path} '
-          f'must set plugins[{plugin_name!r}].enabled: false'
+          f'AGY plugin {plugin_name!r} override in {config_path} has '
+          f'plugins[{plugin_name!r}].enabled={override_enabled!r} '
+          '(must be false)'
         )
         continue
       if override_enabled is False:
         continue
       findings.append(
-        f'AGY plugin {plugin_name!r} ({plugin_json_path}) is enabled; '
-        f'set plugins[{plugin_name!r}].enabled: false in {config_path}'
+        f'AGY plugin {plugin_name!r} ({plugin_json_path}) is enabled in '
+        f'{config_path} (plugins[{plugin_name!r}].enabled must be false)'
       )
       continue
 
     if plugin_data.get('disabled') is not True:
       findings.append(
-        f'AGY plugin {plugin_name!r} ({plugin_json_path}) must set '
-        f'plugins[{plugin_name!r}].enabled: false in {config_path} or '
-        f'disabled: true in {plugin_json_path}'
+        f'AGY plugin {plugin_name!r} ({plugin_json_path}) is not disabled '
+        f'(requires plugins[{plugin_name!r}].enabled=false in '
+        f'{config_path} or disabled=true in {plugin_json_path})'
       )
 
   return findings

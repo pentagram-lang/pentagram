@@ -181,21 +181,20 @@ def test_codex_preflight_rejects_ambient_state_and_configs(
 
   findings = preflight_codex(repo, home=home, environ={})
   assert findings == (
-    f"Codex config {home_cfg} sets profile='work'; "
-    'clear or remove `profile`',
-    f"Codex MCP server 'alpha' in {home_cfg} must set enabled = false",
-    f"Codex feature 'memories' must be false or omitted in {prof_cfg}; "
-    'run `codex features disable memories`',
-    f"Codex feature 'plugins' must be false or omitted in {repo_cfg}; "
-    'run `codex features disable plugins`',
+    f"Codex config {home_cfg} sets profile='work' "
+    '(must be empty or omitted)',
+    f"Codex MCP server 'alpha' in {home_cfg} is not disabled "
+    '(enabled must be false)',
+    f"Codex feature 'memories' is True in {prof_cfg} "
+    '(must be false or omitted)',
+    f"Codex feature 'plugins' is True in {repo_cfg} "
+    '(must be false or omitted)',
     'Codex ambient memory file blocks launch '
     f'(no persistent disable setting): {mem_file}',
-    f'Codex skill {skill_one} must be disabled: run bare `codex` and '
-    'disable it via `/skills`, or add a `[[skills.config]]` entry with '
-    f'`enabled = false` in {home_cfg}',
-    f'Codex skill {skill_two} must be disabled: run bare `codex` and '
-    'disable it via `/skills`, or add a `[[skills.config]]` entry with '
-    f'`enabled = false` in {home_cfg}',
+    f'Codex skill {skill_one} is not disabled in [[skills.config]] '
+    '(enabled must be false)',
+    f'Codex skill {skill_two} is not disabled in [[skills.config]] '
+    '(enabled must be false)',
   )
 
   called = False
@@ -265,22 +264,19 @@ def test_codex_preflight_rejects_ambient_instructions_and_overrides(
 
   findings = preflight_codex(repo, home=home, environ={})
   assert findings == (
-    f'Codex config {home_cfg} sets non-empty developer_instructions; '
-    'remove or clear `developer_instructions`',
+    f'Codex config {home_cfg} sets non-empty developer_instructions '
+    '(must be empty or omitted)',
     f'Codex config {home_cfg} sets '
-    "project_doc_fallback_filenames=['CUSTOM.md']; "
-    'remove or clear `project_doc_fallback_filenames`',
-    f'Codex config {repo_cfg} has non-string developer_instructions; '
-    'remove or clear `developer_instructions`',
+    "project_doc_fallback_filenames=['CUSTOM.md'] "
+    '(must be empty or omitted)',
+    f'Codex config {repo_cfg} has non-string developer_instructions '
+    '(must be empty or omitted)',
     f'Codex config {repo_cfg} has non-list '
-    'project_doc_fallback_filenames; '
-    'remove or clear `project_doc_fallback_filenames`',
+    'project_doc_fallback_filenames (must be empty or omitted)',
     'Codex ambient instruction file blocks launch '
-    '(no persistent disable setting; remove or relocate the file): '
-    f'{agents_md}',
+    f'(no persistent disable setting): {agents_md}',
     'Codex ambient instruction file blocks launch '
-    '(no persistent disable setting; remove or relocate the file): '
-    f'{agents_override}',
+    f'(no persistent disable setting): {agents_override}',
   )
 
 
@@ -350,6 +346,6 @@ def test_codex_preflight_rejects_traversal_profile_without_reading(
   home_cfg.write_text('profile = "../secret"\n', encoding='utf-8')
 
   assert preflight_codex(repo, home=home, environ={}) == (
-    f"Codex config {home_cfg} sets profile='../secret'; "
-    'clear or remove `profile`',
+    f"Codex config {home_cfg} sets profile='../secret' "
+    '(must be empty or omitted)',
   )

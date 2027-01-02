@@ -210,16 +210,12 @@ def test_claude_preflight_failures(shm_dir: Path) -> None:
     mcp_probe=mismatched_probe,
   )
   assert findings == (
-    f"Claude plugin 'plug@x' is enabled in {user_settings}; "
-    f'run bare `claude` in {resolved_repo} and use `/plugin`, or set '
-    f"`enabledPlugins['plug@x']` to `false` in {user_settings}",
-    f'Claude autoMemoryEnabled must be false in {local_settings}; '
-    f'run bare `claude` in {resolved_repo} and use `/memory`, or set '
-    f'`"autoMemoryEnabled": false` in {local_settings}',
-    'Claude autoMemoryEnabled must be set to false in at least one '
-    f'loaded settings file; run bare `claude` in {resolved_repo} and '
-    f'use `/memory`, or set `"autoMemoryEnabled": false` in '
-    f'{user_settings}',
+    f"Claude plugin 'plug@x' is enabled in {user_settings} "
+    "(enabledPlugins['plug@x'] must be false)",
+    f'Claude autoMemoryEnabled is True in {local_settings} '
+    '(must be false)',
+    'Claude autoMemoryEnabled is not set to false in any loaded '
+    'settings file',
     'Claude ambient memory file blocks launch '
     f'(no persistent disable setting): {root_mem}',
     'Claude ambient memory file blocks launch '
@@ -228,44 +224,25 @@ def test_claude_preflight_failures(shm_dir: Path) -> None:
     f'(no persistent disable setting): {rule_file}',
     'Claude standalone skill blocks launch '
     f'(no persistent disable setting): {skill_file}',
-    f"Claude top-level MCP server 'top_enabled' is enabled in "
-    f'{claude_json}; run bare `claude` in {resolved_repo} and use `/mcp`, '
-    f"or remove 'top_enabled' from `enabledMcpServers` in {claude_json}",
-    f"Claude top-level MCP server 'top_unlisted' must be listed in "
-    f'disabledMcpServers in {claude_json}; run bare `claude` in '
-    f'{resolved_repo} and use `/mcp`, or add '
-    f"'top_unlisted' to `disabledMcpServers` in {claude_json}",
-    f"Claude project MCP server 'proj_enabled' is enabled in "
-    f'{claude_json}; run bare `claude` in {resolved_repo} and use `/mcp`, '
-    f"or remove 'proj_enabled' from "
-    f"`projects['{resolved_repo}'].enabledMcpServers` in {claude_json}",
-    f"Claude project MCP server 'claude.ai Google Calendar' must be "
+    f"Claude top-level MCP server 'top_enabled' is listed in "
+    f'enabledMcpServers in {claude_json} (must be empty)',
+    f"Claude top-level MCP server 'top_unlisted' is not listed in "
+    f'disabledMcpServers in {claude_json}',
+    f"Claude project MCP server 'proj_enabled' is listed in "
+    f"projects['{resolved_repo}'].enabledMcpServers in {claude_json} "
+    '(must be empty)',
+    f"Claude project MCP server 'claude.ai Google Calendar' is not "
     f"listed in projects['{resolved_repo}'].disabledMcpServers in "
-    f'{claude_json}; run bare `claude` in {resolved_repo} and use `/mcp`, '
-    f"or add 'claude.ai Google Calendar' to "
-    f"`projects['{resolved_repo}'].disabledMcpServers` in {claude_json}",
-    f"Claude project MCP server 'claude.ai Google Drive' must be listed "
-    f"in projects['{resolved_repo}'].disabledMcpServers in {claude_json}; "
-    f'run bare `claude` in {resolved_repo} and use `/mcp`, or add '
-    f"'claude.ai Google Drive' to "
-    f"`projects['{resolved_repo}'].disabledMcpServers` in {claude_json}",
-    f"Claude project MCP server 'proj_srv' must be listed in "
-    f"projects['{resolved_repo}'].disabledMcpServers in {claude_json}; "
-    f'run bare `claude` in {resolved_repo} and use `/mcp`, or add '
-    f"'proj_srv' to `projects['{resolved_repo}'].disabledMcpServers` in "
     f'{claude_json}',
-    f"Claude .mcp.json server 'repo_srv' must be listed in "
-    f"projects['{resolved_repo}'].disabledMcpjsonServers in "
-    f'{claude_json}; run bare `claude` in {resolved_repo} and use `/mcp`, '
-    f"or add 'repo_srv' to "
-    f"`projects['{resolved_repo}'].disabledMcpjsonServers` in "
-    f'{claude_json}',
-    f"Claude .mcp.json server 'repo_srv' must not appear in "
-    f"projects['{resolved_repo}'].enabledMcpjsonServers in {claude_json}; "
-    f'run bare `claude` in {resolved_repo} and use `/mcp`, or remove '
-    f"'repo_srv' from "
-    f"`projects['{resolved_repo}'].enabledMcpjsonServers` in "
-    f'{claude_json}',
+    f"Claude project MCP server 'claude.ai Google Drive' is not listed "
+    f"in projects['{resolved_repo}'].disabledMcpServers in {claude_json}",
+    f"Claude project MCP server 'proj_srv' is not listed in "
+    f"projects['{resolved_repo}'].disabledMcpServers in {claude_json}",
+    f"Claude .mcp.json server 'repo_srv' is not listed in "
+    f"projects['{resolved_repo}'].disabledMcpjsonServers in {claude_json}",
+    f"Claude .mcp.json server 'repo_srv' is listed in "
+    f"projects['{resolved_repo}'].enabledMcpjsonServers in {claude_json} "
+    '(must not be enabled)',
     'Claude live MCP server set mismatch: '
     "missing=['claude.ai Google Calendar', 'claude.ai Google Drive'], "
     "unexpected=['extra.server']",
@@ -319,15 +296,13 @@ def test_claude_missing_state_and_probe_error(shm_dir: Path) -> None:
   assert findings == (
     'Expected JSON object for mcpServers in '
     f'{resolved_repo / ".mcp.json"}',
-    f'Claude state file {claude_json} is missing; run bare `claude` in '
-    f'{resolved_repo} and use `/mcp` to initialize state and disable MCP '
-    'servers, or create '
-    f"`projects['{resolved_repo}'].disabledMcpServers` in {claude_json}",
+    f'Claude state file {claude_json} is missing '
+    '(required for project MCP configuration)',
     'Claude live MCP probe failed: claude mcp list exited with 1: boom',
   )
 
 
-def test_claude_missing_project_entry_remediation(shm_dir: Path) -> None:
+def test_claude_missing_project_entry(shm_dir: Path) -> None:
   home = shm_dir / 'home'
   repo = shm_dir / 'repo'
   (home / '.claude').mkdir(parents=True)
@@ -346,10 +321,8 @@ def test_claude_missing_project_entry_remediation(shm_dir: Path) -> None:
     managed_paths=(),
   )
   assert findings == (
-    f"Claude project entry projects['{resolved_repo}'] missing in "
-    f'{claude_json}; run bare `claude` in {resolved_repo} and use `/mcp` '
-    'to disable the built-in Claude.ai connectors, or add '
-    f"`projects['{resolved_repo}'].disabledMcpServers` in {claude_json}",
+    f"Claude project entry projects['{resolved_repo}'] is missing in "
+    f'{claude_json}',
   )
 
 
